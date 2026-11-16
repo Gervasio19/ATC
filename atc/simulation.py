@@ -226,17 +226,30 @@ class Simulation:
             avx, avy = a.velocity()
             for b in aircraft[i + 1:]:
                 bvx, bvy = b.velocity()
-                dx, dy = b.x - a.x, b.y - a.y
-                dvx, dvy = bvx - avx, bvy - avy
-                vv = dvx * dvx + dvy * dvy
-                closest_min = max(0.0, min(12.0, -(dx * dvx + dy * dvy) / vv)) if vv else 0.0
-                closest = math.hypot(dx + dvx * closest_min, dy + dvy * closest_min)
-                vertical_now = abs(a.altitude - b.altitude)
-                vertical_future = abs((a.altitude + max(-35, min(35, a.assigned_altitude - a.altitude)) * closest_min * 60) - (b.altitude + max(-35, min(35, b.assigned_altitude - b.altitude)) * closest_min * 60))
-                if closest < 5.0 and min(vertical_now, vertical_future) < 1000:
-                    found.append(Conflict(a.callsign, b.callsign, closest, min(vertical_now, vertical_future), closest_min,
-                                          "LOSS" if closest_min < 1.5 or closest < 3 else "WARNING"))
+                conflict = self._predict_pair(a, b, (avx, avy), (bvx, bvy))
+                if conflict:
+                    found.append(conflict)
         return found
+
+    def _predict_pair(self, a: Aircraft, b: Aircraft, av: tuple[float, float], bv: tuple[float, float]) -> Conflict | None:
+        """Sample both horizontal tracks and vertical profiles at the same future instants."""
+        horizon_min = 12.0
+        sample_min = 0.25
+        a_rate = self.aircraft_profiles.get(a.aircraft_type, {}).get("vertical_rate_ft_s", 30) * 60.0
+        b_rate = self.aircraft_profiles.get(b.aircraft_type, {}).get("vertical_rate_ft_s", 30) * 60.0
+        steps = int(horizon_min / sample_min)
+        for step in range(steps + 1):
+            minutes = step * sample_min
+            ax, ay = a.x + av[0] * minutes, a.y + av[1] * minutes
+            bx, by = b.x + bv[0] * minutes, b.y + bv[1] * minutes
+            horizontal = math.hypot(bx - ax, by - ay)
+            a_delta = max(-a_rate * minutes, min(a_rate * minutes, a.assigned_altitude - a.altitude))
+            b_delta = max(-b_rate * minutes, min(b_rate * minutes, b.assigned_altitude - b.altitude))
+            vertical = int(abs((a.altitude + a_delta) - (b.altitude + b_delta)))
+            if horizontal < 5.0 and vertical < 1000:
+                return Conflict(a.callsign, b.callsign, horizontal, vertical, minutes,
+                                "LOSS" if minutes < 1.5 or horizontal < 3.0 and vertical < 500 else "WARNING")
+        return None
 
     def spawn(self) -> Aircraft:
         index = sum(1 for a in self.aircraft if a.callsign.startswith("ATC")) + 1

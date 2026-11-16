@@ -505,7 +505,7 @@ class MainWindow(QMainWindow):
         conflicts = self.sim.conflicts()
         if conflicts:
             conflict = conflicts[0]
-            self.conflict_label.setText(f"{len(conflicts)} CONFLICT  ·  {conflict.first} / {conflict.second}\nCPA {conflict.distance_nm:.1f} NM in {conflict.minutes:.1f} min")
+            self.conflict_label.setText(f"{len(conflicts)} {conflict.severity}  ·  {conflict.first} / {conflict.second}\nLOSS IN {conflict.minutes:.1f} min  ·  {conflict.distance_nm:.1f} NM / {conflict.vertical_ft} ft")
             self.conflict_label.setStyleSheet(f"color: {COLORS['red']}; font-weight: 700")
         else:
             self.conflict_label.setText("No predicted conflicts")

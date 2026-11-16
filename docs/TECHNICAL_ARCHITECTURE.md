@@ -10,7 +10,7 @@ An aircraft currently carries callsign, airline name/designator/radiotelephony c
 
 ## Update and performance
 
-The UI timer requests one simulation second per tick. Position integration uses knot-to-NM conversion per fixed second and is independent of render rate; turns and vertical motion are rate limited. Aircraft can follow waypoint legs, accept direct-to amendments, and switch to vectors on heading assignment. Sample waypoints use a synthetic NM grid. The initial workload is tiny (11 aircraft); pairwise conflict prediction is O(n²), appropriate for a small radar picture. For FIR-scale traffic, use spatial/sector indexing, trajectory sampling with climb/turn envelopes, and measured update budgets.
+The UI timer requests one simulation second per tick. Position integration uses knot-to-NM conversion per fixed second and is independent of render rate; turns and vertical motion are rate limited. Aircraft can follow waypoint legs, accept direct-to amendments, and switch to vectors on heading assignment. Sample waypoints use a synthetic NM grid. Conflict prediction samples horizontal and bounded vertical projections at the same 15-second intervals over a 12-minute horizon. The initial workload is tiny (11 aircraft); pairwise projection is O(n² × horizon samples), appropriate for a small radar picture. For FIR-scale traffic, use spatial/sector indexing and measured update budgets.
 
 ## Extension boundaries
 

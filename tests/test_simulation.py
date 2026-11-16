@@ -139,6 +139,29 @@ class SimulationTests(unittest.TestCase):
         first, second = Simulation(), Simulation()
         self.assertEqual(first.conflicts(), second.conflicts())
 
+    def test_predicts_a_conflict_before_horizontal_separation_is_lost(self):
+        sim = Simulation()
+        first, second = sim.get("HVN214"), sim.get("VJC182")
+        first.x, first.y, first.heading, first.speed = 0, 0, 90, 120
+        second.x, second.y, second.heading, second.speed = 10, 0, 270, 120
+        first.altitude = first.assigned_altitude = 10000
+        second.altitude = second.assigned_altitude = 10000
+        conflicts = sim.conflicts()
+        pair = next(c for c in conflicts if {c.first, c.second} == {first.callsign, second.callsign})
+        self.assertEqual(pair.severity, "WARNING")
+        self.assertGreater(pair.minutes, 0)
+        self.assertLess(pair.distance_nm, 5)
+
+    def test_does_not_pair_low_vertical_separation_with_a_different_horizontal_time(self):
+        sim = Simulation()
+        first, second = sim.get("HVN214"), sim.get("VJC182")
+        first.x, first.y, first.heading, first.speed = 0, 0, 90, 120
+        second.x, second.y, second.heading, second.speed = 10, 0, 270, 120
+        first.altitude, first.assigned_altitude = 10000, 30000
+        second.altitude = second.assigned_altitude = 10500
+        conflicts = sim.conflicts()
+        self.assertNotIn({first.callsign, second.callsign}, [{c.first, c.second} for c in conflicts])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@
 - Implemented initial waypoint progression, follow-route/direct-to controls, and switching back to vectors with heading clearances; improve with validated procedure/airway data and altitude constraints.
 - Add structured SID/STAR/approach legs, more detailed aircraft profiles and stable clearance/readback state.
 - Add arrival sequencing, realistic conflict prediction and resolution options.
+- Synchronized horizontal/vertical projection at 15-second samples over 12 minutes is implemented; continue with trajectory envelopes and controller resolution suggestions.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
 - Save schema version 2 includes route state and migrates version 1 sessions.
 

@@ -34,6 +34,6 @@ The sample airline identities, aircraft movement rates and traffic bank are load
 
 ## Current limits
 
-This is an evolving playable slice, not a complete ATC simulator. VVTS is represented by simplified local radar geometry; traffic, routes, registrations, and waypoint coordinates are illustrative; pilot readbacks are text-based; conflict prediction uses constant-velocity closest-point estimates; runway/taxiway movement, voice audio, real navigation procedure data, and the ARR/DEP/FIR game modes are not implemented yet. Airline identities and flight routes are sample scenario data, not an operational schedule. Do not use this prototype for real-world aviation decisions.
+This is an evolving playable slice, not a complete ATC simulator. VVTS is represented by simplified local radar geometry; traffic, routes, registrations, and waypoint coordinates are illustrative; pilot readbacks are text-based; conflict prediction samples constant-heading tracks with bounded vertical rates; runway/taxiway movement, voice audio, real navigation procedure data, and the ARR/DEP/FIR game modes are not implemented yet. Airline identities and flight routes are sample scenario data, not an operational schedule. Do not use this prototype for real-world aviation decisions.
 
 See [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) and [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).

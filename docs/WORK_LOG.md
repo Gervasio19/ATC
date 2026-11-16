@@ -29,3 +29,9 @@
 - Added data-backed sample waypoints, multi-leg follow-route behavior, direct-to amendments, route/vector navigation state, and switching back to vector instructions with heading clearances.
 - Radar highlights the selected aircraft's active route. Save format v2 stores navigation state and migrates v1 sessions.
 - Validation: all 14 unit tests passed, including one-second distance, route completion, vector override, v1 migration and save round-trip; Qt route-control and save/load workflow smoke checks passed; Python compile check passed; the Windows onedir package rebuilt and the `.exe` remained running during a 5-second launch check with navigation data bundled.
+
+## 2026-11-16 — Predictive separation alerts
+
+- Replaced mixed-time horizontal/vertical checks with synchronized trajectory samples at 15-second intervals over 12 minutes.
+- Alerts now report predicted loss-of-separation time, horizontal distance and vertical separation; pair evaluation can return multiple conflicts.
+- Validation: all 16 unit tests passed, including approaching traffic and a different-time horizontal/vertical case; Qt alert-panel smoke check and Python compile passed; Windows package rebuilt and `.exe` launch checked for five seconds.
