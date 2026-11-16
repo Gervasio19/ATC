@@ -76,6 +76,30 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(sim.game_mode_id, "fir")
         self.assertEqual(len(sim.aircraft), 8)
 
+    def test_difficulty_presets_and_custom_conflict_settings(self):
+        sim = Simulation()
+        sim.set_difficulty("Arcade")
+        self.assertEqual(sim.settings, {"horizontal_separation_nm": 3.0, "vertical_separation_ft": 500,
+                                        "prediction_horizon_min": 8.0})
+        sim.set_difficulty("Custom", horizontal_nm=4.5, vertical_ft=800, horizon_min=20.0)
+        self.assertEqual(sim.difficulty, "Custom")
+        self.assertEqual(sim.settings["horizontal_separation_nm"], 4.5)
+        self.assertEqual(sim.settings["vertical_separation_ft"], 800)
+        self.assertEqual(sim.settings["prediction_horizon_min"], 20.0)
+        with self.assertRaises(ValueError):
+            sim.set_difficulty("Custom", horizontal_nm=0.5)
+
+    def test_save_load_preserves_difficulty_and_custom_settings(self):
+        sim = Simulation()
+        sim.set_difficulty("Custom", horizontal_nm=4.5, vertical_ft=800, horizon_min=20.0)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.atc"
+            save_session(sim, path)
+            restored = Simulation()
+            load_session(restored, path)
+        self.assertEqual(restored.difficulty, "Custom")
+        self.assertEqual(restored.settings, sim.settings)
+
     def test_taxi_clearance_moves_aircraft_to_hold_short_then_takeoff_uses_runway(self):
         sim = Simulation(game_mode_id="airport")
         plane = sim.get("HVN126")

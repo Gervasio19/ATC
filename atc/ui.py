@@ -9,7 +9,7 @@ from PySide6.QtGui import QAction, QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
-    QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QPushButton, QScrollArea, QSpinBox, QDoubleSpinBox, QVBoxLayout, QWidget,
 )
 
 from atc.persistence import SaveFormatError, load_session, save_session
@@ -321,6 +321,30 @@ class MainWindow(QMainWindow):
         self.scope.currentIndexChanged.connect(self._change_game_mode)
         col.addWidget(self.scope)
         col.addWidget(self._line())
+        col.addWidget(caption("Difficulty / separation"))
+        self.difficulty = QComboBox()
+        self.difficulty.addItems(("Arcade", "Standard", "Realistic", "Custom"))
+        self.difficulty.setCurrentText(self.sim.difficulty)
+        self.difficulty.currentTextChanged.connect(self._difficulty_changed)
+        col.addWidget(self.difficulty)
+        self.horizontal_sep = QDoubleSpinBox()
+        self.horizontal_sep.setRange(1, 20); self.horizontal_sep.setSingleStep(.5); self.horizontal_sep.setSuffix(" NM")
+        self.vertical_sep = QSpinBox()
+        self.vertical_sep.setRange(100, 10000); self.vertical_sep.setSingleStep(100); self.vertical_sep.setSuffix(" ft")
+        self.conflict_horizon = QSpinBox()
+        self.conflict_horizon.setRange(1, 60); self.conflict_horizon.setSuffix(" min")
+        for label, control in (("HORIZONTAL", self.horizontal_sep), ("VERTICAL", self.vertical_sep),
+                               ("LOOK AHEAD", self.conflict_horizon)):
+            setting_row = QHBoxLayout()
+            setting_row.addWidget(QLabel(label))
+            control.setMaximumWidth(108)
+            setting_row.addWidget(control)
+            col.addLayout(setting_row)
+        self.horizontal_sep.valueChanged.connect(self._custom_separation_changed)
+        self.vertical_sep.valueChanged.connect(self._custom_separation_changed)
+        self.conflict_horizon.valueChanged.connect(self._custom_separation_changed)
+        self._load_difficulty_controls()
+        col.addWidget(self._line())
         col.addWidget(caption("Traffic picture"))
         self.stat_aircraft = self._metric("TRACKS", "11", COLORS["cyan"])
         self.stat_arrivals = self._metric("ARRIVALS", "07", COLORS["green"])
@@ -520,6 +544,38 @@ class MainWindow(QMainWindow):
         self.sim.tick()
         self._refresh()
 
+    def _load_difficulty_controls(self):
+        settings = self.sim.settings
+        controls = (self.horizontal_sep, self.vertical_sep, self.conflict_horizon)
+        for control in controls:
+            control.blockSignals(True)
+        self.horizontal_sep.setValue(settings["horizontal_separation_nm"])
+        self.vertical_sep.setValue(settings["vertical_separation_ft"])
+        self.conflict_horizon.setValue(settings["prediction_horizon_min"])
+        for control in controls:
+            control.blockSignals(False)
+
+    def _difficulty_changed(self, preset: str):
+        try:
+            self.sim.set_difficulty(preset)
+        except ValueError as error:
+            self.status.setText(str(error))
+            return
+        self._load_difficulty_controls()
+        self._refresh()
+
+    def _custom_separation_changed(self, _value):
+        if self.difficulty.currentText() != "Custom":
+            self.difficulty.blockSignals(True)
+            self.difficulty.setCurrentText("Custom")
+            self.difficulty.blockSignals(False)
+        try:
+            self.sim.set_difficulty("Custom", horizontal_nm=self.horizontal_sep.value(),
+                                    vertical_ft=self.vertical_sep.value(), horizon_min=float(self.conflict_horizon.value()))
+        except ValueError as error:
+            self.status.setText(str(error))
+        self._refresh()
+
     def _change_game_mode(self, index: int):
         game_mode_id = self.scope.itemData(index)
         if not game_mode_id or game_mode_id == self.sim.game_mode_id:
@@ -630,6 +686,10 @@ class MainWindow(QMainWindow):
     def _toggle_pause(self):
         self.sim.paused = not self.sim.paused
         self.pause_button.setText("▶  RESUME" if self.sim.paused else "Ⅱ  PAUSE")
+        self.difficulty.blockSignals(True)
+        self.difficulty.setCurrentText(self.sim.difficulty)
+        self.difficulty.blockSignals(False)
+        self._load_difficulty_controls()
         self.status.setText("SIMULATION PAUSED" if self.sim.paused else "SIMULATION RUNNING")
 
     def _spawn(self):

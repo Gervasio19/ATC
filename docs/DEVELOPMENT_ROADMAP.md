@@ -14,9 +14,10 @@
 - Implemented initial waypoint progression, follow-route/direct-to controls, and switching back to vectors with heading clearances; improve with validated procedure/airway data and altitude constraints.
 - Add structured SID/STAR/approach legs, more detailed aircraft profiles and stable clearance/readback state.
 - Add arrival sequencing, realistic conflict prediction and resolution options.
-- Synchronized horizontal/vertical projection at 15-second samples over 12 minutes is implemented; continue with trajectory envelopes and controller resolution suggestions.
+- Synchronized horizontal/vertical projection at 15-second samples with difficulty-configured look-ahead is implemented; continue with trajectory envelopes and controller resolution suggestions.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
-- Save schema version 5 includes scope, route and surface state and migrates versions 1–4.
+- Save schema version 6 includes scope, route, surface state and difficulty settings and migrates versions 1–5.
+- Arcade, Standard and Realistic configure conflict-warning thresholds and look-ahead horizon; Custom allows independent adjustment. Save schema version 6 preserves these settings and migrates older saves.
 - Scope selector loads distinct airport/ARR-DEP/FIR traffic configurations; operational duties are still incomplete in airport and FIR scopes.
 
 ## Phase 3 — Airport operations

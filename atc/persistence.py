@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,7 +55,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
@@ -74,6 +74,9 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         for row in state.get("aircraft", []) if isinstance(state.get("aircraft"), list) else []:
             if isinstance(row, dict):
                 row.setdefault("surface_runway", "07L")
+    if save_version < 6:
+        state.setdefault("difficulty", "Standard")
+        state.setdefault("settings", dict(simulation.DIFFICULTY_PRESETS["Standard"]))
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -92,6 +95,17 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     game_mode_id = state.get("game_mode_id")
     if not isinstance(game_mode_id, str) or game_mode_id not in simulation.game_modes:
         raise SaveFormatError("Unknown saved operational scope.")
+    difficulty = state.get("difficulty")
+    settings = state.get("settings")
+    if difficulty not in (*simulation.DIFFICULTY_PRESETS, "Custom") or not isinstance(settings, dict):
+        raise SaveFormatError("Invalid difficulty settings.")
+    horizontal_nm = settings.get("horizontal_separation_nm")
+    vertical_ft = settings.get("vertical_separation_ft")
+    horizon_min = settings.get("prediction_horizon_min")
+    if (type(horizontal_nm) not in (int, float) or not math.isfinite(horizontal_nm) or not 1 <= horizontal_nm <= 20
+            or type(vertical_ft) is not int or not 100 <= vertical_ft <= 10000
+            or type(horizon_min) not in (int, float) or not math.isfinite(horizon_min) or not 1 <= horizon_min <= 60):
+        raise SaveFormatError("Difficulty settings are outside supported limits.")
     speed_multiplier = state.get("speed_multiplier")
     paused = state.get("paused")
     runway_occupied_by = state.get("runway_occupied_by")
@@ -197,6 +211,8 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     # Commit state only after the whole payload has passed validation.
     simulation.elapsed_seconds = elapsed
     simulation._restore_game_mode(game_mode_id)
+    simulation.set_difficulty(difficulty, horizontal_nm=float(horizontal_nm), vertical_ft=vertical_ft,
+                              horizon_min=float(horizon_min))
     simulation.speed_multiplier = speed_multiplier
     simulation.paused = paused
     simulation.weather = dict(weather)

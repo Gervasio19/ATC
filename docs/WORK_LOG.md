@@ -53,3 +53,9 @@
 - Save schema v5 persists surface-domain, landing-clearance, runway assignment and runway occupancy state; prior schema migrations remain covered.
 - Validation: all 26 simulation tests passed; Qt smoke workflows completed taxi → hold-short → takeoff and landing → touchdown → taxi-in. PyInstaller rebuilt the Windows onedir package successfully; the packaged `.exe` remained running during a 5-second startup check and all 9 bundled data files were present.
 - Limit: sample surface graph and runway are synthetic; no ground vehicles, conflict-free taxi routing, complete capacity model or authoritative airport geometry.
+
+## 2026-11-16 — Difficulty and conflict-alert settings
+
+- Added Arcade, Standard and Realistic alert profiles and editable Custom horizontal separation, vertical separation and prediction horizon controls.
+- Conflict prediction now reads the active profile; loss/warning severity follows its configured thresholds. Version 6 session files preserve settings and migrate schemas 1–5 to Standard.
+- Validation: all 28 unit tests pass, including custom range validation and save/load of settings; Python compile and offscreen UI preset/custom interaction checks passed. PyInstaller rebuilt the Windows onedir package; its `.exe` remained running during a 5-second startup check and all 9 data files were bundled.

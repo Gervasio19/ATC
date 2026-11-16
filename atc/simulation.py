@@ -67,6 +67,11 @@ class Simulation:
 
     STEP_SECONDS = 1
     RADAR_RANGE_NM = 40.0
+    DIFFICULTY_PRESETS = {
+        "Arcade": {"horizontal_separation_nm": 3.0, "vertical_separation_ft": 500, "prediction_horizon_min": 8.0},
+        "Standard": {"horizontal_separation_nm": 5.0, "vertical_separation_ft": 1000, "prediction_horizon_min": 12.0},
+        "Realistic": {"horizontal_separation_nm": 5.0, "vertical_separation_ft": 1000, "prediction_horizon_min": 15.0},
+    }
 
     def __init__(self, seed: int = 24, game_mode_id: str = "arrdep") -> None:
         del seed  # Scenario state is authored and deterministic; supplemental traffic is sequenced.
@@ -77,12 +82,32 @@ class Simulation:
         self.airports = self._load_json("airports.json")
         self.airport = self._load_json("airport_vvts.json")
         self._configure_mode(game_mode_id)
+        self.difficulty = "Standard"
+        self.set_difficulty("Standard")
         self.elapsed_seconds = 0
         self.speed_multiplier = 1
         self.paused = False
         self.aircraft = self._scenario()
         self.runway_occupied_by: str | None = None
         self._reset_weather()
+
+    def set_difficulty(self, preset: str, *, horizontal_nm: float | None = None,
+                       vertical_ft: int | None = None, horizon_min: float | None = None) -> None:
+        """Set a named assistance preset or an explicitly customized alert profile."""
+        if preset not in (*self.DIFFICULTY_PRESETS, "Custom"):
+            raise ValueError(f"Unknown difficulty preset: {preset}.")
+        base = self.DIFFICULTY_PRESETS.get(preset, self.DIFFICULTY_PRESETS["Standard"])
+        values = {
+            "horizontal_separation_nm": base["horizontal_separation_nm"] if horizontal_nm is None else horizontal_nm,
+            "vertical_separation_ft": base["vertical_separation_ft"] if vertical_ft is None else vertical_ft,
+            "prediction_horizon_min": base["prediction_horizon_min"] if horizon_min is None else horizon_min,
+        }
+        if not (1.0 <= values["horizontal_separation_nm"] <= 20.0
+                and type(values["vertical_separation_ft"]) is int and 100 <= values["vertical_separation_ft"] <= 10000
+                and 1.0 <= values["prediction_horizon_min"] <= 60.0):
+            raise ValueError("Custom separation and prediction settings are outside supported limits.")
+        self.difficulty = preset
+        self.settings = values
 
     def _configure_mode(self, game_mode_id: str) -> None:
         if game_mode_id not in self.game_modes:
@@ -321,6 +346,8 @@ class Simulation:
         """Return JSON-compatible simulation state, excluding immutable source data."""
         return {
             "game_mode_id": self.game_mode_id,
+            "difficulty": self.difficulty,
+            "settings": dict(self.settings),
             "elapsed_seconds": self.elapsed_seconds,
             "speed_multiplier": self.speed_multiplier,
             "paused": self.paused,
@@ -361,7 +388,7 @@ class Simulation:
 
     def _predict_pair(self, a: Aircraft, b: Aircraft, av: tuple[float, float], bv: tuple[float, float]) -> Conflict | None:
         """Sample both horizontal tracks and vertical profiles at the same future instants."""
-        horizon_min = 12.0
+        horizon_min = self.settings["prediction_horizon_min"]
         sample_min = 0.25
         a_rate = self.aircraft_profiles.get(a.aircraft_type, {}).get("vertical_rate_ft_s", 30) * 60.0
         b_rate = self.aircraft_profiles.get(b.aircraft_type, {}).get("vertical_rate_ft_s", 30) * 60.0
@@ -374,9 +401,10 @@ class Simulation:
             a_delta = max(-a_rate * minutes, min(a_rate * minutes, a.assigned_altitude - a.altitude))
             b_delta = max(-b_rate * minutes, min(b_rate * minutes, b.assigned_altitude - b.altitude))
             vertical = int(abs((a.altitude + a_delta) - (b.altitude + b_delta)))
-            if horizontal < 5.0 and vertical < 1000:
+            if horizontal < self.settings["horizontal_separation_nm"] and vertical < self.settings["vertical_separation_ft"]:
                 return Conflict(a.callsign, b.callsign, horizontal, vertical, minutes,
-                                "LOSS" if minutes < 1.5 or horizontal < 3.0 and vertical < 500 else "WARNING")
+                                "LOSS" if minutes < 1.5 or horizontal < self.settings["horizontal_separation_nm"] * 0.6
+                                and vertical < self.settings["vertical_separation_ft"] * 0.5 else "WARNING")
         return None
 
     def spawn(self) -> Aircraft:
