@@ -12,7 +12,8 @@
 - New prototype using Python 3.11+ and PySide6 6.11.
 - The simulation is independent of Qt presentation and advances in one-second fixed steps; sample airport, airline, aircraft-profile, and scenario data are separate JSON files.
 - Current playable station: simplified VVTS approach radar with 11 deterministic sample tracks, data-backed airline identifiers and aircraft turn/climb profiles, heading/altitude/speed clearances, text readbacks, conflict display, flight strips, pause, and supplemental traffic insertion.
-- Session save/load is integrated through the Session menu and `Ctrl+S`/`Ctrl+O`; schema version 1 validates before applying and writes atomically.
+- Session save/load is integrated through the Session menu and `Ctrl+S`/`Ctrl+O`; versioned sessions validate before applying and write atomically.
+- Route strings map to sample waypoint legs; players can follow the plan or direct a selected aircraft to a fix, and a heading clearance changes navigation back to vector mode. Save schema version 2 preserves active route progress and migrates version 1 sessions.
 - Windows package workflow: PyInstaller onedir, intended to bundle the Python and Qt runtimes alongside the executable.
 
 ## Confirmed versus proposed

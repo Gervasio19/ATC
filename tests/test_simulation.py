@@ -13,6 +13,17 @@ class SimulationTests(unittest.TestCase):
         sim.tick(65)
         self.assertEqual(sim.clock, "08:01:05Z")
 
+    def test_aircraft_speed_uses_one_second_fixed_timestep(self):
+        sim = Simulation()
+        plane = sim.get("HVN214")
+        plane.heading = plane.assigned_heading = 90
+        plane.speed = plane.assigned_speed = 360
+        plane.altitude = plane.assigned_altitude
+        x, y = plane.x, plane.y
+        sim.tick(10)
+        self.assertAlmostEqual(plane.x - x, 1.0, places=6)
+        self.assertAlmostEqual(plane.y, y, places=6)
+
     def test_pause_freezes_clock_and_aircraft(self):
         sim = Simulation()
         plane = sim.aircraft[0]
@@ -52,11 +63,30 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(plane.callsign, "HVN214")
         self.assertEqual(plane.spoken_callsign, "VIETNAM AIRLINES 214")
 
+    def test_route_following_tracks_waypoints_and_finishes_the_plan(self):
+        sim = Simulation()
+        plane = sim.get("HVN214")
+        self.assertEqual([fix.identifier for fix in plane.flight_plan], ["BMT", "VVTS"])
+        sim.follow_route(plane.callsign)
+        self.assertEqual(plane.navigation_mode, "ROUTE")
+        sim.tick(600)
+        self.assertEqual(plane.route_index, 2)
+        self.assertEqual(plane.navigation_mode, "VECTOR")
+
+    def test_heading_clearance_switches_from_route_to_vector_navigation(self):
+        sim = Simulation()
+        plane = sim.get("HVN214")
+        sim.follow_route(plane.callsign)
+        sim.issue_heading(plane.callsign, 180)
+        self.assertEqual(plane.navigation_mode, "VECTOR")
+        self.assertEqual(plane.assigned_heading, 180)
+
     def test_session_save_load_round_trip_preserves_simulation_and_view(self):
         original = Simulation()
         original.tick(67)
         original.issue_heading("HVN214", 188)
         original.issue_speed("VJC182", 215)
+        original.follow_route("HVN214")
         original.spawn()
         original.select("ATC01")
         view = {"selected_callsign": "ATC01", "control_position": "Ho Chi Minh FIR", "radar_range_nm": 20.0}
@@ -77,6 +107,21 @@ class SimulationTests(unittest.TestCase):
             with self.assertRaises(SaveFormatError):
                 load_session(simulation, path)
         self.assertEqual(simulation.snapshot(), before)
+
+    def test_version_one_sessions_migrate_to_vector_mode(self):
+        simulation = Simulation()
+        old_state = simulation.snapshot()
+        for aircraft in old_state["aircraft"]:
+            aircraft.pop("flight_plan")
+            aircraft.pop("route_index")
+            aircraft.pop("navigation_mode")
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "v1.atc"
+            path.write_text(json.dumps({"schema_version": 1, "simulation": old_state}), encoding="utf-8")
+            load_session(simulation, path)
+        plane = simulation.get("HVN214")
+        self.assertEqual(plane.navigation_mode, "VECTOR")
+        self.assertEqual([fix.identifier for fix in plane.flight_plan], ["BMT", "VVTS"])
 
     def test_session_rejects_duplicate_callsigns_without_partial_restore(self):
         simulation = Simulation()

@@ -10,7 +10,7 @@ An aircraft currently carries callsign, airline name/designator/radiotelephony c
 
 ## Update and performance
 
-The UI timer requests one simulation second per tick. Position integration is independent of render rate, turns are rate limited, and vertical motion is rate limited. The initial workload is tiny (11 aircraft); pairwise conflict prediction is O(n²), appropriate for a small radar picture. For FIR-scale traffic, use spatial/sector indexing, trajectory sampling with climb/turn envelopes, and measured update budgets.
+The UI timer requests one simulation second per tick. Position integration uses knot-to-NM conversion per fixed second and is independent of render rate; turns and vertical motion are rate limited. Aircraft can follow waypoint legs, accept direct-to amendments, and switch to vectors on heading assignment. Sample waypoints use a synthetic NM grid. The initial workload is tiny (11 aircraft); pairwise conflict prediction is O(n²), appropriate for a small radar picture. For FIR-scale traffic, use spatial/sector indexing, trajectory sampling with climb/turn envelopes, and measured update budgets.
 
 ## Extension boundaries
 
@@ -22,7 +22,7 @@ PyInstaller's Windows onedir build creates an `.exe` plus bundled runtime and Qt
 
 ## Save/load
 
-`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. It checks save size/schema, runtime values, aircraft identifier uniqueness, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range and control position are stored in a separate view object. Incompatible future schemas require an explicit migration.
+`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. Version 2 saves include waypoint legs and active route progress and migrate version 1 sessions. The loader checks save size/schema, runtime values, aircraft identifier uniqueness, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range and control position are stored in a separate view object. Incompatible future schemas require an explicit migration.
 
 ## Trade-offs
 

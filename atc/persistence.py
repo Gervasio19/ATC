@@ -10,12 +10,13 @@ import tempfile
 from typing import TYPE_CHECKING
 
 from atc.simulation import Aircraft
+from atc.navigation import Waypoint
 
 if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -54,11 +55,25 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != SCHEMA_VERSION:
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
+    save_version = payload["schema_version"]
     state = payload.get("simulation")
     if not isinstance(state, dict):
         raise SaveFormatError("Save file has no simulation state.")
+    if save_version == 1:
+        # Version 1 did not persist structured navigation state. Reconstruct known
+        # fixes from its route label and retain vector control until re-engaged.
+        old_aircraft = state.get("aircraft")
+        for row in old_aircraft if isinstance(old_aircraft, list) else []:
+            if isinstance(row, dict):
+                row.setdefault("flight_plan", [
+                    simulation.navigation_points[fix].to_dict()
+                    for fix in row.get("route", "").split(" · ")
+                    if fix in simulation.navigation_points
+                ])
+                row.setdefault("route_index", 0)
+                row.setdefault("navigation_mode", "VECTOR")
 
     elapsed = state.get("elapsed_seconds")
     speed_multiplier = state.get("speed_multiplier")
@@ -106,6 +121,22 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             raise SaveFormatError("Invalid assigned speed.")
         if type(row.get("selected", False)) is not bool:
             raise SaveFormatError("Invalid selected-aircraft state.")
+        flight_plan = row.get("flight_plan", [])
+        route_index = row.get("route_index", 0)
+        navigation_mode = row.get("navigation_mode", "VECTOR")
+        if (not isinstance(flight_plan, list) or len(flight_plan) > 1000
+                or type(route_index) is not int or not 0 <= route_index <= len(flight_plan)
+                or navigation_mode not in ("VECTOR", "ROUTE")):
+            raise SaveFormatError("Invalid aircraft navigation state.")
+        waypoints = []
+        for point in flight_plan:
+            if not isinstance(point, dict) or not isinstance(point.get("identifier"), str) or not point["identifier"]:
+                raise SaveFormatError("Invalid flight plan waypoint.")
+            if any(type(point.get(key)) not in (int, float) or not math.isfinite(point[key]) for key in ("x", "y")):
+                raise SaveFormatError("Invalid waypoint coordinate.")
+            waypoints.append(Waypoint(point["identifier"], float(point["x"]), float(point["y"])))
+        if navigation_mode == "ROUTE" and route_index >= len(waypoints):
+            raise SaveFormatError("Route navigation has no active waypoint.")
         history = row.get("history", [])
         if not isinstance(history, list) or len(history) > 1200:
             raise SaveFormatError("Invalid aircraft track history.")
@@ -126,6 +157,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             airline_icao=row.get("airline_icao", ""), radiotelephony=row.get("radiotelephony", ""),
             registration=row.get("registration", ""), assigned_speed=assigned_speed,
             selected=bool(row.get("selected", False)), history=positions,
+            flight_plan=waypoints, route_index=route_index, navigation_mode=navigation_mode,
         ))
 
     # Commit state only after the whole payload has passed validation.

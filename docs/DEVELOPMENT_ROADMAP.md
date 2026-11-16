@@ -9,12 +9,13 @@
 - Versioned atomic save/load for simulation state and workstation settings.
 - Remaining: replace the illustrative runway symbol with authored airport geometry; validate commands and expand scenario data/import tools.
 
-## Phase 2 — Approach operational scenario
+## Phase 2 — Approach operational scenario (in progress)
 
-- Add structured flight plan legs, route/direct-to behavior, aircraft profiles and stable AI clearance/readback state.
+- Implemented initial waypoint progression, follow-route/direct-to controls, and switching back to vectors with heading clearances; improve with validated procedure/airway data and altitude constraints.
+- Add structured SID/STAR/approach legs, more detailed aircraft profiles and stable clearance/readback state.
 - Add arrival sequencing, realistic conflict prediction and resolution options.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
-- Add save schema migrations as persistent state expands.
+- Save schema version 2 includes route state and migrates version 1 sessions.
 
 ## Phase 3 — Airport operations
 

@@ -101,6 +101,11 @@ class Radar(QWidget):
             point = self.screen_point(plane.x, plane.y)
             if math.hypot(plane.x, plane.y) > self.range_nm * 1.04:
                 continue
+            if plane.callsign == self.selected and plane.navigation_mode == "ROUTE" and plane.flight_plan:
+                route_points = [point] + [self.screen_point(w.x, w.y) for w in plane.flight_plan[plane.route_index:]]
+                painter.setPen(QPen(QColor(COLORS["yellow"]), 1, Qt.PenStyle.DashLine))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawPolyline(QPolygonF(route_points))
             color = QColor(COLORS["green"] if plane.arrival else COLORS["cyan"])
             if plane.callsign == self.selected:
                 color = QColor(COLORS["yellow"])
@@ -357,6 +362,18 @@ class MainWindow(QMainWindow):
         self.selected_route.setObjectName("dim")
         self.selected_route.setStyleSheet("line-height: 1.6")
         col.addWidget(self.selected_route)
+        self.nav_state = QLabel("VECTOR CONTROL")
+        self.nav_state.setStyleSheet(f"color: {COLORS['cyan']}; font-size: 10px; font-weight: 700")
+        col.addWidget(self.nav_state)
+        self.follow_route_button = QPushButton("FOLLOW FLIGHT PLAN")
+        self.follow_route_button.clicked.connect(self._follow_route)
+        col.addWidget(self.follow_route_button)
+        self.direct_fix = QComboBox()
+        self.direct_fix.addItems(sorted(self.sim.navigation_points))
+        col.addWidget(self.direct_fix)
+        self.direct_to_button = QPushButton("DIRECT TO FIX")
+        self.direct_to_button.clicked.connect(self._direct_to)
+        col.addWidget(self.direct_to_button)
         col.addWidget(self._line())
         col.addWidget(caption("Conflict monitor"))
         self.conflict_label = QLabel("No predicted conflicts")
@@ -481,6 +498,8 @@ class MainWindow(QMainWindow):
             self.selected_subtitle.setText(f"{plane.airline} · {plane.aircraft_type}")
             self.selected_metrics.setText(f"ALTITUDE       {plane.altitude:,} ft\nGROUNDSPEED    {round(plane.speed)} kt\nHEADING        {round(plane.heading):03d}°\nDIST TO FIELD  {math.hypot(plane.x, plane.y):.1f} NM")
             self.selected_route.setText(f"FROM  {plane.origin}   →   {plane.destination}\nROUTE  {plane.route}\nASSIGNED  H{plane.assigned_heading:03.0f}  /  FL{plane.assigned_altitude // 100:03d}")
+            self.nav_state.setText(f"{plane.navigation_mode} CONTROL" + (f"  ·  {plane.flight_plan[plane.route_index].identifier}" if plane.navigation_mode == "ROUTE" and plane.route_index < len(plane.flight_plan) else ""))
+            self.follow_route_button.setEnabled(bool(plane.flight_plan))
             self.heading.setValue(round(plane.assigned_heading))
             self.status.setText(f"TRACK SELECTED  ·  {plane.callsign}  ·  {plane.phase}")
         conflicts = self.sim.conflicts()
@@ -529,3 +548,21 @@ class MainWindow(QMainWindow):
         if self.selected_callsign:
             self._log_clearance(self.sim.issue_speed(self.selected_callsign, self.speed.value()))
             self._refresh()
+
+    def _follow_route(self):
+        if not self.selected_callsign:
+            return
+        try:
+            self._log_clearance(self.sim.follow_route(self.selected_callsign))
+        except ValueError as error:
+            self.status.setText(str(error))
+        self._refresh()
+
+    def _direct_to(self):
+        if not self.selected_callsign:
+            return
+        try:
+            self._log_clearance(self.sim.direct_to(self.selected_callsign, self.direct_fix.currentText()))
+        except ValueError as error:
+            self.status.setText(str(error))
+        self._refresh()

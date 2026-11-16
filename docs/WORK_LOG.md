@@ -22,3 +22,10 @@
 - Saves use atomic replacement; loads validate schema, bounds, callsign uniqueness and histories before applying state, so invalid files do not partially overwrite a live session.
 - Added Session menu, `Ctrl+S` / `Ctrl+O`, source-data provenance documentation and a phase report.
 - Validation: all 10 unit tests passed, including round-trip and invalid-file protection; Python compile and offscreen Qt menu smoke checks passed; PyInstaller rebuilt the Windows onedir package; the packaged `.exe` remained running during a 5-second startup check and bundled scenario data was present.
+
+## 2026-11-16 — Fixed-step motion and route navigation
+
+- Corrected aircraft position integration: knot velocity is converted from NM/minute to movement per one-second simulation step; conflict projections continue to use NM/minute.
+- Added data-backed sample waypoints, multi-leg follow-route behavior, direct-to amendments, route/vector navigation state, and switching back to vector instructions with heading clearances.
+- Radar highlights the selected aircraft's active route. Save format v2 stores navigation state and migrates v1 sessions.
+- Validation: all 14 unit tests passed, including one-second distance, route completion, vector override, v1 migration and save round-trip; Qt route-control and save/load workflow smoke checks passed; Python compile check passed; the Windows onedir package rebuilt and the `.exe` remained running during a 5-second launch check with navigation data bundled.

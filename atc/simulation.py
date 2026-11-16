@@ -8,6 +8,8 @@ import math
 from pathlib import Path
 import sys
 
+from atc.navigation import Waypoint, bearing_to, distance_nm
+
 
 @dataclass
 class Aircraft:
@@ -32,6 +34,9 @@ class Aircraft:
     assigned_speed: float | None = None
     selected: bool = False
     history: list[tuple[float, float]] = field(default_factory=list)
+    flight_plan: list[Waypoint] = field(default_factory=list)
+    route_index: int = 0
+    navigation_mode: str = "VECTOR"
 
     @property
     def spoken_callsign(self) -> str:
@@ -63,6 +68,7 @@ class Simulation:
         del seed  # Scenario state is authored and deterministic; supplemental traffic is sequenced.
         self.airlines = {row["icao"]: row for row in self._load_json("airlines.json")}
         self.aircraft_profiles = self._load_json("aircraft_profiles.json")
+        self.navigation_points = {row["identifier"]: Waypoint(**row) for row in self._load_json("navigation_points.json")}
         self.airport = self._load_json("airport_vvts.json")
         self.scenario = self._load_json("scenario_vvts_morning.json")
         self.elapsed_seconds = 0
@@ -92,6 +98,7 @@ class Simulation:
                 assigned_altitude=row["cleared_altitude_ft"], assigned_heading=row["cleared_heading"],
                 phase=row["phase"], arrival=row["phase"] == "ARRIVAL", route=row["route"],
                 airline_icao=row["airline_icao"], radiotelephony=airline["radiotelephony"], registration=row["registration"],
+                flight_plan=[self.navigation_points[fix] for fix in row["route"].split(" · ") if fix in self.navigation_points],
             ))
         return aircraft
 
@@ -109,6 +116,7 @@ class Simulation:
                 self._move(plane)
 
     def _move(self, plane: Aircraft) -> None:
+        self._navigate(plane)
         profile = self.aircraft_profiles.get(plane.aircraft_type, {})
         turn_rate = profile.get("turn_rate_deg_s", 2.0)
         vertical_rate = profile.get("vertical_rate_ft_s", 30)
@@ -117,13 +125,26 @@ class Simulation:
         speed_delta = max(-1.2, min(1.2, (plane.assigned_speed if plane.assigned_speed is not None else plane.speed) - plane.speed))
         plane.speed += speed_delta
         x_speed, y_speed = plane.velocity()
-        plane.x += x_speed
-        plane.y += y_speed
+        plane.x += x_speed * self.STEP_SECONDS / 60.0
+        plane.y += y_speed * self.STEP_SECONDS / 60.0
         altitude_delta = plane.assigned_altitude - plane.altitude
         plane.altitude += max(-vertical_rate, min(vertical_rate, altitude_delta))
         if self.elapsed_seconds % 5 == 0:
             plane.history.append((plane.x, plane.y))
             plane.history = plane.history[-12:]
+
+    @staticmethod
+    def _navigate(plane: Aircraft) -> None:
+        if plane.navigation_mode != "ROUTE" or plane.route_index >= len(plane.flight_plan):
+            return
+        target = plane.flight_plan[plane.route_index]
+        if distance_nm(plane.x, plane.y, target.x, target.y) <= 0.35:
+            plane.route_index += 1
+            if plane.route_index >= len(plane.flight_plan):
+                plane.navigation_mode = "VECTOR"
+                return
+            target = plane.flight_plan[plane.route_index]
+        plane.assigned_heading = bearing_to(plane.x, plane.y, target.x, target.y)
 
     def select(self, callsign: str | None) -> None:
         for plane in self.aircraft:
@@ -135,6 +156,7 @@ class Simulation:
     def issue_heading(self, callsign: str, heading: int) -> str:
         plane = self._required(callsign)
         plane.assigned_heading = heading % 360
+        plane.navigation_mode = "VECTOR"
         return f"{plane.spoken_callsign}, turn {'left' if (heading - plane.heading) % 360 > 180 else 'right'} heading {plane.assigned_heading:03d}."
 
     def issue_altitude(self, callsign: str, altitude: int) -> str:
@@ -147,6 +169,25 @@ class Simulation:
         plane = self._required(callsign)
         plane.assigned_speed = speed
         return f"{plane.spoken_callsign}, reduce speed {speed} knots."
+
+    def follow_route(self, callsign: str) -> str:
+        plane = self._required(callsign)
+        if not plane.flight_plan:
+            raise ValueError(f"{plane.callsign} has no loaded route fixes.")
+        plane.route_index = 0
+        plane.navigation_mode = "ROUTE"
+        target = plane.flight_plan[0]
+        return f"{plane.spoken_callsign}, resume own navigation, {target.identifier} departure."
+
+    def direct_to(self, callsign: str, waypoint_id: str) -> str:
+        plane = self._required(callsign)
+        target = self.navigation_points.get(waypoint_id)
+        if target is None:
+            raise ValueError(f"Unknown navigation fix: {waypoint_id}.")
+        plane.flight_plan = [target]
+        plane.route_index = 0
+        plane.navigation_mode = "ROUTE"
+        return f"{plane.spoken_callsign}, proceed direct {target.identifier}."
 
     def _required(self, callsign: str) -> Aircraft:
         plane = self.get(callsign)
@@ -171,6 +212,8 @@ class Simulation:
                     "airline_icao": plane.airline_icao, "radiotelephony": plane.radiotelephony,
                     "registration": plane.registration, "assigned_speed": plane.assigned_speed,
                     "selected": plane.selected, "history": [list(pos) for pos in plane.history],
+                    "flight_plan": [waypoint.to_dict() for waypoint in plane.flight_plan],
+                    "route_index": plane.route_index, "navigation_mode": plane.navigation_mode,
                 }
                 for plane in self.aircraft
             ],

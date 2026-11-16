@@ -25,6 +25,7 @@ The build produces `dist/ATC-Simulator/ATC-Simulator.exe` with its Qt and Python
 
 - Click an aircraft target or flight strip to select it.
 - Use the heading, altitude and speed controls to issue clearances.
+- Select **Follow Flight Plan** for waypoint navigation, or select a fix and issue **Direct To**; a heading clearance switches the aircraft to vector navigation.
 - Scroll over the radar to change range.
 - Pause/resume the simulation or add a sample traffic contact.
 - Use **Session → Save session…** (`Ctrl+S`) and **Load session…** (`Ctrl+O`) to resume an operation.
@@ -33,6 +34,6 @@ The sample airline identities, aircraft movement rates and traffic bank are load
 
 ## Current limits
 
-This is a functional interface and simulation vertical slice, not a complete ATC simulator. VVTS is represented by simplified local radar geometry; traffic and routes are illustrative; pilot readbacks are text-based; conflict prediction uses constant-velocity closest-point estimates; runway/taxiway movement, voice audio, real navigation procedure data, and the ARR/DEP/FIR game modes are not implemented yet. Airline identities and flight routes are sample scenario data, not an operational schedule. Do not use this prototype for real-world aviation decisions.
+This is an evolving playable slice, not a complete ATC simulator. VVTS is represented by simplified local radar geometry; traffic, routes, registrations, and waypoint coordinates are illustrative; pilot readbacks are text-based; conflict prediction uses constant-velocity closest-point estimates; runway/taxiway movement, voice audio, real navigation procedure data, and the ARR/DEP/FIR game modes are not implemented yet. Airline identities and flight routes are sample scenario data, not an operational schedule. Do not use this prototype for real-world aviation decisions.
 
 See [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) and [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
