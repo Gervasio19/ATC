@@ -41,6 +41,8 @@ class Aircraft:
     surface_destination_phase: str = "PARKED"
     landing_cleared: bool = False
     surface_runway: str = "07L"
+    sector_owner: str = ""
+    handoff_to: str | None = None
 
     @property
     def spoken_callsign(self) -> str:
@@ -80,6 +82,7 @@ class Simulation:
         self.navigation_points = {row["identifier"]: Waypoint(**row) for row in self._load_json("navigation_points.json")}
         self.game_modes = {row["id"]: row for row in self._load_json("game_modes.json")}
         self.airports = self._load_json("airports.json")
+        self.airspace = self._load_json("airspace_fir.json")
         self.airport = self._load_json("airport_vvts.json")
         self._configure_mode(game_mode_id)
         self.difficulty = "Standard"
@@ -92,6 +95,7 @@ class Simulation:
         self.communication_log: list[dict] = []
         self.pending_readbacks: list[dict] = []
         self._reset_weather()
+        self._assign_initial_sectors()
 
     def set_difficulty(self, preset: str, *, horizontal_nm: float | None = None,
                        vertical_ft: int | None = None, horizon_min: float | None = None) -> None:
@@ -135,6 +139,7 @@ class Simulation:
         self.communication_log = []
         self.pending_readbacks = []
         self._reset_weather()
+        self._assign_initial_sectors()
 
     def _restore_game_mode(self, game_mode_id: str) -> None:
         """Select static scope metadata after a fully validated save has been read."""
@@ -164,6 +169,36 @@ class Simulation:
             ))
         return aircraft
 
+    def _sector_for(self, x: float, y: float) -> str | None:
+        for sector in self.airspace["sectors"]:
+            if sector["min_x"] <= x < sector["max_x"] and sector["min_y"] <= y <= sector["max_y"]:
+                return sector["id"]
+        return None
+
+    def _assign_initial_sectors(self) -> None:
+        for plane in self.aircraft:
+            plane.sector_owner = (self._sector_for(plane.x, plane.y) or "CENTRAL") if self.game_mode_id == "fir" else ""
+            plane.handoff_to = None
+
+    def _monitor_sector_transfers(self) -> None:
+        if self.game_mode_id != "fir":
+            return
+        for plane in self.aircraft:
+            next_sector = self._sector_for(plane.x, plane.y)
+            if next_sector and next_sector != plane.sector_owner and plane.handoff_to is None:
+                plane.handoff_to = next_sector
+
+    def accept_handoff(self, callsign: str) -> str:
+        if self.game_mode_id != "fir":
+            raise ValueError("Sector handoffs are available in Entire FIR mode.")
+        plane = self._required(callsign)
+        if not plane.handoff_to:
+            raise ValueError(f"{callsign} has no pending sector handoff.")
+        previous = plane.sector_owner
+        plane.sector_owner = plane.handoff_to
+        plane.handoff_to = None
+        return f"{plane.callsign} transferred {previous} to {plane.sector_owner}."
+
     @property
     def clock(self) -> str:
         total = (8 * 3600 + self.elapsed_seconds) % (24 * 3600)
@@ -177,6 +212,7 @@ class Simulation:
             for plane in self.aircraft:
                 self._move(plane)
             self._process_readbacks()
+            self._monitor_sector_transfers()
 
     def transmit_clearance(self, callsign: str, text: str) -> None:
         """Log a clearance and schedule a deterministic AI pilot readback."""
@@ -402,6 +438,7 @@ class Simulation:
                     "surface_destination_phase": plane.surface_destination_phase,
                     "landing_cleared": plane.landing_cleared,
                     "surface_runway": plane.surface_runway,
+                    "sector_owner": plane.sector_owner, "handoff_to": plane.handoff_to,
                 }
                 for plane in self.aircraft
             ],
@@ -455,5 +492,7 @@ class Simulation:
                          x, y, heading, speed, altitude, assigned_altitude,
                          210 if inbound else 10, "ARRIVAL" if inbound else "DEPARTURE", inbound, "BMT · VVTS" if inbound else "VVTS · BMT",
                          airline["icao"], airline["radiotelephony"], "VN-A701")
+        if self.game_mode_id == "fir":
+            plane.sector_owner = self._sector_for(x, y) or "CENTRAL"
         self.aircraft.append(plane)
         return plane

@@ -92,6 +92,11 @@ class Radar(QWidget):
                 painter.drawEllipse(airport_point, 3, 3)
                 painter.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
                 painter.drawText(QPointF(airport_point.x() + 5, airport_point.y() - 3), airport["icao"])
+            for boundary_x in (-20, 35):
+                if abs(boundary_x) <= self.range_nm:
+                    painter.setPen(QPen(QColor("#3c5555"), 1, Qt.PenStyle.DashLine))
+                    painter.drawLine(self.screen_point(boundary_x, -self.range_nm),
+                                     self.screen_point(boundary_x, self.range_nm))
         else:
             painter.setPen(QPen(QColor("#354d48"), 2))
             for taxi_route in self.simulation.airport["taxi_routes"].values():
@@ -449,6 +454,14 @@ class MainWindow(QMainWindow):
         self.conflict_label.setStyleSheet(f"color: {COLORS['green']}; font-weight: 600")
         col.addWidget(self.conflict_label)
         col.addWidget(self._line())
+        col.addWidget(caption("Sector coordination"))
+        self.sector_label = QLabel("No sector handoff pending")
+        self.sector_label.setObjectName("dim")
+        self.sector_label.setWordWrap(True)
+        col.addWidget(self.sector_label)
+        self.handoff_button = QPushButton("ACCEPT HANDOFF")
+        self.handoff_button.clicked.connect(self._accept_handoff)
+        col.addWidget(self.handoff_button)
         col.addWidget(caption("Radio · 124.00 MHz"))
         self.comms = QLabel("08:00:00  Approach, good morning.\n08:00:00  Radar contact, descend 8,000.")
         self.comms.setWordWrap(True)
@@ -610,7 +623,9 @@ class MainWindow(QMainWindow):
             self.stat_departures.value_label.setText(f"{departures:02d}")
             self.airport_scope_label.setText("RUNWAY IN USE\n" + " / ".join(self.sim.airport["runways_in_use"]))
         if self.sim.game_mode_id == "fir":
-            self.flow_label.setText(f"FIR NETWORK\n{len(self.sim.airports['airports'])} airport nodes\nMultiple origin / destination pairs")
+            sector_counts = {sector["id"]: sum(1 for a in self.sim.aircraft if a.sector_owner == sector["id"])
+                             for sector in self.sim.airspace["sectors"]}
+            self.flow_label.setText("SECTOR LOAD\n" + " / ".join(f"{key} {count:02d}" for key, count in sector_counts.items()))
         elif self.sim.game_mode_id == "airport":
             runway_state = (f"RWY OCCUPIED · {self.sim.runway_occupied_by}"
                             if self.sim.runway_occupied_by else "RUNWAY AVAILABLE")
@@ -658,6 +673,13 @@ class MainWindow(QMainWindow):
             self.altitude.setEnabled(plane.movement_domain == "AIR")
             self.speed.setEnabled(plane.movement_domain == "AIR")
             self.heading.setValue(round(plane.assigned_heading))
+            if self.sim.game_mode_id == "fir":
+                offer = f"  → OFFER {plane.handoff_to}" if plane.handoff_to else ""
+                self.sector_label.setText(f"{plane.callsign}: {plane.sector_owner}{offer}")
+                self.handoff_button.setVisible(plane.handoff_to is not None)
+            else:
+                self.sector_label.setText("Sector transfers are available in Entire FIR mode")
+                self.handoff_button.hide()
             self.status.setText(f"TRACK SELECTED  ·  {plane.callsign}  ·  {plane.phase}")
         else:
             self.nav_state.setText("NO TRACK SELECTED")
@@ -668,6 +690,8 @@ class MainWindow(QMainWindow):
             self.heading.setEnabled(False)
             self.altitude.setEnabled(False)
             self.speed.setEnabled(False)
+            self.sector_label.setText("Select an aircraft to review coordination")
+            self.handoff_button.hide()
         radio_lines = [f"{item['time'][:8]}  {item['speaker']}  {item['text']}"
                        for item in self.sim.communication_log[-4:]]
         self.comms.setText("\n".join(radio_lines) if radio_lines else "No transmissions")
@@ -684,6 +708,15 @@ class MainWindow(QMainWindow):
         self.selected_callsign = callsign or None
         self.sim.select(self.selected_callsign)
         self.radar.selected = self.selected_callsign
+        self._refresh()
+
+    def _accept_handoff(self):
+        if not self.selected_callsign:
+            return
+        try:
+            self.status.setText(self.sim.accept_handoff(self.selected_callsign))
+        except ValueError as error:
+            self.status.setText(str(error))
         self._refresh()
 
     def _toggle_pause(self):

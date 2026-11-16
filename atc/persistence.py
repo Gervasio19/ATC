@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,7 +55,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
@@ -80,6 +80,12 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     if save_version < 7:
         state.setdefault("communication_log", [])
         state.setdefault("pending_readbacks", [])
+    if save_version < 8:
+        for row in state.get("aircraft", []) if isinstance(state.get("aircraft"), list) else []:
+            if isinstance(row, dict):
+                row["sector_owner"] = ((simulation._sector_for(row.get("x", 0), row.get("y", 0)) or "CENTRAL")
+                                        if state.get("game_mode_id") == "fir" else "")
+                row["handoff_to"] = None
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -179,10 +185,17 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         surface_destination_phase = row.get("surface_destination_phase", "PARKED")
         landing_cleared = row.get("landing_cleared", False)
         surface_runway = row.get("surface_runway", "07L")
+        sector_owner = row.get("sector_owner", "")
+        handoff_to = row.get("handoff_to")
         if (movement_domain not in ("AIR", "SURFACE") or surface_destination_phase not in ("PARKED", "HOLD SHORT", "AT GATE", "LANDED")
                 or type(landing_cleared) is not bool
                 or surface_runway not in simulation.airport["runways_in_use"]):
             raise SaveFormatError("Invalid airport movement state.")
+        valid_sectors = {sector["id"] for sector in simulation.airspace["sectors"]}
+        if (sector_owner != "" and sector_owner not in valid_sectors
+                or handoff_to is not None and (handoff_to not in valid_sectors or handoff_to == sector_owner)
+                or game_mode_id != "fir" and (sector_owner or handoff_to)):
+            raise SaveFormatError("Invalid sector ownership or handoff state.")
         if landing_cleared and movement_domain != "AIR":
             raise SaveFormatError("A surface aircraft cannot have landing clearance.")
         flight_plan = row.get("flight_plan", [])
@@ -224,6 +237,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             flight_plan=waypoints, route_index=route_index, navigation_mode=navigation_mode,
             movement_domain=movement_domain, surface_destination_phase=surface_destination_phase,
             landing_cleared=landing_cleared, surface_runway=surface_runway,
+            sector_owner=sector_owner, handoff_to=handoff_to,
         ))
 
     if any(item["callsign"] not in callsigns for item in pending_readbacks):

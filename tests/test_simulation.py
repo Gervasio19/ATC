@@ -126,6 +126,29 @@ class SimulationTests(unittest.TestCase):
         restored.tick(restored.pending_readbacks[0]["due_seconds"] - restored.elapsed_seconds)
         self.assertEqual(restored.communication_log[-1]["speaker"], "PILOT")
 
+    def test_fir_sector_crossing_offers_handoff_until_controller_accepts(self):
+        sim = Simulation(game_mode_id="fir")
+        plane = sim.get("HVN450")
+        self.assertEqual(plane.sector_owner, "WEST")
+        plane.x = -19.0
+        sim.tick(1)
+        self.assertEqual(plane.sector_owner, "WEST")
+        self.assertEqual(plane.handoff_to, "CENTRAL")
+        self.assertIn("transferred WEST to CENTRAL", sim.accept_handoff(plane.callsign))
+        self.assertEqual((plane.sector_owner, plane.handoff_to), ("CENTRAL", None))
+
+    def test_fir_save_load_preserves_pending_handoff(self):
+        sim = Simulation(game_mode_id="fir")
+        plane = sim.get("HVN450")
+        plane.handoff_to = "CENTRAL"
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "fir.atc"
+            save_session(sim, path)
+            restored = Simulation()
+            load_session(restored, path)
+        loaded = restored.get(plane.callsign)
+        self.assertEqual((loaded.sector_owner, loaded.handoff_to), ("WEST", "CENTRAL"))
+
     def test_taxi_clearance_moves_aircraft_to_hold_short_then_takeoff_uses_runway(self):
         sim = Simulation(game_mode_id="airport")
         plane = sim.get("HVN126")

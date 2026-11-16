@@ -16,10 +16,11 @@
 - Add arrival sequencing, realistic conflict prediction and resolution options.
 - Synchronized horizontal/vertical projection at 15-second samples with difficulty-configured look-ahead is implemented; continue with trajectory envelopes and controller resolution suggestions.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
-- Save schema version 7 includes scope, route, surface state, difficulty settings and radio state and migrates versions 1–6.
-- Arcade, Standard and Realistic configure conflict-warning thresholds and look-ahead horizon; Custom allows independent adjustment. Save schema version 6 preserves these settings and migrates older saves.
-- ATC clearances and deterministic delayed AI readbacks are shown in a bounded radio history; version 7 saves pending responses and history.
-- Scope selector loads distinct airport/ARR-DEP/FIR traffic configurations; operational duties are still incomplete in airport and FIR scopes.
+- Save schema version 8 includes scope, route, surface, difficulty, radio and sector state and migrates versions 1–7.
+- Arcade, Standard and Realistic configure conflict-warning thresholds and look-ahead horizon; Custom allows independent adjustment.
+- ATC clearances and delayed AI readbacks are shown in a bounded radio history; pending responses and history are saved.
+- FIR has data-backed synthetic sector ownership and controller-accepted boundary handoffs; capacity, dynamic configuration, adjacent FIR coordination and other duties remain incomplete.
+- Scope selector loads distinct airport/ARR-DEP/FIR traffic configurations; operational duties remain incomplete across all positions.
 
 ## Phase 3 — Airport operations
 
@@ -34,7 +35,7 @@
 
 ## Phase 5 — FIR operations and global content
 
-- Add sectors, en-route airway/procedure following, multi-airport traffic, sector capacity/workload and coordination.
+- Implemented synthetic three-sector ownership, boundary handoff offers and manual acceptance; deepen with validated sector data, transfer coordination, capacity/workload, en-route procedures and traffic flow.
 - Evaluate spatial indexing and performance at target traffic counts.
 
 ## Validation approach

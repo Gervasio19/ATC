@@ -16,7 +16,7 @@ The UI timer requests one simulation second per tick. Position integration uses 
 
 Next modules should split domain types, flight plans/navigation, aircraft performance, traffic scheduling, airport geometry/ground routing, airspace/sector ownership, communication/readback state, weather, and traffic-flow services. Operational scope should be a domain configuration (owned positions, airspace, airport dependencies, handoff rules) rather than a radar zoom setting. UI adapters should issue validated commands to the simulation and display events from it.
 
-The initial scope selector loads separate authored traffic banks, controller station labels, responsibility summaries and radar ranges from `game_modes.json`. The FIR scope uses a separate multi-airport/en-route scenario and airport-node layer. Scope choice is included in saved state. Single Airport has separate surface movement, taxi-route progression, hold-short, landing/touchdown and a runway occupancy lock. FIR ownership/handoff rules and broader airport operations are still needed before calling the modes complete.
+The initial scope selector loads separate authored traffic banks, controller station labels, responsibility summaries and radar ranges from `game_modes.json`. The FIR scope uses a separate multi-airport/en-route scenario and airport-node layer. Scope choice is included in saved state. Single Airport has separate surface movement, taxi-route progression, hold-short, landing/touchdown and a runway occupancy lock. FIR aircraft receive an owner from the synthetic rectangular WEST/CENTRAL/EAST sectors in `airspace_fir.json`. Crossing a boundary queues a transfer offer; the controller accepts it explicitly. Ownership and pending offer survive save/load. Sample coordinates and boundaries are illustrative, with no validated real FIR sector data or inter-FIR coordination.
 
 ## Packaging
 
@@ -24,7 +24,7 @@ PyInstaller's Windows onedir build creates an `.exe` plus bundled runtime and Qt
 
 ## Save/load
 
-`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. Version 7 saves include scope, waypoint legs, surface/runway state, difficulty settings, radio history and pending readbacks, with migrations from versions 1–6. The loader checks save size/schema, runtime values, aircraft identifier uniqueness, surface states, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range are stored in a separate view object. Incompatible future schemas require an explicit migration.
+`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. Version 8 saves include scope, waypoint legs, surface/runway state, difficulty settings, radio history, pending readbacks and sector/handoff state, with migrations from versions 1–7. The loader checks save size/schema, runtime values, aircraft identifier uniqueness, surface states, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range are stored in a separate view object. Incompatible future schemas require an explicit migration.
 
 ## Trade-offs
 

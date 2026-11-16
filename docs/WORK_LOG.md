@@ -65,3 +65,9 @@
 - ATC clearances now enter a bounded radio history and schedule an AI readback after a deterministic 2–5 simulated seconds; readbacks appear in the workstation communication panel when due.
 - Save schema v7 preserves communication history and queued readbacks, migrates versions 1–6, and validates pending aircraft references and timing before restoring.
 - Validation: all 30 unit tests pass, including delay timing and save/load of a pending readback; Python compile and offscreen readback UI checks passed. PyInstaller rebuilt the package and its `.exe` remained running during a 5-second startup check with all 9 data files bundled.
+
+## 2026-11-16 — FIR sector ownership and handoffs
+
+- Added a data-backed synthetic three-sector FIR structure. Aircraft retain sector ownership after crossing a boundary until the controller accepts the offered transfer.
+- Added sector load summary, selected-track handoff controls and save schema v8 migration/persistence for owner and pending offer.
+- Validation: all 32 simulation tests pass, including boundary crossing, explicit transfer acceptance and saving/restoring a pending handoff; Python compile and offscreen UI smoke checks passed. PyInstaller rebuilt the Windows package; its `.exe` stayed running during a 5-second startup check and all 10 data files were present.

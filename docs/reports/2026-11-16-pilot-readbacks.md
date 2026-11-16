@@ -5,7 +5,7 @@
 - Transmitted clearances enter a bounded 100-line radio history.
 - The selected AI pilot schedules an exact clearance readback after a deterministic 2–5 simulated seconds.
 - The UI renders recent ATC and pilot transmissions from simulation state instead of fabricating an immediate “Wilco” reply.
-- Save schema v7 preserves radio history and queued readbacks, migrates versions 1–6 and validates pending callsigns/timing.
+- Save schema v8 preserves radio history, queued readbacks and sector state, migrates versions 1–7 and validates pending callsigns/timing.
 
 ## Validation
 

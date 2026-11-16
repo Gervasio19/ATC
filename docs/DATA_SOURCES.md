@@ -8,6 +8,7 @@
 - `data/airport_vvts.json`: authored prototype weather, runway configuration and taxi routing; not verified current airport information. Local radar positions and airport geometry are illustrative.
 - `data/navigation_points.json`: locally authored waypoint names and coordinates in a synthetic NM grid. They do not represent verified navigation fixes or procedure data.
 - `data/airports.json`: regional airport names/codes used to illustrate the FIR traffic picture, placed on a synthetic coordinate grid centered at VVTS. Coordinates are not geographic positions and the sample is not a global airport database.
+- `data/airspace_fir.json`: hand-authored rectangular sector bounds used for prototype ownership and handoff gameplay. The boundaries are synthetic and do not describe real Ho Chi Minh FIR sectors.
 - `data/game_modes.json` and the three `scenario_*.json` files: authored gameplay presets and traffic. They are not operational configurations or verified flight schedules.
 
 No external airport, navigation, timetable or aircraft-performance dataset is currently bundled, so no external dataset license is redistributed by this prototype. Before adding external sources, record source URL, retrieval date, license, attribution requirements, redistribution rights, geographic coverage, update cadence and validation status here. Public availability does not itself grant redistribution rights.
