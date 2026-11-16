@@ -1,0 +1,13 @@
+{
+  "coordinate_reference": "synthetic local nautical-mile grid centered on VVTS; illustrative only",
+  "airports": [
+    {"icao": "VVTS", "name": "Tan Son Nhat", "x": 0, "y": 0},
+    {"icao": "VVNB", "name": "Noi Bai", "x": -7, "y": 70},
+    {"icao": "VVDN", "name": "Da Nang", "x": 25, "y": 54},
+    {"icao": "VVCR", "name": "Cam Ranh", "x": -20, "y": 55},
+    {"icao": "VTBS", "name": "Suvarnabhumi", "x": 70, "y": 90},
+    {"icao": "WSSS", "name": "Changi", "x": 25, "y": -70},
+    {"icao": "WMKK", "name": "Kuala Lumpur", "x": 48, "y": -80},
+    {"icao": "OMDB", "name": "Dubai", "x": -105, "y": 45}
+  ]
+}

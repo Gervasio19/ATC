@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 5
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,12 +55,25 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
     if not isinstance(state, dict):
         raise SaveFormatError("Save file has no simulation state.")
+    if save_version < 3:
+        state.setdefault("game_mode_id", "arrdep")
+    if save_version < 4:
+        state.setdefault("runway_occupied_by", None)
+        for row in state.get("aircraft", []) if isinstance(state.get("aircraft"), list) else []:
+            if isinstance(row, dict):
+                row.setdefault("movement_domain", "AIR")
+                row.setdefault("surface_destination_phase", "PARKED")
+                row.setdefault("landing_cleared", False)
+    if save_version < 5:
+        for row in state.get("aircraft", []) if isinstance(state.get("aircraft"), list) else []:
+            if isinstance(row, dict):
+                row.setdefault("surface_runway", "07L")
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -76,14 +89,20 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
                 row.setdefault("navigation_mode", "VECTOR")
 
     elapsed = state.get("elapsed_seconds")
+    game_mode_id = state.get("game_mode_id")
+    if not isinstance(game_mode_id, str) or game_mode_id not in simulation.game_modes:
+        raise SaveFormatError("Unknown saved operational scope.")
     speed_multiplier = state.get("speed_multiplier")
     paused = state.get("paused")
+    runway_occupied_by = state.get("runway_occupied_by")
     if type(elapsed) is not int or elapsed < 0:
         raise SaveFormatError("Invalid simulation clock value.")
     if type(speed_multiplier) is not int or speed_multiplier not in (1, 2, 4):
         raise SaveFormatError("Invalid simulation speed.")
     if type(paused) is not bool:
         raise SaveFormatError("Invalid pause state.")
+    if runway_occupied_by is not None and not isinstance(runway_occupied_by, str):
+        raise SaveFormatError("Invalid runway occupancy state.")
     weather = state.get("weather")
     if not isinstance(weather, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in weather.items()):
         raise SaveFormatError("Invalid weather state.")
@@ -121,6 +140,16 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             raise SaveFormatError("Invalid assigned speed.")
         if type(row.get("selected", False)) is not bool:
             raise SaveFormatError("Invalid selected-aircraft state.")
+        movement_domain = row.get("movement_domain", "AIR")
+        surface_destination_phase = row.get("surface_destination_phase", "PARKED")
+        landing_cleared = row.get("landing_cleared", False)
+        surface_runway = row.get("surface_runway", "07L")
+        if (movement_domain not in ("AIR", "SURFACE") or surface_destination_phase not in ("PARKED", "HOLD SHORT", "AT GATE", "LANDED")
+                or type(landing_cleared) is not bool
+                or surface_runway not in simulation.airport["runways_in_use"]):
+            raise SaveFormatError("Invalid airport movement state.")
+        if landing_cleared and movement_domain != "AIR":
+            raise SaveFormatError("A surface aircraft cannot have landing clearance.")
         flight_plan = row.get("flight_plan", [])
         route_index = row.get("route_index", 0)
         navigation_mode = row.get("navigation_mode", "VECTOR")
@@ -158,13 +187,20 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             registration=row.get("registration", ""), assigned_speed=assigned_speed,
             selected=bool(row.get("selected", False)), history=positions,
             flight_plan=waypoints, route_index=route_index, navigation_mode=navigation_mode,
+            movement_domain=movement_domain, surface_destination_phase=surface_destination_phase,
+            landing_cleared=landing_cleared, surface_runway=surface_runway,
         ))
+
+    if runway_occupied_by is not None and runway_occupied_by not in callsigns:
+        raise SaveFormatError("Runway occupancy references an unknown aircraft.")
 
     # Commit state only after the whole payload has passed validation.
     simulation.elapsed_seconds = elapsed
+    simulation._restore_game_mode(game_mode_id)
     simulation.speed_multiplier = speed_multiplier
     simulation.paused = paused
     simulation.weather = dict(weather)
     simulation.aircraft = restored
+    simulation.runway_occupied_by = runway_occupied_by
     view = payload.get("view", {})
     return view if isinstance(view, dict) else {}

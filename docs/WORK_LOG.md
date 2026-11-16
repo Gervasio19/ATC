@@ -35,3 +35,21 @@
 - Replaced mixed-time horizontal/vertical checks with synchronized trajectory samples at 15-second intervals over 12 minutes.
 - Alerts now report predicted loss-of-separation time, horizontal distance and vertical separation; pair evaluation can return multiple conflicts.
 - Validation: all 16 unit tests passed, including approaching traffic and a different-time horizontal/vertical case; Qt alert-panel smoke check and Python compile passed; Windows package rebuilt and `.exe` launch checked for five seconds.
+
+## 2026-11-16 — Operational scope selection
+
+- Added data-backed Single Airport, ARR/DEP and Ho Chi Minh FIR mode definitions, each with a distinct scenario bank and radar range.
+- Airport mode loads 7 close-in tower tracks; ARR/DEP loads 11 approach tracks; FIR loads 8 multi-airport arrival, departure and en-route tracks plus a regional airport layer.
+- Scope switching resets into a new scenario and updates station, responsibilities, map range, airport/sector information and traffic counts. Session schema v3 stores and restores scope.
+- Validation: 19 unit tests passed, including mode profile/reset, and an offscreen UI workflow switched scopes, saved FIR, switched away, then restored the FIR scenario and range.
+- Validation: 19 unit tests passed, including mode profile/reset, and an offscreen UI workflow switched scopes, saved FIR, switched away, then restored the FIR scenario and range. PyInstaller rebuilt the app; the packaged executable remained running during a 5-second launch check, and all mode/scenario assets were present.
+- Limit: these are initial operational slices. Surface/taxi/runway clearances and FIR handoffs/sector ownership are still required before the scopes meet the full brief.
+
+## 2026-11-16 — Single Airport surface operations
+
+- Added surface-domain aircraft, four stand/taxi/hold-short routes, route-origin validation and rate-limited taxi movement.
+- Added hold-short and runway-clearance rules, a runway occupancy lock, takeoff roll/climb-out, conditional landing clearance, touchdown and taxi-in.
+- The tower scenario now starts with two parked aircraft and an inbound aircraft established for landing. The UI exposes taxi/takeoff/landing controls by selected aircraft state and plots taxi paths/targets.
+- Save schema v5 persists surface-domain, landing-clearance, runway assignment and runway occupancy state; prior schema migrations remain covered.
+- Validation: all 26 simulation tests passed; Qt smoke workflows completed taxi → hold-short → takeoff and landing → touchdown → taxi-in. PyInstaller rebuilt the Windows onedir package successfully; the packaged `.exe` remained running during a 5-second startup check and all 9 bundled data files were present.
+- Limit: sample surface graph and runway are synthetic; no ground vehicles, conflict-free taxi routing, complete capacity model or authoritative airport geometry.

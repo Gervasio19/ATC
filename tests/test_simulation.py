@@ -58,6 +58,86 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(len(sim.aircraft), 12)
         self.assertTrue(plane.selected)
 
+    def test_control_scopes_load_distinct_scenarios_and_radar_ranges(self):
+        airport = Simulation(game_mode_id="airport")
+        arrdep = Simulation(game_mode_id="arrdep")
+        fir = Simulation(game_mode_id="fir")
+        self.assertEqual((len(airport.aircraft), len(arrdep.aircraft), len(fir.aircraft)), (7, 11, 8))
+        self.assertEqual((airport.radar_range_nm, arrdep.radar_range_nm, fir.radar_range_nm), (20, 40, 120))
+        self.assertTrue(all(plane.altitude < 3000 for plane in airport.aircraft))
+        self.assertTrue(any(plane.phase == "ENROUTE" for plane in fir.aircraft))
+        self.assertEqual(len(fir.airports["airports"]), 8)
+
+    def test_changing_scope_resets_clock_and_loads_its_traffic_bank(self):
+        sim = Simulation()
+        sim.tick(90)
+        sim.change_game_mode("fir")
+        self.assertEqual(sim.clock, "08:00:00Z")
+        self.assertEqual(sim.game_mode_id, "fir")
+        self.assertEqual(len(sim.aircraft), 8)
+
+    def test_taxi_clearance_moves_aircraft_to_hold_short_then_takeoff_uses_runway(self):
+        sim = Simulation(game_mode_id="airport")
+        plane = sim.get("HVN126")
+        self.assertEqual((plane.movement_domain, plane.phase), ("SURFACE", "PARKED"))
+        sim.issue_taxi(plane.callsign, "GATE_A_TO_HS_07L")
+        sim.tick(1000)
+        self.assertEqual((plane.phase, plane.navigation_mode), ("HOLD SHORT", "VECTOR"))
+        self.assertAlmostEqual(plane.speed, 0)
+        clearance = sim.clear_takeoff(plane.callsign)
+        self.assertIn("runway 07L", clearance)
+        self.assertEqual(sim.runway_occupied_by, plane.callsign)
+        sim.tick(180)
+        self.assertEqual(plane.phase, "DEPARTURE")
+        self.assertEqual(plane.movement_domain, "AIR")
+        self.assertGreater(plane.altitude, 0)
+        self.assertIsNone(sim.runway_occupied_by)
+
+    def test_landing_clearance_touches_down_and_runway_stays_occupied(self):
+        sim = Simulation(game_mode_id="airport")
+        plane = sim.get("SIA178")
+        self.assertIn("cleared to land", sim.clear_landing(plane.callsign))
+        self.assertEqual(sim.runway_occupied_by, plane.callsign)
+
+    def test_landing_reservation_does_not_release_while_on_final(self):
+        sim = Simulation(game_mode_id="airport")
+        plane = sim.get("SIA178")
+        plane.x, plane.y = -1.4, -0.509
+        plane.altitude = 500
+        sim.clear_landing(plane.callsign)
+        sim.tick(1)
+        self.assertEqual(sim.runway_occupied_by, plane.callsign)
+        sim.tick(60)
+        self.assertEqual((plane.phase, plane.movement_domain), ("LANDED", "SURFACE"))
+        self.assertEqual((plane.altitude, plane.speed), (0, 0))
+        self.assertEqual(sim.runway_occupied_by, plane.callsign)
+
+    def test_runway_occupancy_blocks_a_second_clearance(self):
+        sim = Simulation(game_mode_id="airport")
+        inbound = sim.get("SIA178")
+        departure = sim.get("HVN126")
+        sim.clear_landing(inbound.callsign)
+        departure.phase = "HOLD SHORT"
+        with self.assertRaisesRegex(ValueError, "Runway occupied"):
+            sim.clear_takeoff(departure.callsign)
+
+    def test_taxi_route_must_start_at_the_aircrafts_current_stand(self):
+        sim = Simulation(game_mode_id="airport")
+        with self.assertRaisesRegex(ValueError, "not at the origin"):
+            sim.issue_taxi("HVN126", "GATE_B_TO_HS_25R")
+        self.assertEqual(sim.get("HVN126").phase, "PARKED")
+
+    def test_airport_save_load_preserves_surface_and_runway_state(self):
+        original = Simulation(game_mode_id="airport")
+        original.issue_taxi("HVN126", "GATE_A_TO_HS_07L")
+        original.tick(30)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "surface.atc"
+            save_session(original, path)
+            restored = Simulation()
+            load_session(restored, path)
+        self.assertEqual(restored.snapshot(), original.snapshot())
+
     def test_flight_ident_and_spoken_airline_callsign_are_distinct(self):
         plane = Simulation().get("HVN214")
         self.assertEqual(plane.callsign, "HVN214")
@@ -82,14 +162,14 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(plane.assigned_heading, 180)
 
     def test_session_save_load_round_trip_preserves_simulation_and_view(self):
-        original = Simulation()
+        original = Simulation(game_mode_id="fir")
         original.tick(67)
-        original.issue_heading("HVN214", 188)
+        original.issue_heading("HVN450", 188)
         original.issue_speed("VJC182", 215)
-        original.follow_route("HVN214")
+        original.follow_route("HVN450")
         original.spawn()
         original.select("ATC01")
-        view = {"selected_callsign": "ATC01", "control_position": "Ho Chi Minh FIR", "radar_range_nm": 20.0}
+        view = {"selected_callsign": "ATC01", "radar_range_nm": 120.0}
         with TemporaryDirectory() as directory:
             path = Path(directory) / "session.atc"
             save_session(original, path, view)
@@ -111,6 +191,7 @@ class SimulationTests(unittest.TestCase):
     def test_version_one_sessions_migrate_to_vector_mode(self):
         simulation = Simulation()
         old_state = simulation.snapshot()
+        old_state.pop("game_mode_id")
         for aircraft in old_state["aircraft"]:
             aircraft.pop("flight_plan")
             aircraft.pop("route_index")
@@ -122,6 +203,36 @@ class SimulationTests(unittest.TestCase):
         plane = simulation.get("HVN214")
         self.assertEqual(plane.navigation_mode, "VECTOR")
         self.assertEqual([fix.identifier for fix in plane.flight_plan], ["BMT", "VVTS"])
+        self.assertEqual(simulation.game_mode_id, "arrdep")
+
+    def test_version_two_sessions_migrate_with_the_saved_aircraft_bank(self):
+        simulation = Simulation(game_mode_id="fir")
+        state = simulation.snapshot()
+        state.pop("game_mode_id")
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "v2.atc"
+            path.write_text(json.dumps({"schema_version": 2, "simulation": state}), encoding="utf-8")
+            restored = Simulation()
+            load_session(restored, path)
+        self.assertEqual(restored.game_mode_id, "arrdep")
+        self.assertEqual([a.callsign for a in restored.aircraft], [a.callsign for a in simulation.aircraft])
+
+    def test_version_three_sessions_migrate_to_default_surface_fields(self):
+        simulation = Simulation(game_mode_id="airport")
+        state = simulation.snapshot()
+        for aircraft in state["aircraft"]:
+            aircraft.pop("movement_domain")
+            aircraft.pop("surface_destination_phase")
+            aircraft.pop("landing_cleared")
+            aircraft.pop("surface_runway")
+        state.pop("runway_occupied_by")
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "v3.atc"
+            path.write_text(json.dumps({"schema_version": 3, "simulation": state}), encoding="utf-8")
+            restored = Simulation()
+            load_session(restored, path)
+        self.assertEqual(restored.game_mode_id, "airport")
+        self.assertEqual(restored.get("HVN126").movement_domain, "AIR")
 
     def test_session_rejects_duplicate_callsigns_without_partial_restore(self):
         simulation = Simulation()

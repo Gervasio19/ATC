@@ -1,0 +1,15 @@
+{
+  "airport": "VVTS",
+  "description": "Illustrative multi-airport Ho Chi Minh FIR traffic; routes are generated for gameplay",
+  "start_time_utc": "08:00:00Z",
+  "traffic": [
+    {"callsign": "HVN450", "airline_icao": "HVN", "registration": "VN-A602", "type": "A321", "origin": "VVTS", "destination": "VVNB", "position_nm": [-35, 25], "heading": 350, "speed_kt": 420, "altitude_ft": 29000, "cleared_altitude_ft": 33000, "cleared_heading": 350, "phase": "DEPARTURE", "route": "BMT · HAN"},
+    {"callsign": "SIA178", "airline_icao": "SIA", "registration": "9V-SWA", "type": "B738", "origin": "WSSS", "destination": "VVTS", "position_nm": [25, -48], "heading": 25, "speed_kt": 410, "altitude_ft": 31000, "cleared_altitude_ft": 27000, "cleared_heading": 25, "phase": "ARRIVAL", "route": "BMT · VVTS"},
+    {"callsign": "VJC182", "airline_icao": "VJC", "registration": "VN-A521", "type": "A320", "origin": "VVTS", "destination": "VVDN", "position_nm": [15, -32], "heading": 30, "speed_kt": 390, "altitude_ft": 25000, "cleared_altitude_ft": 31000, "cleared_heading": 30, "phase": "DEPARTURE", "route": "BMT · HAN"},
+    {"callsign": "THA402", "airline_icao": "THA", "registration": "HS-TXA", "type": "A320", "origin": "VTBS", "destination": "VVTS", "position_nm": [67, 48], "heading": 235, "speed_kt": 430, "altitude_ft": 33000, "cleared_altitude_ft": 29000, "cleared_heading": 235, "phase": "ARRIVAL", "route": "BMT · VVTS"},
+    {"callsign": "QTR970", "airline_icao": "QTR", "registration": "A7-BCA", "type": "B788", "origin": "WMKK", "destination": "VVTS", "position_nm": [48, -38], "heading": 310, "speed_kt": 450, "altitude_ft": 35000, "cleared_altitude_ft": 31000, "cleared_heading": 310, "phase": "ARRIVAL", "route": "BMT · VVTS"},
+    {"callsign": "VJC721", "airline_icao": "VJC", "registration": "VN-A680", "type": "A320", "origin": "VVTS", "destination": "VVCR", "position_nm": [-8, -30], "heading": 15, "speed_kt": 400, "altitude_ft": 23000, "cleared_altitude_ft": 30000, "cleared_heading": 15, "phase": "DEPARTURE", "route": "BMT · CXR"},
+    {"callsign": "DLH790", "airline_icao": "DLH", "registration": "D-ABYA", "type": "B788", "origin": "VTBS", "destination": "WSSS", "position_nm": [80, 8], "heading": 255, "speed_kt": 460, "altitude_ft": 37000, "cleared_altitude_ft": 37000, "cleared_heading": 255, "phase": "ENROUTE", "route": "BMT · VVTS"},
+    {"callsign": "UAE392", "airline_icao": "UAE", "registration": "A6-EQH", "type": "B77W", "origin": "OMDB", "destination": "VVTS", "position_nm": [-75, 68], "heading": 145, "speed_kt": 460, "altitude_ft": 36000, "cleared_altitude_ft": 32000, "cleared_heading": 145, "phase": "ARRIVAL", "route": "HAN · BMT · VVTS"}
+  ]
+}

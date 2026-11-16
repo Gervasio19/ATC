@@ -42,7 +42,7 @@ class Radar(QWidget):
         super().__init__()
         self.simulation = simulation
         self.selected = None
-        self.range_nm = 40.0
+        self.range_nm = simulation.radar_range_nm
         self.setMinimumSize(520, 420)
         self.setMouseTracking(True)
 
@@ -59,10 +59,11 @@ class Radar(QWidget):
         radius = min(self.width(), self.height()) * 0.43
         painter.setPen(QPen(QColor("#20323a"), 1))
         painter.drawEllipse(center, radius, radius)
-        for nm in (10, 20, 30, 40):
+        for nm in (self.range_nm / 4, self.range_nm / 2, self.range_nm * .75, self.range_nm):
             r = radius * nm / self.range_nm
-            painter.setPen(QPen(QColor("#1b2a31" if nm < 40 else "#2b4149"), 1,
-                                Qt.PenStyle.DashLine if nm < 40 else Qt.PenStyle.SolidLine))
+            outer_ring = math.isclose(nm, self.range_nm)
+            painter.setPen(QPen(QColor("#2b4149" if outer_ring else "#1b2a31"), 1,
+                                Qt.PenStyle.SolidLine if outer_ring else Qt.PenStyle.DashLine))
             painter.drawEllipse(center, r, r)
             painter.setPen(QColor("#657c83"))
             painter.setFont(QFont("Consolas", 8))
@@ -80,22 +81,38 @@ class Radar(QWidget):
         painter.drawText(QPointF(center.x() + radius + 6, center.y() + 3), "E")
         painter.drawText(QPointF(center.x() - radius - 17, center.y() + 3), "W")
 
-        # Simplified field/runway reference; all radar coordinates are local NM.
-        runway = QPolygonF([self.screen_point(-1.8, -0.4), self.screen_point(1.8, 0.4),
-                            self.screen_point(1.8, 0.0), self.screen_point(-1.8, -0.8)])
-        painter.setBrush(QColor("#14252a"))
-        painter.setPen(QPen(QColor("#4e676b"), 1))
-        painter.drawPolygon(runway)
-        p = self.screen_point(0, 0)
-        painter.setPen(QPen(QColor("#b6c9bd"), 1))
-        painter.drawLine(QPointF(p.x() - 9, p.y()), QPointF(p.x() + 9, p.y()))
-        painter.drawLine(QPointF(p.x(), p.y() - 9), QPointF(p.x(), p.y() + 9))
-        painter.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
-        painter.setPen(QColor(COLORS["text"]))
-        painter.drawText(QPointF(p.x() + 12, p.y() - 9), "VVTS")
-        painter.setFont(QFont("Consolas", 8))
-        painter.setPen(QColor("#70868a"))
-        painter.drawText(QPointF(p.x() - 30, p.y() + 24), "TAN SON NHAT")
+        # Airport scopes show the runway; FIR scope plots all airports in its data bundle.
+        if self.simulation.game_mode_id == "fir":
+            for airport in self.simulation.airports["airports"]:
+                if math.hypot(airport["x"], airport["y"]) > self.range_nm:
+                    continue
+                airport_point = self.screen_point(airport["x"], airport["y"])
+                painter.setPen(QPen(QColor("#6e8880"), 1))
+                painter.setBrush(QColor("#0b1718"))
+                painter.drawEllipse(airport_point, 3, 3)
+                painter.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
+                painter.drawText(QPointF(airport_point.x() + 5, airport_point.y() - 3), airport["icao"])
+        else:
+            painter.setPen(QPen(QColor("#354d48"), 2))
+            for taxi_route in self.simulation.airport["taxi_routes"].values():
+                taxi_points = [self.simulation.navigation_points[name] for name in taxi_route["waypoints"]]
+                if len(taxi_points) > 1:
+                    painter.drawPolyline(QPolygonF([self.screen_point(w.x, w.y) for w in taxi_points]))
+            runway = QPolygonF([self.screen_point(-1.8, -0.4), self.screen_point(1.8, 0.4),
+                                self.screen_point(1.8, 0.0), self.screen_point(-1.8, -0.8)])
+            painter.setBrush(QColor("#14252a"))
+            painter.setPen(QPen(QColor("#4e676b"), 1))
+            painter.drawPolygon(runway)
+            p = self.screen_point(0, 0)
+            painter.setPen(QPen(QColor("#b6c9bd"), 1))
+            painter.drawLine(QPointF(p.x() - 9, p.y()), QPointF(p.x() + 9, p.y()))
+            painter.drawLine(QPointF(p.x(), p.y() - 9), QPointF(p.x(), p.y() + 9))
+            painter.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
+            painter.setPen(QColor(COLORS["text"]))
+            painter.drawText(QPointF(p.x() + 12, p.y() - 9), "VVTS")
+            painter.setFont(QFont("Consolas", 8))
+            painter.setPen(QColor("#70868a"))
+            painter.drawText(QPointF(p.x() - 30, p.y() + 24), "TAN SON NHAT")
 
         for plane in self.simulation.aircraft:
             point = self.screen_point(plane.x, plane.y)
@@ -118,7 +135,10 @@ class Radar(QWidget):
             color.setAlpha(255)
             painter.setPen(QPen(color, 1.2))
             painter.setBrush(QColor("#081116"))
-            painter.drawEllipse(point, 4.2, 4.2)
+            if plane.movement_domain == "SURFACE":
+                painter.drawRect(QRectF(point.x() - 3.4, point.y() - 3.4, 6.8, 6.8))
+            else:
+                painter.drawEllipse(point, 4.2, 4.2)
             a = math.radians(plane.heading)
             painter.drawLine(point, QPointF(point.x() + math.sin(a) * 10, point.y() - math.cos(a) * 10))
             painter.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
@@ -148,7 +168,9 @@ class Radar(QWidget):
         self.aircraft_clicked.emit(hit or "")
 
     def wheelEvent(self, event):  # noqa: N802
-        self.range_nm = max(10.0, min(80.0, self.range_nm * (0.8 if event.angleDelta().y() > 0 else 1.25)))
+        minimum = max(5.0, self.simulation.radar_range_nm / 4)
+        maximum = min(240.0, self.simulation.radar_range_nm * 2)
+        self.range_nm = max(minimum, min(maximum, self.range_nm * (0.8 if event.angleDelta().y() > 0 else 1.25)))
         self.update()
 
 
@@ -158,7 +180,7 @@ class MainWindow(QMainWindow):
         self.sim = Simulation()
         self.selected_callsign = "HVN214"
         self.sim.select(self.selected_callsign)
-        self.setWindowTitle("ATC Simulator — VVTS Approach")
+        self.setWindowTitle(f"ATC Simulator — {self.sim.mode_config['station']}")
         self.session_path = None
         self.resize(1540, 960)
         self.setMinimumSize(1150, 760)
@@ -220,7 +242,6 @@ class MainWindow(QMainWindow):
             self.sim.select(self.selected_callsign)
             save_session(self.sim, path, {
                 "selected_callsign": self.selected_callsign,
-                "control_position": self.scope.currentText(),
                 "radar_range_nm": self.radar.range_nm,
             })
         except (OSError, ValueError) as error:
@@ -239,12 +260,18 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Load failed", str(error))
             return
         self.session_path = path
-        saved_position = view.get("control_position")
-        if isinstance(saved_position, str) and self.scope.findText(saved_position) >= 0:
-            self.scope.setCurrentText(saved_position)
+        self.scope.blockSignals(True)
+        self.scope.setCurrentIndex(max(0, self.scope.findData(self.sim.game_mode_id)))
+        self.scope.blockSignals(False)
+        self.radar.simulation = self.sim
+        self.station_label.setText(self.sim.mode_config["station"])
+        self.mode_badge.setText(f"  {self.sim.mode_config['responsibility']}  ")
+        self.setWindowTitle(f"ATC Simulator — {self.sim.mode_config['station']}")
         radar_range = view.get("radar_range_nm")
-        if isinstance(radar_range, (float, int)) and 10 <= radar_range <= 80:
+        if isinstance(radar_range, (float, int)) and 5 <= radar_range <= 240:
             self.radar.range_nm = float(radar_range)
+        else:
+            self.radar.range_nm = self.sim.radar_range_nm
         selected = view.get("selected_callsign")
         if not isinstance(selected, str) or not self.sim.get(selected):
             selected = next((plane.callsign for plane in self.sim.aircraft if plane.selected), None)
@@ -262,10 +289,11 @@ class MainWindow(QMainWindow):
         brand.setStyleSheet(f"font-weight: 800; letter-spacing: 1px; color: {COLORS['green']}; font-size: 14px")
         row.addWidget(brand)
         row.addWidget(self._divider())
-        station = QLabel("VVTS  ·  TAN SON NHAT")
-        station.setStyleSheet("font-weight: 700")
-        row.addWidget(station)
-        row.addWidget(self._pill("APPROACH", COLORS["cyan"]))
+        self.station_label = QLabel(self.sim.mode_config["station"])
+        self.station_label.setStyleSheet("font-weight: 700")
+        row.addWidget(self.station_label)
+        self.mode_badge = self._pill(self.sim.mode_config["responsibility"], COLORS["cyan"])
+        row.addWidget(self.mode_badge)
         row.addStretch(1)
         self.weather_label = QLabel(f"WIND {self.sim.weather['wind']}     VIS {self.sim.weather['visibility']}     {self.sim.weather['conditions']}")
         self.weather_label.setObjectName("dim")
@@ -287,7 +315,10 @@ class MainWindow(QMainWindow):
         col.setSpacing(11)
         col.addWidget(caption("Control position"))
         self.scope = QComboBox()
-        self.scope.addItems(["VVTS Approach", "VVTS Tower", "VVTS Ground", "Ho Chi Minh FIR"])
+        for mode_id, mode in self.sim.game_modes.items():
+            self.scope.addItem(mode["name"], mode_id)
+        self.scope.setCurrentIndex(list(self.sim.game_modes).index(self.sim.game_mode_id))
+        self.scope.currentIndexChanged.connect(self._change_game_mode)
         col.addWidget(self.scope)
         col.addWidget(self._line())
         col.addWidget(caption("Traffic picture"))
@@ -298,14 +329,13 @@ class MainWindow(QMainWindow):
             col.addWidget(item)
         col.addWidget(self._line())
         col.addWidget(caption("Traffic flow"))
-        runway = QLabel("RUNWAY IN USE\n07L / 25R")
-        runway.setText("RUNWAY IN USE\n" + " / ".join(self.sim.airport["runways_in_use"]))
-        runway.setStyleSheet("font-weight: 700; line-height: 1.4")
-        col.addWidget(runway)
-        flow = QLabel("ARRIVAL SEQUENCE\nHVN214  →  VJC182\nUAE392   →  QTR970")
-        flow.setObjectName("dim")
-        flow.setStyleSheet("line-height: 1.6")
-        col.addWidget(flow)
+        self.airport_scope_label = QLabel()
+        self.airport_scope_label.setStyleSheet("font-weight: 700; line-height: 1.4")
+        col.addWidget(self.airport_scope_label)
+        self.flow_label = QLabel()
+        self.flow_label.setObjectName("dim")
+        self.flow_label.setStyleSheet("line-height: 1.6")
+        col.addWidget(self.flow_label)
         col.addWidget(self._line())
         col.addWidget(caption("Scenario"))
         scenario = QLabel("Morning arrival bank\nLight rain possible\nSimulation seed 24")
@@ -374,6 +404,21 @@ class MainWindow(QMainWindow):
         self.direct_to_button = QPushButton("DIRECT TO FIX")
         self.direct_to_button.clicked.connect(self._direct_to)
         col.addWidget(self.direct_to_button)
+        col.addWidget(self._line())
+        self.taxi_route = QComboBox()
+        self.taxi_route.addItems(list(self.sim.airport["taxi_routes"]))
+        self.taxi_button = QPushButton("TAXI CLEARANCE")
+        self.taxi_button.clicked.connect(self._issue_taxi)
+        self.takeoff_button = QPushButton("CLEAR TAKE-OFF")
+        self.takeoff_button.clicked.connect(self._clear_takeoff)
+        self.landing_button = QPushButton("CLEAR TO LAND")
+        self.landing_button.clicked.connect(self._clear_landing)
+        col.addWidget(self.taxi_route)
+        col.addWidget(self.taxi_button)
+        col.addWidget(self.takeoff_button)
+        col.addWidget(self.landing_button)
+        for widget in (self.taxi_route, self.taxi_button, self.takeoff_button, self.landing_button):
+            widget.hide()
         col.addWidget(self._line())
         col.addWidget(caption("Conflict monitor"))
         self.conflict_label = QLabel("No predicted conflicts")
@@ -462,6 +507,7 @@ class MainWindow(QMainWindow):
         val = QLabel(value); val.setStyleSheet(f"color: {color}; font-family: Consolas; font-size: 17px; font-weight: 700")
         row.addWidget(label); row.addStretch(1); row.addWidget(val)
         box.value_label = val
+        box.title_label = label
         return box
 
     @staticmethod
@@ -474,13 +520,47 @@ class MainWindow(QMainWindow):
         self.sim.tick()
         self._refresh()
 
+    def _change_game_mode(self, index: int):
+        game_mode_id = self.scope.itemData(index)
+        if not game_mode_id or game_mode_id == self.sim.game_mode_id:
+            return
+        self.sim.change_game_mode(game_mode_id)
+        self.session_path = None
+        self.selected_callsign = self.sim.aircraft[0].callsign if self.sim.aircraft else None
+        self.sim.select(self.selected_callsign)
+        self.radar.simulation = self.sim
+        self.radar.selected = self.selected_callsign
+        self.radar.range_nm = self.sim.radar_range_nm
+        self.station_label.setText(self.sim.mode_config["station"])
+        self.mode_badge.setText(f"  {self.sim.mode_config['responsibility']}  ")
+        self.pause_button.setText("Ⅱ  PAUSE")
+        self.setWindowTitle(f"ATC Simulator — {self.sim.mode_config['station']}")
+        self._refresh()
+
     def _refresh(self):
         self.clock_label.setText(self.sim.clock)
         self.radar.update()
-        arrivals = sum(1 for a in self.sim.aircraft if a.arrival)
+        arrivals = sum(1 for a in self.sim.aircraft if a.phase == "ARRIVAL")
+        departures = sum(1 for a in self.sim.aircraft if a.phase == "DEPARTURE")
+        enroute = sum(1 for a in self.sim.aircraft if a.phase == "ENROUTE")
         self.stat_aircraft.value_label.setText(f"{len(self.sim.aircraft):02d}")
         self.stat_arrivals.value_label.setText(f"{arrivals:02d}")
-        self.stat_departures.value_label.setText(f"{len(self.sim.aircraft) - arrivals:02d}")
+        if self.sim.game_mode_id == "fir":
+            self.stat_departures.title_label.setText("EN ROUTE")
+            self.stat_departures.value_label.setText(f"{enroute:02d}")
+            self.airport_scope_label.setText("CONTROL AREA\nHO CHI MINH FIR")
+        else:
+            self.stat_departures.title_label.setText("DEPARTURES")
+            self.stat_departures.value_label.setText(f"{departures:02d}")
+            self.airport_scope_label.setText("RUNWAY IN USE\n" + " / ".join(self.sim.airport["runways_in_use"]))
+        if self.sim.game_mode_id == "fir":
+            self.flow_label.setText(f"FIR NETWORK\n{len(self.sim.airports['airports'])} airport nodes\nMultiple origin / destination pairs")
+        elif self.sim.game_mode_id == "airport":
+            runway_state = (f"RWY OCCUPIED · {self.sim.runway_occupied_by}"
+                            if self.sim.runway_occupied_by else "RUNWAY AVAILABLE")
+            self.flow_label.setText(f"TOWER TRAFFIC\n{runway_state}\n{arrivals:02d} arrivals · {departures:02d} departures")
+        else:
+            self.flow_label.setText(f"ARRIVAL SEQUENCE\nHVN214  →  VJC182\nUAE392   →  QTR970")
         for i, plane in enumerate(self.sim.aircraft):
             if i >= len(self.strip_widgets):
                 button = QPushButton(); button.setCheckable(True); button.setMinimumHeight(58)
@@ -492,6 +572,9 @@ class MainWindow(QMainWindow):
             button.setText(f"{plane.callsign}   {plane.aircraft_type}\n{plane.origin} → {plane.destination}    {plane.altitude // 100:03d}")
             button.setChecked(plane.callsign == self.selected_callsign)
             button.setStyleSheet(f"text-align: left; font-family: Consolas; font-size: 10px; border-left: 3px solid {COLORS['yellow'] if plane.callsign == self.selected_callsign else COLORS['green'] if plane.arrival else COLORS['cyan']}; padding: 5px")
+            button.show()
+        for button in self.strip_widgets[len(self.sim.aircraft):]:
+            button.hide()
         plane = self.sim.get(self.selected_callsign) if self.selected_callsign else None
         if plane:
             self.selected_title.setText(plane.callsign)
@@ -500,8 +583,35 @@ class MainWindow(QMainWindow):
             self.selected_route.setText(f"FROM  {plane.origin}   →   {plane.destination}\nROUTE  {plane.route}\nASSIGNED  H{plane.assigned_heading:03.0f}  /  FL{plane.assigned_altitude // 100:03d}")
             self.nav_state.setText(f"{plane.navigation_mode} CONTROL" + (f"  ·  {plane.flight_plan[plane.route_index].identifier}" if plane.navigation_mode == "ROUTE" and plane.route_index < len(plane.flight_plan) else ""))
             self.follow_route_button.setEnabled(bool(plane.flight_plan))
+            is_airport_scope = self.sim.game_mode_id == "airport"
+            is_surface = plane.movement_domain == "SURFACE"
+            can_taxi = is_surface and plane.phase in ("PARKED", "AT GATE", "HOLD SHORT", "LANDED")
+            can_takeoff = is_surface and plane.phase == "HOLD SHORT" and self.sim.runway_occupied_by is None
+            can_land = (plane.movement_domain == "AIR" and plane.phase == "ARRIVAL"
+                        and math.hypot(plane.x, plane.y) <= 1.5 and plane.altitude <= 1000
+                        and self.sim.runway_occupied_by is None)
+            self.taxi_route.setVisible(is_airport_scope and can_taxi)
+            self.taxi_button.setVisible(is_airport_scope and can_taxi)
+            self.takeoff_button.setVisible(is_airport_scope and is_surface and plane.phase == "HOLD SHORT")
+            self.takeoff_button.setEnabled(can_takeoff)
+            self.landing_button.setVisible(is_airport_scope and plane.movement_domain == "AIR" and plane.phase == "ARRIVAL")
+            self.landing_button.setEnabled(can_land)
+            self.follow_route_button.setEnabled(bool(plane.flight_plan) and plane.movement_domain == "AIR")
+            self.direct_fix.setEnabled(plane.movement_domain == "AIR")
+            self.heading.setEnabled(plane.movement_domain == "AIR")
+            self.altitude.setEnabled(plane.movement_domain == "AIR")
+            self.speed.setEnabled(plane.movement_domain == "AIR")
             self.heading.setValue(round(plane.assigned_heading))
             self.status.setText(f"TRACK SELECTED  ·  {plane.callsign}  ·  {plane.phase}")
+        else:
+            self.nav_state.setText("NO TRACK SELECTED")
+            for widget in (self.taxi_route, self.taxi_button, self.takeoff_button, self.landing_button):
+                widget.hide()
+            self.follow_route_button.setEnabled(False)
+            self.direct_fix.setEnabled(False)
+            self.heading.setEnabled(False)
+            self.altitude.setEnabled(False)
+            self.speed.setEnabled(False)
         conflicts = self.sim.conflicts()
         if conflicts:
             conflict = conflicts[0]
@@ -563,6 +673,33 @@ class MainWindow(QMainWindow):
             return
         try:
             self._log_clearance(self.sim.direct_to(self.selected_callsign, self.direct_fix.currentText()))
+        except ValueError as error:
+            self.status.setText(str(error))
+        self._refresh()
+
+    def _issue_taxi(self):
+        if not self.selected_callsign:
+            return
+        try:
+            self._log_clearance(self.sim.issue_taxi(self.selected_callsign, self.taxi_route.currentText()))
+        except ValueError as error:
+            self.status.setText(str(error))
+        self._refresh()
+
+    def _clear_takeoff(self):
+        if not self.selected_callsign:
+            return
+        try:
+            self._log_clearance(self.sim.clear_takeoff(self.selected_callsign))
+        except ValueError as error:
+            self.status.setText(str(error))
+        self._refresh()
+
+    def _clear_landing(self):
+        if not self.selected_callsign:
+            return
+        try:
+            self._log_clearance(self.sim.clear_landing(self.selected_callsign))
         except ValueError as error:
             self.status.setText(str(error))
         self._refresh()

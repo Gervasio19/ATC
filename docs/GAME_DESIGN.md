@@ -18,4 +18,4 @@ Single airport, ARR/DEP and FIR positions should have distinct ownership, tasks,
 
 ## Prototype simplifications
 
-The current sample uses synthetic radar coordinates and illustrative flights, a simple runway glyph, deterministic turns/climbs, basic text phraseology, and closest-point alerts. It does not yet model taxi routes, runway occupancy, SIDs/STARs, voice, or adjacent-controller handoff.
+The current sample uses synthetic radar coordinates and illustrative flights, deterministic turns/climbs, basic text phraseology, sampled conflict alerts, and initial single-airport taxi/hold-short/takeoff/landing workflows. It does not yet model full taxiway/runway capacity, SIDs/STARs, voice, or adjacent-controller handoff.

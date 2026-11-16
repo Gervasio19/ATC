@@ -7,7 +7,7 @@
 - Implement fixed-step motion, select/command flow, strips, radar and initial conflict alerting.
 - Package a Windows build and validate launch.
 - Versioned atomic save/load for simulation state and workstation settings.
-- Remaining: replace the illustrative runway symbol with authored airport geometry; validate commands and expand scenario data/import tools.
+- Remaining: replace the illustrative runway/taxi layout with validated airport geometry; validate commands and expand scenario data/import tools.
 
 ## Phase 2 — Approach operational scenario (in progress)
 
@@ -16,11 +16,13 @@
 - Add arrival sequencing, realistic conflict prediction and resolution options.
 - Synchronized horizontal/vertical projection at 15-second samples over 12 minutes is implemented; continue with trajectory envelopes and controller resolution suggestions.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
-- Save schema version 2 includes route state and migrates version 1 sessions.
+- Save schema version 5 includes scope, route and surface state and migrates versions 1–4.
+- Scope selector loads distinct airport/ARR-DEP/FIR traffic configurations; operational duties are still incomplete in airport and FIR scopes.
 
 ## Phase 3 — Airport operations
 
-- Add runway configuration, approaches/departures, taxiway graph, stands, surface movement and tower/ground positions.
+- Implemented first surface workflow: authored taxi paths from two stands to hold-short, taxi-in, landing/touchdown, takeoff and a runway occupancy lock.
+- Add validated airport geometry, runway selection/capacity, ground vehicles, and distinct Tower/Ground positions.
 - Connect airport throughput and weather to traffic generation.
 
 ## Phase 4 — ARR/DEP and multi-position coordination

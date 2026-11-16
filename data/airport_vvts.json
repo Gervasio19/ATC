@@ -4,5 +4,14 @@
   "coordinate_reference": "illustrative local NM grid; not surveyed airport coordinates",
   "runways_in_use": ["07L", "25R"],
   "radar_range_nm": 40,
+  "runway_heading_deg": 70,
+  "runway_length_nm": 2.3,
+  "taxi_speed_kt": 12,
+  "taxi_routes": {
+    "GATE_A_TO_HS_07L": {"origin": "STAND_A", "waypoints": ["TWY_A", "HS_07L"], "destination_phase": "HOLD SHORT"},
+    "HS_07L_TO_GATE_A": {"origin": "HS_07L", "waypoints": ["TWY_A", "STAND_A"], "destination_phase": "AT GATE"},
+    "GATE_B_TO_HS_25R": {"origin": "STAND_B", "waypoints": ["TWY_B", "HS_25R"], "destination_phase": "HOLD SHORT"},
+    "HS_25R_TO_GATE_B": {"origin": "HS_25R", "waypoints": ["TWY_B", "STAND_B"], "destination_phase": "AT GATE"}
+  },
   "weather": {"wind_direction_deg": 230, "wind_speed_kt": 8, "visibility_km": 10, "conditions": "VMC"}
 }

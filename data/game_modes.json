@@ -1,0 +1,26 @@
+[
+  {
+    "id": "airport",
+    "name": "Single Airport · VVTS Tower",
+    "station": "VVTS TOWER",
+    "scenario": "scenario_vvts_tower.json",
+    "radar_range_nm": 20,
+    "responsibility": "RUNWAY / AIRPORT"
+  },
+  {
+    "id": "arrdep",
+    "name": "ARR / DEP · VVTS Approach",
+    "station": "VVTS APPROACH",
+    "scenario": "scenario_vvts_morning.json",
+    "radar_range_nm": 40,
+    "responsibility": "ARRIVAL / DEPARTURE"
+  },
+  {
+    "id": "fir",
+    "name": "Entire FIR · Ho Chi Minh",
+    "station": "HO CHI MINH FIR",
+    "scenario": "scenario_hochiminh_fir.json",
+    "radar_range_nm": 120,
+    "responsibility": "ENROUTE / SECTORS"
+  }
+]

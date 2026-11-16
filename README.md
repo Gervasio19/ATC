@@ -1,6 +1,6 @@
 # ATC Simulator
 
-A Windows PC air traffic control simulator prototype focused on the controller workstation. The current playable slice is a single-airport approach position for Tan Son Nhat (VVTS), with synthetic local radar coordinates and a deterministic sample morning traffic bank.
+A Windows PC air traffic control simulator in active development. Current playable slices cover VVTS tower/surface operations, VVTS ARR/DEP, and a regional Ho Chi Minh FIR radar scenario using deterministic authored traffic.
 
 ## Run from source
 
@@ -23,9 +23,11 @@ The build produces `dist/ATC-Simulator/ATC-Simulator.exe` with its Qt and Python
 
 ## Prototype controls
 
+- Use the **Control position** selector to start the distinct VVTS tower, VVTS approach or Ho Chi Minh FIR traffic scenario.
 - Click an aircraft target or flight strip to select it.
 - Use the heading, altitude and speed controls to issue clearances.
 - Select **Follow Flight Plan** for waypoint navigation, or select a fix and issue **Direct To**; a heading clearance switches the aircraft to vector navigation.
+- In **Single Airport**, select a surface target to taxi via a route to hold-short, issue takeoff clearance, or clear an established inbound aircraft to land and taxi in.
 - Scroll over the radar to change range.
 - Pause/resume the simulation or add a sample traffic contact.
 - Use **Session → Save session…** (`Ctrl+S`) and **Load session…** (`Ctrl+O`) to resume an operation.
@@ -34,6 +36,6 @@ The sample airline identities, aircraft movement rates and traffic bank are load
 
 ## Current limits
 
-This is an evolving playable slice, not a complete ATC simulator. VVTS is represented by simplified local radar geometry; traffic, routes, registrations, and waypoint coordinates are illustrative; pilot readbacks are text-based; conflict prediction samples constant-heading tracks with bounded vertical rates; runway/taxiway movement, voice audio, real navigation procedure data, and the ARR/DEP/FIR game modes are not implemented yet. Airline identities and flight routes are sample scenario data, not an operational schedule. Do not use this prototype for real-world aviation decisions.
+This is an evolving playable slice, not a complete ATC simulator. The three scope selectors load distinct traffic scenarios and radar ranges, with a regional multi-airport picture for FIR. Single Airport supports a small sample of taxi routes, hold-short, takeoff and landing clearances, touchdown and single-runway occupancy. VVTS uses simplified local radar geometry; traffic, routes, registrations and waypoint coordinates are illustrative; pilot readbacks are text-based; conflict prediction samples constant-heading tracks with bounded vertical rates. Ground vehicles, complete airport geometry/capacity, multiple runway operations, FIR handoffs, voice audio, validated real procedures, difficulty presets, tutorial and other full-release systems remain in development. ARR/DEP and FIR are early scope slices, not feature-complete controller positions. Sample routes are not an operational schedule. Do not use this prototype for real-world aviation decisions.
 
 See [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) and [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).

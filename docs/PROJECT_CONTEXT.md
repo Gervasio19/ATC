@@ -11,9 +11,11 @@
 
 - New prototype using Python 3.11+ and PySide6 6.11.
 - The simulation is independent of Qt presentation and advances in one-second fixed steps; sample airport, airline, aircraft-profile, and scenario data are separate JSON files.
-- Current playable station: simplified VVTS approach radar with 11 deterministic sample tracks, data-backed airline identifiers and aircraft turn/climb profiles, heading/altitude/speed clearances, text readbacks, conflict display, flight strips, pause, and supplemental traffic insertion.
+- Current workstation includes radar targets, flight strips, data-backed identities, aircraft profiles, vector/route commands, text readbacks, conflict display, pause, and supplemental traffic insertion.
+- Scope selector loads three distinct traffic banks: close-in VVTS tower traffic (7 tracks / 20 NM), VVTS arrival/departure approach traffic (11 / 40 NM), and Ho Chi Minh FIR multi-airport/en-route traffic (8 / 120 NM). FIR radar displays regional airport nodes and an en-route workload count. Airport has an initial surface workflow; full positions and FIR handoffs remain incomplete.
+- Single Airport has two parked surface aircraft, four authored taxi routes, hold-short, takeoff and conditional landing clearances, touchdown, taxi-in and single-runway occupancy. Ground vehicles, complete airport geometry/capacity and more realistic runway operations remain unimplemented.
 - Session save/load is integrated through the Session menu and `Ctrl+S`/`Ctrl+O`; versioned sessions validate before applying and write atomically.
-- Route strings map to sample waypoint legs; players can follow the plan or direct a selected aircraft to a fix, and a heading clearance changes navigation back to vector mode. Save schema version 2 preserves active route progress and migrates version 1 sessions.
+- Route strings map to sample waypoint legs; players can follow the plan or direct a selected aircraft to a fix, and a heading clearance changes navigation back to vector mode. Save schema version 5 preserves scope, surface/runway state and route progress and migrates versions 1–4.
 - Windows package workflow: PyInstaller onedir, intended to bundle the Python and Qt runtimes alongside the executable.
 
 ## Confirmed versus proposed
