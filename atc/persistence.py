@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,7 +55,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
@@ -77,6 +77,9 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     if save_version < 6:
         state.setdefault("difficulty", "Standard")
         state.setdefault("settings", dict(simulation.DIFFICULTY_PRESETS["Standard"]))
+    if save_version < 7:
+        state.setdefault("communication_log", [])
+        state.setdefault("pending_readbacks", [])
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -106,6 +109,24 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             or type(vertical_ft) is not int or not 100 <= vertical_ft <= 10000
             or type(horizon_min) not in (int, float) or not math.isfinite(horizon_min) or not 1 <= horizon_min <= 60):
         raise SaveFormatError("Difficulty settings are outside supported limits.")
+    communication_log = state.get("communication_log")
+    pending_readbacks = state.get("pending_readbacks")
+    if not isinstance(communication_log, list) or len(communication_log) > 100:
+        raise SaveFormatError("Invalid communication history.")
+    for item in communication_log:
+        if (not isinstance(item, dict) or item.get("speaker") not in ("ATC", "PILOT")
+                or not isinstance(item.get("callsign"), str) or len(item["callsign"]) > 16
+                or not isinstance(item.get("time"), str) or len(item["time"]) > 16
+                or not isinstance(item.get("text"), str) or len(item["text"]) > 300):
+            raise SaveFormatError("Invalid communication history entry.")
+    if not isinstance(pending_readbacks, list) or len(pending_readbacks) > 500:
+        raise SaveFormatError("Invalid pending readbacks.")
+    for item in pending_readbacks:
+        if (not isinstance(item, dict) or type(item.get("due_seconds")) is not int
+                or not elapsed <= item["due_seconds"] <= elapsed + 60
+                or not isinstance(item.get("callsign"), str) or not isinstance(item.get("text"), str)
+                or len(item["text"]) > 300):
+            raise SaveFormatError("Invalid pending readback state.")
     speed_multiplier = state.get("speed_multiplier")
     paused = state.get("paused")
     runway_occupied_by = state.get("runway_occupied_by")
@@ -205,6 +226,8 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             landing_cleared=landing_cleared, surface_runway=surface_runway,
         ))
 
+    if any(item["callsign"] not in callsigns for item in pending_readbacks):
+        raise SaveFormatError("Pending readback references an unknown aircraft.")
     if runway_occupied_by is not None and runway_occupied_by not in callsigns:
         raise SaveFormatError("Runway occupancy references an unknown aircraft.")
 
@@ -218,5 +241,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     simulation.weather = dict(weather)
     simulation.aircraft = restored
     simulation.runway_occupied_by = runway_occupied_by
+    simulation.communication_log = [dict(item) for item in communication_log]
+    simulation.pending_readbacks = [dict(item) for item in pending_readbacks]
     view = payload.get("view", {})
     return view if isinstance(view, dict) else {}

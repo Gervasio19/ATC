@@ -32,6 +32,7 @@ The build produces `dist/ATC-Simulator/ATC-Simulator.exe` with its Qt and Python
 - Pause/resume the simulation or add a sample traffic contact.
 - Use **Session → Save session…** (`Ctrl+S`) and **Load session…** (`Ctrl+O`) to resume an operation.
 - Choose Arcade, Standard, Realistic or Custom in the left control rail. Custom can independently set horizontal separation, vertical separation and conflict look-ahead; these are alerting settings, not real-world separation guidance.
+- ATC clearances appear in the radio log; the selected AI pilot reads the clearance back after a short simulated radio delay.
 
 The sample airline identities, aircraft movement rates and traffic bank are loaded from `data/` JSON files. Sample routes, registrations, positions and the runway depiction are illustrative and are not operational aeronautical data.
 

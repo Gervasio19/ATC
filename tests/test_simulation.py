@@ -100,6 +100,32 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(restored.difficulty, "Custom")
         self.assertEqual(restored.settings, sim.settings)
 
+    def test_ai_pilot_readback_arrives_after_simulated_radio_delay(self):
+        sim = Simulation()
+        phrase = sim.issue_heading("HVN214", 210)
+        sim.transmit_clearance("HVN214", phrase)
+        delay = sim.pending_readbacks[0]["due_seconds"]
+        self.assertEqual([item["speaker"] for item in sim.communication_log], ["ATC"])
+        sim.tick(delay - 1)
+        self.assertEqual([item["speaker"] for item in sim.communication_log], ["ATC"])
+        sim.tick(1)
+        self.assertEqual([item["speaker"] for item in sim.communication_log], ["ATC", "PILOT"])
+        self.assertIn("heading 210", sim.communication_log[-1]["text"])
+
+    def test_session_preserves_pending_readback_and_radio_history(self):
+        sim = Simulation()
+        phrase = sim.issue_altitude("HVN214", 7000)
+        sim.transmit_clearance("HVN214", phrase)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "radio.atc"
+            save_session(sim, path)
+            restored = Simulation()
+            load_session(restored, path)
+        self.assertEqual(restored.communication_log, sim.communication_log)
+        self.assertEqual(restored.pending_readbacks, sim.pending_readbacks)
+        restored.tick(restored.pending_readbacks[0]["due_seconds"] - restored.elapsed_seconds)
+        self.assertEqual(restored.communication_log[-1]["speaker"], "PILOT")
+
     def test_taxi_clearance_moves_aircraft_to_hold_short_then_takeoff_uses_runway(self):
         sim = Simulation(game_mode_id="airport")
         plane = sim.get("HVN126")

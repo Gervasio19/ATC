@@ -16,8 +16,9 @@
 - Add arrival sequencing, realistic conflict prediction and resolution options.
 - Synchronized horizontal/vertical projection at 15-second samples with difficulty-configured look-ahead is implemented; continue with trajectory envelopes and controller resolution suggestions.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
-- Save schema version 6 includes scope, route, surface state and difficulty settings and migrates versions 1–5.
+- Save schema version 7 includes scope, route, surface state, difficulty settings and radio state and migrates versions 1–6.
 - Arcade, Standard and Realistic configure conflict-warning thresholds and look-ahead horizon; Custom allows independent adjustment. Save schema version 6 preserves these settings and migrates older saves.
+- ATC clearances and deterministic delayed AI readbacks are shown in a bounded radio history; version 7 saves pending responses and history.
 - Scope selector loads distinct airport/ARR-DEP/FIR traffic configurations; operational duties are still incomplete in airport and FIR scopes.
 
 ## Phase 3 — Airport operations

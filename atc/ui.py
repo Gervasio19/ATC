@@ -668,6 +668,9 @@ class MainWindow(QMainWindow):
             self.heading.setEnabled(False)
             self.altitude.setEnabled(False)
             self.speed.setEnabled(False)
+        radio_lines = [f"{item['time'][:8]}  {item['speaker']}  {item['text']}"
+                       for item in self.sim.communication_log[-4:]]
+        self.comms.setText("\n".join(radio_lines) if radio_lines else "No transmissions")
         conflicts = self.sim.conflicts()
         if conflicts:
             conflict = conflicts[0]
@@ -698,8 +701,8 @@ class MainWindow(QMainWindow):
         self.status.setText(f"NEW TRAFFIC  ·  {plane.callsign}  ·  CONTACT ESTABLISHED")
 
     def _log_clearance(self, text: str):
-        prefix = self.sim.clock[:8]
-        self.comms.setText(f"{prefix}  ATC  {text}\n{prefix}  PILOT  Wilco, {text.split(',')[0]}.")
+        if self.selected_callsign:
+            self.sim.transmit_clearance(self.selected_callsign, text)
         self.status.setText(f"CLEARANCE TRANSMITTED  ·  {self.selected_callsign}")
 
     def _issue_heading(self):

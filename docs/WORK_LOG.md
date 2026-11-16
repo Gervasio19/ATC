@@ -59,3 +59,9 @@
 - Added Arcade, Standard and Realistic alert profiles and editable Custom horizontal separation, vertical separation and prediction horizon controls.
 - Conflict prediction now reads the active profile; loss/warning severity follows its configured thresholds. Version 6 session files preserve settings and migrate schemas 1–5 to Standard.
 - Validation: all 28 unit tests pass, including custom range validation and save/load of settings; Python compile and offscreen UI preset/custom interaction checks passed. PyInstaller rebuilt the Windows onedir package; its `.exe` remained running during a 5-second startup check and all 9 data files were bundled.
+
+## 2026-11-16 — Delayed pilot readbacks
+
+- ATC clearances now enter a bounded radio history and schedule an AI readback after a deterministic 2–5 simulated seconds; readbacks appear in the workstation communication panel when due.
+- Save schema v7 preserves communication history and queued readbacks, migrates versions 1–6, and validates pending aircraft references and timing before restoring.
+- Validation: all 30 unit tests pass, including delay timing and save/load of a pending readback; Python compile and offscreen readback UI checks passed. PyInstaller rebuilt the package and its `.exe` remained running during a 5-second startup check with all 9 data files bundled.

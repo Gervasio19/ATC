@@ -24,7 +24,7 @@ PyInstaller's Windows onedir build creates an `.exe` plus bundled runtime and Qt
 
 ## Save/load
 
-`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. Version 6 saves include scope, waypoint legs, surface/runway state and difficulty settings, with migrations from versions 1–5. The loader checks save size/schema, runtime values, aircraft identifier uniqueness, surface states, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range are stored in a separate view object. Incompatible future schemas require an explicit migration.
+`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. Version 7 saves include scope, waypoint legs, surface/runway state, difficulty settings, radio history and pending readbacks, with migrations from versions 1–6. The loader checks save size/schema, runtime values, aircraft identifier uniqueness, surface states, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range are stored in a separate view object. Incompatible future schemas require an explicit migration.
 
 ## Trade-offs
 

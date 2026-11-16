@@ -15,7 +15,7 @@
 - Scope selector loads three distinct traffic banks: close-in VVTS tower traffic (7 tracks / 20 NM), VVTS arrival/departure approach traffic (11 / 40 NM), and Ho Chi Minh FIR multi-airport/en-route traffic (8 / 120 NM). FIR radar displays regional airport nodes and an en-route workload count. Airport has an initial surface workflow; full positions and FIR handoffs remain incomplete.
 - Single Airport has two parked surface aircraft, four authored taxi routes, hold-short, takeoff and conditional landing clearances, touchdown, taxi-in and single-runway occupancy. Ground vehicles, complete airport geometry/capacity and more realistic runway operations remain unimplemented.
 - Session save/load is integrated through the Session menu and `Ctrl+S`/`Ctrl+O`; versioned sessions validate before applying and write atomically.
-- Route strings map to sample waypoint legs; players can follow the plan or direct a selected aircraft to a fix, and a heading clearance changes navigation back to vector mode. Save schema version 6 preserves scope, surface/runway state, route progress and difficulty settings and migrates versions 1–5.
+- Route strings map to sample waypoint legs; players can follow the plan or direct a selected aircraft to a fix, and a heading clearance changes navigation back to vector mode. Pilot readbacks are queued on a deterministic 2–5 second radio delay. Save schema version 7 preserves scope, surface/runway state, route progress, difficulty settings and radio state and migrates versions 1–6.
 - Windows package workflow: PyInstaller onedir, intended to bundle the Python and Qt runtimes alongside the executable.
 
 ## Confirmed versus proposed

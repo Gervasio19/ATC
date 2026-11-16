@@ -89,6 +89,8 @@ class Simulation:
         self.paused = False
         self.aircraft = self._scenario()
         self.runway_occupied_by: str | None = None
+        self.communication_log: list[dict] = []
+        self.pending_readbacks: list[dict] = []
         self._reset_weather()
 
     def set_difficulty(self, preset: str, *, horizontal_nm: float | None = None,
@@ -130,6 +132,8 @@ class Simulation:
         self.paused = False
         self.aircraft = self._scenario()
         self.runway_occupied_by = None
+        self.communication_log = []
+        self.pending_readbacks = []
         self._reset_weather()
 
     def _restore_game_mode(self, game_mode_id: str) -> None:
@@ -172,6 +176,33 @@ class Simulation:
             self.elapsed_seconds += self.STEP_SECONDS
             for plane in self.aircraft:
                 self._move(plane)
+            self._process_readbacks()
+
+    def transmit_clearance(self, callsign: str, text: str) -> None:
+        """Log a clearance and schedule a deterministic AI pilot readback."""
+        plane = self._required(callsign)
+        self.communication_log.append({"time": self.clock, "speaker": "ATC", "callsign": callsign, "text": text})
+        # The clearance phrase is echoed after a short deterministic radio delay.
+        readback = text[len(plane.spoken_callsign):].lstrip(", ")
+        delay = 2 + sum(ord(char) for char in callsign) % 4
+        self.pending_readbacks.append({"due_seconds": self.elapsed_seconds + delay,
+                                       "callsign": callsign, "text": readback})
+        self.communication_log = self.communication_log[-100:]
+
+    def _process_readbacks(self) -> None:
+        remaining = []
+        for item in self.pending_readbacks:
+            if item["due_seconds"] > self.elapsed_seconds:
+                remaining.append(item)
+                continue
+            plane = self.get(item["callsign"])
+            if plane is None:
+                continue
+            self.communication_log.append({"time": self.clock, "speaker": "PILOT",
+                                           "callsign": item["callsign"],
+                                           "text": f"{plane.spoken_callsign}, {item['text']}"})
+        self.pending_readbacks = remaining
+        self.communication_log = self.communication_log[-100:]
 
     def _move(self, plane: Aircraft) -> None:
         route_completed = self._navigate(plane)
@@ -348,6 +379,8 @@ class Simulation:
             "game_mode_id": self.game_mode_id,
             "difficulty": self.difficulty,
             "settings": dict(self.settings),
+            "communication_log": [dict(item) for item in self.communication_log],
+            "pending_readbacks": [dict(item) for item in self.pending_readbacks],
             "elapsed_seconds": self.elapsed_seconds,
             "speed_multiplier": self.speed_multiplier,
             "paused": self.paused,
