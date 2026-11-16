@@ -49,6 +49,22 @@ class Aircraft:
     sector_owner: str = ""
     handoff_to: str | None = None
     aircraft_variant_id: str = ""
+    # Position-session state (unused by the legacy authored scenarios).
+    control: str = "OWNED"          # PENDING (offered to the player), OWNED, RELEASED (transferred away)
+    unit_from: str = ""
+    unit_to: str = ""
+    flow: str = ""                  # ARR, DEP or OVF relative to the played position
+    exit_fix: str = ""
+    exit_altitude: int = 0
+    cruise_altitude: int = 0
+    approach_runway: str = ""
+    established: bool = False
+    request: str = ""               # pending pilot request code, e.g. TAXI, TAKEOFF, LANDING, ALT:36000
+    request_since: int = 0
+    emergency: str = ""
+    pending_error: str = ""         # uncorrected readback error, e.g. HDG:210
+    entered_at: int = 0
+    wake: str = "M"
 
     @property
     def spoken_callsign(self) -> str:
@@ -70,6 +86,15 @@ class Conflict:
     severity: str
 
 
+# Aircraft fields added for position sessions: name -> (type, default). Shared with the save loader.
+SESSION_AIRCRAFT_FIELDS = {
+    "control": (str, "OWNED"), "unit_from": (str, ""), "unit_to": (str, ""), "flow": (str, ""),
+    "exit_fix": (str, ""), "exit_altitude": (int, 0), "cruise_altitude": (int, 0), "approach_runway": (str, ""),
+    "established": (bool, False), "request": (str, ""), "request_since": (int, 0), "emergency": (str, ""),
+    "pending_error": (str, ""), "entered_at": (int, 0), "wake": (str, "M"),
+}
+
+
 class Simulation:
     """Fixed-step simulation; one step advances one simulated second."""
 
@@ -81,9 +106,17 @@ class Simulation:
         "Realistic": {"horizontal_separation_nm": 5.0, "vertical_separation_ft": 1000, "prediction_horizon_min": 15.0},
     }
 
+    POSITION_BY_MODE = {"airport": "tower", "arrdep": "approach", "fir": "enroute"}
+    START_SECONDS = 8 * 3600
+    CLOCK_SUFFIX = "Z"
+
     def __init__(self, seed: int = 24, game_mode_id: str = "arrdep",
                  simulation_date: str | date | None = None) -> None:
         self.seed = int(seed)
+        self.events: list[dict] = []
+        self.start_seconds = self.START_SECONDS
+        self.clock_suffix = self.CLOCK_SUFFIX
+        self.finished = False
         self.airlines = {row["icao"]: row for row in self._load_json("airlines.json")}
         aircraft_data = self._load_json("aircraft_profiles.json")
         self.aircraft_variants = {row["id"]: row for row in aircraft_data["variants"]}
@@ -109,13 +142,8 @@ class Simulation:
                                     else date.fromisoformat(simulation_date)).isoformat()
         except (TypeError, ValueError) as error:
             raise ValueError("Simulation date must use the ISO format YYYY-MM-DD.") from error
-        self.airport = self._load_json("airport_vvts.json")
-        airport_record = self.airport_database.lookup(self.airport["icao"])
-        surveyed_headings = runway_end_headings((airport_record or {}).get("runways", []))
-        self.runway_headings = {end: surveyed_headings.get(end, (self.airport["runway_heading_deg"] + (180 if end == "25R" else 0)) % 360)
-                                for end in ("07L", "25R")}
-        self.active_runways = ["07L", "25R"]
         self.pending_runways: list[str] | None = None
+        self._load_airport()
         self._configure_mode(game_mode_id)
         self.difficulty = "Standard"
         self.set_difficulty("Standard")
@@ -129,6 +157,87 @@ class Simulation:
         self._reset_weather()
         self._assign_initial_sectors()
         self._reset_traffic_generation()
+
+    def _load_airport(self) -> None:
+        """Load the authored VVTS airport used by the legacy scenarios."""
+        self.airport = self._load_json("airport_vvts.json")
+        airport_record = self.airport_database.lookup(self.airport["icao"])
+        surveyed_headings = runway_end_headings((airport_record or {}).get("runways", []))
+        self.runway_headings = {end: surveyed_headings.get(end, (self.airport["runway_heading_deg"] + (180 if end == "25R" else 0)) % 360)
+                                for end in ("07L", "25R")}
+        self.active_runways = ["07L", "25R"]
+
+    # ------------------------------------------------------------------ position interface used by the UI
+    @property
+    def position(self) -> str:
+        return self.POSITION_BY_MODE[self.game_mode_id]
+
+    @property
+    def station_name(self) -> str:
+        return self.mode_config["station"]
+
+    @property
+    def is_position_session(self) -> bool:
+        return False
+
+    def controllable(self, plane: Aircraft) -> bool:
+        return plane.control == "OWNED"
+
+    def commands_for(self, plane: Aircraft) -> list[str]:
+        """Command identifiers that currently apply to an aircraft at this position."""
+        commands: list[str] = []
+        if plane.movement_domain == "AIR":
+            commands += ["heading", "altitude", "speed", "direct"]
+            if plane.flight_plan:
+                commands.append("resume_route")
+        if self.game_mode_id == "airport":
+            if plane.movement_domain == "SURFACE" and plane.phase in ("PARKED", "AT GATE", "HOLD SHORT", "LANDED"):
+                commands.append("taxi")
+            if plane.movement_domain == "SURFACE" and plane.phase == "HOLD SHORT":
+                commands.append("takeoff")
+            if plane.movement_domain == "AIR" and plane.phase == "ARRIVAL":
+                commands.append("land")
+        if self.game_mode_id == "fir" and plane.handoff_to:
+            commands.append("accept")
+        return commands
+
+    def taxi_options(self, plane: Aircraft) -> list[str]:
+        return list(self.airport["taxi_routes"])
+
+    def altitude_options(self) -> list[int]:
+        return [3000, 5000, 7000, 8000, 10000, 12000, 15000]
+
+    def speed_limits(self, plane: Aircraft) -> tuple[int, int]:
+        return 140, 320
+
+    def direct_options(self, plane: Aircraft) -> list[str]:
+        return sorted(self.navigation_points)
+
+    def attention(self) -> list[tuple[str, str]]:
+        """(callsign, reason) pairs that need the controller; the legacy scenarios only flag handoffs."""
+        return [(plane.callsign, f"Handoff to {plane.handoff_to}") for plane in self.aircraft if plane.handoff_to]
+
+    def summary(self) -> dict:
+        return {"score": 0, "stats": {}, "elapsed_seconds": self.elapsed_seconds, "grade": "", "lines": []}
+
+    def emit(self, category: str, text: str, callsign: str = "", *, speak: bool = False, action: bool = False) -> None:
+        """Queue a transient UI/audio event. Events are not part of saved state."""
+        self.events.append({"category": category, "callsign": callsign, "text": text, "speak": speak,
+                            "action": action, "time": self.clock})
+        del self.events[:-200]
+
+    def drain_events(self) -> list[dict]:
+        events, self.events = self.events, []
+        return events
+
+    def log(self, speaker: str, callsign: str, text: str, category: str = "radio", action: bool = False) -> None:
+        entry = {"time": self.clock, "speaker": speaker, "callsign": callsign, "text": text[:300]}
+        if category != "radio":
+            entry["category"] = category
+        if action:
+            entry["action"] = True
+        self.communication_log.append(entry)
+        self.communication_log = self.communication_log[-100:]
 
     def set_difficulty(self, preset: str, *, horizontal_nm: float | None = None,
                        vertical_ft: int | None = None, horizon_min: float | None = None) -> None:
@@ -374,8 +483,8 @@ class Simulation:
 
     @property
     def clock(self) -> str:
-        total = (8 * 3600 + self.elapsed_seconds) % (24 * 3600)
-        return f"{total // 3600:02d}:{(total // 60) % 60:02d}:{total % 60:02d}Z"
+        total = (self.start_seconds + self.elapsed_seconds) % (24 * 3600)
+        return f"{total // 3600:02d}:{(total // 60) % 60:02d}:{total % 60:02d}{self.clock_suffix}"
 
     def tick(self, seconds: int = 1) -> None:
         if self.paused:
@@ -408,9 +517,16 @@ class Simulation:
             plane = self.get(item["callsign"])
             if plane is None:
                 continue
-            self.communication_log.append({"time": self.clock, "speaker": "PILOT",
-                                           "callsign": item["callsign"],
-                                           "text": f"{plane.spoken_callsign}, {item['text']}"})
+            text = f"{plane.spoken_callsign}, {item['text']}"
+            entry = {"time": self.clock, "speaker": "PILOT", "callsign": item["callsign"], "text": text}
+            category = item.get("category", "readback")
+            action = bool(item.get("action"))
+            if category != "readback":
+                entry["category"] = category
+            if action:
+                entry["action"] = True
+            self.communication_log.append(entry)
+            self.emit(category, text, item["callsign"], speak=True, action=action)
         self.pending_readbacks = remaining
         self.communication_log = self.communication_log[-100:]
 
@@ -418,6 +534,16 @@ class Simulation:
         route_completed = self._navigate(plane)
         if plane.movement_domain == "SURFACE" and plane.phase != "TAXIING":
             return
+        self._integrate(plane)
+        if route_completed and plane.movement_domain == "SURFACE":
+            plane.speed = 0
+            plane.assigned_speed = 0
+            plane.phase = plane.surface_destination_phase
+        self._legacy_runway_state(plane)
+        self._record_history(plane)
+
+    def _integrate(self, plane: Aircraft) -> None:
+        """Advance heading, speed, position and altitude by one fixed step."""
         profile = self._profile_for(plane)
         turn_rate = profile["turn_rate_deg_s"]
         turn = (plane.assigned_heading - plane.heading + 180) % 360 - 180
@@ -433,10 +559,8 @@ class Simulation:
             plane.altitude += max(-vertical_rate, min(vertical_rate, altitude_delta))
         else:
             plane.altitude = 0
-        if route_completed and plane.movement_domain == "SURFACE":
-            plane.speed = 0
-            plane.assigned_speed = 0
-            plane.phase = plane.surface_destination_phase
+
+    def _legacy_runway_state(self, plane: Aircraft) -> None:
         if self.runway_occupied_by == plane.callsign:
             distance = math.hypot(plane.x, plane.y)
             if (plane.movement_domain == "AIR" and not plane.landing_cleared
@@ -459,6 +583,8 @@ class Simulation:
             plane.surface_destination_phase = "AT GATE"
             plane.landing_cleared = False
             self.runway_occupied_by = plane.callsign
+
+    def _record_history(self, plane: Aircraft) -> None:
         if self.elapsed_seconds % 5 == 0:
             plane.history.append((plane.x, plane.y))
             plane.history = plane.history[-12:]
@@ -506,12 +632,18 @@ class Simulation:
         plane = self._required(callsign)
         plane.assigned_altitude = altitude
         direction = "climb and maintain" if altitude > plane.altitude else "descend and maintain"
-        return f"{plane.spoken_callsign}, {direction} {altitude // 100} thousand feet."
+        return f"{plane.spoken_callsign}, {direction} {self.altitude_phrase(altitude)}."
+
+    @staticmethod
+    def altitude_phrase(altitude: int) -> str:
+        """Readable level: flight levels at and above 15,000 ft, otherwise feet."""
+        return f"flight level {altitude // 100:03d}" if altitude >= 15000 else f"{altitude:,} feet"
 
     def issue_speed(self, callsign: str, speed: int) -> str:
         plane = self._required(callsign)
         plane.assigned_speed = speed
-        return f"{plane.spoken_callsign}, reduce speed {speed} knots."
+        verb = "reduce" if speed < plane.speed else "increase"
+        return f"{plane.spoken_callsign}, {verb} speed {speed} knots."
 
     def follow_route(self, callsign: str) -> str:
         plane = self._required(callsign)
@@ -520,7 +652,7 @@ class Simulation:
         plane.route_index = 0
         plane.navigation_mode = "ROUTE"
         target = plane.flight_plan[0]
-        return f"{plane.spoken_callsign}, resume own navigation, {target.identifier} departure."
+        return f"{plane.spoken_callsign}, resume own navigation direct {target.identifier}."
 
     def direct_to(self, callsign: str, waypoint_id: str) -> str:
         plane = self._required(callsign)
@@ -640,6 +772,7 @@ class Simulation:
                     "surface_runway": plane.surface_runway,
                     "sector_owner": plane.sector_owner, "handoff_to": plane.handoff_to,
                     "aircraft_variant_id": plane.aircraft_variant_id,
+                    **{name: getattr(plane, name) for name in SESSION_AIRCRAFT_FIELDS},
                 }
                 for plane in self.aircraft
             ],

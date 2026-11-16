@@ -1,0 +1,105 @@
+{
+  "note": "Gameplay tuning. Separation values are game rules chosen for playability; they are not regulatory minima.",
+  "modes": {
+    "arcade": {
+      "label": "Arcade",
+      "summary": "Relaxed separation, automatic handoffs, departures fly their own route, no pilot errors or emergencies.",
+      "auto_accept_handoff": true, "auto_transfer": true, "auto_departure_route": true,
+      "readback_errors": false, "pilot_requests": false, "emergencies": false, "wake_rules": false,
+      "show_predictions": true, "show_sequence": true, "horizon_min": 8.0,
+      "separation": {"tower": [2.5, 500], "approach": [2.5, 500], "enroute": [4.0, 800]}
+    },
+    "standard": {
+      "label": "Standard",
+      "summary": "Standard separation. You accept incoming handoffs; outgoing transfers are automatic. Pilots make requests.",
+      "auto_accept_handoff": false, "auto_transfer": true, "auto_departure_route": false,
+      "readback_errors": false, "pilot_requests": true, "emergencies": true, "wake_rules": false,
+      "show_predictions": true, "show_sequence": true, "horizon_min": 10.0,
+      "separation": {"tower": [3.0, 1000], "approach": [3.0, 1000], "enroute": [5.0, 1000]}
+    },
+    "realistic": {
+      "label": "Realistic",
+      "summary": "All handoffs are manual, pilots can read back incorrectly, wake spacing is scored, emergencies occur.",
+      "auto_accept_handoff": false, "auto_transfer": false, "auto_departure_route": false,
+      "readback_errors": true, "pilot_requests": true, "emergencies": true, "wake_rules": true,
+      "show_predictions": true, "show_sequence": false, "horizon_min": 10.0,
+      "separation": {"tower": [3.0, 1000], "approach": [3.0, 1000], "enroute": [5.0, 1000]}
+    }
+  },
+  "difficulties": {
+    "easy": {
+      "label": "Easy", "summary": "Lighter flow, long conflict look-ahead, forgiving scoring.",
+      "traffic_rate": 0.8, "horizon_factor": 1.3, "penalty_factor": 0.6, "emergencies_per_hour": 0.0,
+      "requests_per_hour": 2.0, "readback_error_rate": 0.0, "weather_shift": false, "level_pool": 7,
+      "arrival_spacing_s": 150, "show_predictions": true
+    },
+    "normal": {
+      "label": "Normal", "summary": "Reference flow and alerting.",
+      "traffic_rate": 1.0, "horizon_factor": 1.0, "penalty_factor": 1.0, "emergencies_per_hour": 0.6,
+      "requests_per_hour": 4.0, "readback_error_rate": 0.04, "weather_shift": false, "level_pool": 5,
+      "arrival_spacing_s": 120, "show_predictions": true
+    },
+    "hard": {
+      "label": "Hard", "summary": "Busier flow, shorter look-ahead, runway changes, more requests and emergencies.",
+      "traffic_rate": 1.2, "horizon_factor": 0.7, "penalty_factor": 1.3, "emergencies_per_hour": 1.5,
+      "requests_per_hour": 7.0, "readback_error_rate": 0.07, "weather_shift": true, "level_pool": 4,
+      "arrival_spacing_s": 100, "show_predictions": true
+    },
+    "expert": {
+      "label": "Expert", "summary": "Peak flow, minimal look-ahead, no predicted-conflict lines, heavy penalties.",
+      "traffic_rate": 1.4, "horizon_factor": 0.45, "penalty_factor": 1.7, "emergencies_per_hour": 2.5,
+      "requests_per_hour": 10.0, "readback_error_rate": 0.1, "weather_shift": true, "level_pool": 3,
+      "arrival_spacing_s": 90, "show_predictions": false
+    }
+  },
+  "densities": {
+    "low": {"label": "Low", "tower": [4, 16], "approach": [5, 18], "enroute": [7, 20]},
+    "medium": {"label": "Medium", "tower": [7, 28], "approach": [9, 30], "enroute": [11, 32]},
+    "high": {"label": "High", "tower": [10, 40], "approach": [13, 42], "enroute": [16, 46]},
+    "very_high": {"label": "Very High", "tower": [13, 52], "approach": [18, 56], "enroute": [22, 62]}
+  },
+  "density_note": "Each pair is [target aircraft on frequency, new flights per hour] before difficulty, time-of-day and weather factors.",
+  "time_of_day": {
+    "morning": {"label": "Morning peak", "start_hour": 7, "passenger_factor": 1.1, "cargo_factor": 0.6},
+    "midday": {"label": "Midday", "start_hour": 12, "passenger_factor": 1.0, "cargo_factor": 0.6},
+    "evening": {"label": "Evening peak", "start_hour": 18, "passenger_factor": 1.1, "cargo_factor": 1.0},
+    "night": {"label": "Night", "start_hour": 1, "passenger_factor": 0.55, "cargo_factor": 4.0}
+  },
+  "positions": {
+    "tower": {
+      "label": "Airport / Tower",
+      "legacy_mode": "airport",
+      "radar_range_nm": 12,
+      "summary": "Run the runway: taxi, line-up, take-off and landing clearances at one airport.",
+      "responsibilities": ["Taxi clearances to and from the runway", "Line-up and take-off clearances", "Landing clearances and go-arounds", "Keeping the runway free for the next movement"],
+      "not_responsible": ["Vectoring and sequencing arrivals (Approach does this)", "En-route traffic"],
+      "objectives": ["Land and depart aircraft without a runway conflict", "Avoid go-arounds caused by a blocked runway or a missing clearance", "Answer taxi and departure requests promptly"],
+      "commands": ["taxi_out", "lineup", "takeoff", "land", "go_around", "taxi_in"]
+    },
+    "approach": {
+      "label": "Approach / Departure",
+      "legacy_mode": "arrdep",
+      "radar_range_nm": 45,
+      "summary": "Sequence arrivals onto final and climb departures out of the terminal area.",
+      "responsibilities": ["Accepting arrivals from Control", "Vectors, altitude and speed to build the arrival sequence", "Approach clearances onto the active runway", "Climbing departures to their exit gate"],
+      "not_responsible": ["Taxi, take-off and landing clearances (Tower does this)", "Traffic above the terminal area"],
+      "objectives": ["Establish arrivals on final with at least the required spacing", "Deliver departures to the correct exit gate at or above 10,000 ft", "Keep 3 NM or 1,000 ft between aircraft"],
+      "commands": ["accept", "heading", "altitude", "speed", "direct", "approach", "cancel_approach", "handoff", "unable"]
+    },
+    "enroute": {
+      "label": "En-route / FIR",
+      "legacy_mode": "fir",
+      "radar_range_nm": 170,
+      "summary": "Manage cruising traffic across a control area: levels, routes, conflicts and sector handoffs.",
+      "responsibilities": ["Accepting aircraft from adjacent sectors", "Level, heading and speed changes to resolve conflicts", "Descending arrivals to the terminal boundary", "Handing aircraft to the next sector or to Approach"],
+      "not_responsible": ["Approach sequencing and runway operations", "Ground movements"],
+      "objectives": ["Keep 5 NM or 1,000 ft between aircraft", "Hand every aircraft off before it leaves the area", "Deliver arrivals to the terminal boundary at or below FL170"],
+      "commands": ["accept", "heading", "altitude", "speed", "direct", "resume_route", "handoff", "unable"]
+    }
+  },
+  "scoring": {
+    "handled": 100, "emergency_bonus": 150, "separation_lost": -300, "conflict_warning": -20, "go_around": -80,
+    "late_acceptance": -40, "missed_handoff": -60, "wrong_exit": -50, "spacing": -50, "request_ignored": -20,
+    "readback_missed": -30, "lost_aircraft": -150, "wake": -40
+  }
+}

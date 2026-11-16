@@ -1,0 +1,649 @@
+"""Radar display: themed scope, map layers per position, de-cluttered data blocks, pan and zoom."""
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QWidget
+
+from atc.ui.theme import MONO, theme
+from atc.viewmath import ring_step, step_range, zoom_label, zoom_ladder
+from atc.world import OCTANTS, TMA_RADIUS_NM, unit
+
+LABEL_OFFSETS = ("ne", "se", "nw", "sw", "e", "w", "n", "s")
+
+
+class RadarView(QWidget):
+    aircraft_clicked = Signal(str)
+    view_changed = Signal()
+
+    def __init__(self, simulation=None, theme_name: str = "dark", interactive: bool = True, parent=None) -> None:
+        super().__init__(parent)
+        self.simulation = simulation
+        self.colours = theme(theme_name)["radar"]
+        self.interactive = interactive
+        self.selected: str | None = None
+        self.conflicts: list = []
+        self.display = {"show_trails": True, "show_vectors": True, "show_fixes": True, "label_size": 9}
+        self.show_predictions = True
+        self.default_range = 40.0
+        self.ladder = zoom_ladder(40)
+        self.range_nm = 40.0
+        self.target_range = 40
+        self.center = [0.0, 0.0]
+        self._press = None
+        self._press_center = (0.0, 0.0)
+        self._dragging = False
+        self._wheel = 0
+        self._anchor = None
+        self._blink = False
+        self._hits: list[tuple[QPointF, str]] = []
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(140)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._animate_range)
+        self.setMinimumSize(420, 320)
+        self.setMouseTracking(interactive)
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus if interactive else Qt.FocusPolicy.NoFocus)
+        self._blink_timer = QTimer(self)
+        self._blink_timer.timeout.connect(self._toggle_blink)
+        self._blink_timer.start(500)
+        if simulation is not None:
+            self.set_simulation(simulation)
+
+    # ------------------------------------------------------------------ configuration
+    def set_simulation(self, simulation, reset: bool = True) -> None:
+        self.simulation = simulation
+        self.default_range = float(simulation.radar_range_nm)
+        self.ladder = zoom_ladder(self.default_range)
+        rules = getattr(simulation, "rules", None)
+        self.show_predictions = True if rules is None else bool(rules["show_predictions"])
+        if reset:
+            self.reset_view()
+        self.update()
+
+    def set_theme(self, name: str) -> None:
+        self.colours = theme(name)["radar"]
+        self.update()
+
+    def set_display(self, display: dict) -> None:
+        self.display = dict(display)
+        self.update()
+
+    def reset_view(self) -> None:
+        self._animation.stop()
+        self.center = [0.0, 0.0]
+        self.target_range = int(round(self.default_range))
+        self.range_nm = float(self.target_range)
+        self.view_changed.emit()
+        self.update()
+
+    def set_range(self, range_nm: float) -> None:
+        self._animation.stop()
+        self.target_range = step_range(range_nm, 0, self.ladder)
+        self.range_nm = float(self.target_range)
+        self.view_changed.emit()
+        self.update()
+
+    def zoom_text(self) -> str:
+        return zoom_label(self.default_range, self.target_range)
+
+    def _toggle_blink(self) -> None:
+        self._blink = not self._blink
+        if self.simulation is not None and self.isVisible():
+            self.update()
+
+    # ------------------------------------------------------------------ view geometry
+    def scale(self) -> float:
+        return min(self.width(), self.height()) * 0.46 / self.range_nm
+
+    def to_screen(self, x: float, y: float) -> QPointF:
+        scale = self.scale()
+        return QPointF(self.width() / 2 + (x - self.center[0]) * scale, self.height() / 2 - (y - self.center[1]) * scale)
+
+    def to_world(self, point: QPointF) -> tuple[float, float]:
+        scale = self.scale()
+        return (self.center[0] + (point.x() - self.width() / 2) / scale,
+                self.center[1] - (point.y() - self.height() / 2) / scale)
+
+    def zoom(self, steps: int, anchor: QPointF | None = None) -> None:
+        """Zoom by whole ladder steps, keeping the world point under the anchor fixed on screen."""
+        target = step_range(self.target_range, steps, self.ladder)
+        if target == self.target_range:
+            return
+        anchor = anchor or QPointF(self.width() / 2, self.height() / 2)
+        self._anchor = (self.to_world(anchor), anchor)
+        self.target_range = target
+        self._animation.stop()
+        self._animation.setStartValue(float(self.range_nm))
+        self._animation.setEndValue(float(target))
+        self._animation.start()
+        self.view_changed.emit()
+
+    def _animate_range(self, value) -> None:
+        self.range_nm = max(0.5, float(value))
+        if self._anchor:
+            (wx, wy), point = self._anchor
+            scale = self.scale()
+            self.center = [wx - (point.x() - self.width() / 2) / scale, wy + (point.y() - self.height() / 2) / scale]
+        self.update()
+
+    def center_on(self, x: float, y: float) -> None:
+        self.center = [x, y]
+        self.view_changed.emit()
+        self.update()
+
+    # ------------------------------------------------------------------ interaction
+    def _hit(self, position: QPointF) -> str:
+        best, nearest = "", 16.0
+        for point, callsign in self._hits:
+            distance = math.hypot(point.x() - position.x(), point.y() - position.y())
+            if distance < nearest:
+                best, nearest = callsign, distance
+        return best
+
+    def wheelEvent(self, event) -> None:  # noqa: N802
+        if not self.interactive:
+            return
+        self._wheel += event.angleDelta().y()
+        steps = int(self._wheel / 120)
+        if steps:
+            self._wheel -= steps * 120
+            self.zoom(steps, event.position())
+        event.accept()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802
+        if not self.interactive:
+            return
+        if event.button() == Qt.MouseButton.MiddleButton:
+            self.reset_view()
+            return
+        self._press = event.position()
+        self._press_center = tuple(self.center)
+        self._dragging = False
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if not self.interactive:
+            return
+        position = event.position()
+        if self._press is not None and event.buttons() & (Qt.MouseButton.LeftButton | Qt.MouseButton.RightButton):
+            delta = position - self._press
+            if self._dragging or math.hypot(delta.x(), delta.y()) > 4:
+                self._dragging = True
+                self._animation.stop()
+                scale = self.scale()
+                self.center = [self._press_center[0] - delta.x() / scale, self._press_center[1] + delta.y() / scale]
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+                self.update()
+            return
+        callsign = self._hit(position)
+        self.setCursor(Qt.CursorShape.PointingHandCursor if callsign else Qt.CursorShape.CrossCursor)
+        self.setToolTip(self._tooltip(callsign) if callsign else "")
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if not self.interactive or self._press is None:
+            return
+        if self._dragging:
+            self.view_changed.emit()
+        elif event.button() == Qt.MouseButton.LeftButton:
+            self.aircraft_clicked.emit(self._hit(event.position()))
+        self._press, self._dragging = None, False
+        self.setCursor(Qt.CursorShape.CrossCursor)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        if not self.interactive:
+            return
+        callsign = self._hit(event.position())
+        plane = self.simulation.get(callsign) if callsign and self.simulation else None
+        if plane is not None:
+            self.center_on(plane.x, plane.y)
+        else:
+            self.reset_view()
+
+    def _tooltip(self, callsign: str) -> str:
+        plane = self.simulation.get(callsign) if self.simulation else None
+        if plane is None:
+            return ""
+        variant = self.simulation.aircraft_variants.get(plane.aircraft_variant_id, {})
+        model = f"{variant.get('manufacturer', '')} {variant.get('model', plane.aircraft_type)}".strip()
+        state = {"PENDING": f"Offered by {plane.unit_from}", "RELEASED": f"Transferred to {plane.unit_to}"}.get(
+            plane.control, plane.phase.title())
+        return (f"<b>{plane.callsign}</b> · {plane.airline}<br>{model} · wake {plane.wake}<br>"
+                f"{plane.origin} → {plane.destination}<br>"
+                f"{plane.altitude:,.0f} ft · {plane.speed:.0f} kt · heading {plane.heading:03.0f}°<br>{state}")
+
+    # ------------------------------------------------------------------ painting
+    def paintEvent(self, event) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = self.colours
+        painter.fillRect(self.rect(), QColor(c["bg"]))
+        sim = self.simulation
+        if sim is None:
+            painter.end()
+            return
+        self._draw_rings(painter)
+        if getattr(sim, "is_position_session", False):
+            getattr(self, f"_map_{sim.position}")(painter)
+        else:
+            self._map_legacy(painter)
+        self._draw_conflicts(painter)
+        self._draw_aircraft(painter)
+        self._draw_overlays(painter)
+        painter.end()
+
+    def _font(self, size: float | None = None, bold: bool = False) -> QFont:
+        font = QFont(MONO)
+        font.setPointSizeF(size or self.display.get("label_size", 9))
+        font.setBold(bold)
+        return font
+
+    def _pen(self, key: str, width: float = 1.0, style=Qt.PenStyle.SolidLine, alpha: int = 255) -> QPen:
+        colour = QColor(self.colours.get(key, key))
+        colour.setAlpha(alpha)
+        return QPen(colour, width, style)
+
+    def _draw_rings(self, painter: QPainter) -> None:
+        step = ring_step(self.range_nm)
+        origin = self.to_screen(0, 0)
+        corners = (QPointF(0, 0), QPointF(self.width(), 0), QPointF(0, self.height()), QPointF(self.width(), self.height()))
+        far = max(math.hypot(corner.x() - origin.x(), corner.y() - origin.y()) for corner in corners) / self.scale()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setFont(self._font(8))
+        count = int(far / step) + 1
+        for index in range(1, min(count, 60) + 1):
+            radius = index * step * self.scale()
+            major = index % 2 == 0
+            painter.setPen(self._pen("ring_major" if major else "ring", 1,
+                                     Qt.PenStyle.SolidLine if major else Qt.PenStyle.DotLine))
+            painter.drawEllipse(origin, radius, radius)
+            if major or count <= 4:
+                painter.setPen(self._pen("grid_text"))
+                painter.drawText(QPointF(origin.x() + 4, origin.y() - radius - 3), f"{index * step}")
+
+    def _line(self, painter: QPainter, a, b) -> None:
+        painter.drawLine(self.to_screen(*a), self.to_screen(*b))
+
+    def _text(self, painter: QPainter, x: float, y: float, text: str, dx: float = 6, dy: float = -5) -> None:
+        point = self.to_screen(x, y)
+        painter.drawText(QPointF(point.x() + dx, point.y() + dy), text)
+
+    def _runway_polygon(self, world, half_width_nm: float) -> QPolygonF:
+        low, high = world.runway_ends
+        a, b = world.threshold(low), world.threshold(high)
+        ux, uy = unit(world.headings[low])
+        px, py = uy * half_width_nm, -ux * half_width_nm
+        return QPolygonF([self.to_screen(a.x + px, a.y + py), self.to_screen(b.x + px, b.y + py),
+                          self.to_screen(b.x - px, b.y - py), self.to_screen(a.x - px, a.y - py)])
+
+    def _centreline(self, painter: QPainter, world, end: str, length: float, active: bool) -> None:
+        painter.setPen(self._pen("boundary" if active else "centerline", 1.2 if active else 1, Qt.PenStyle.DashLine))
+        threshold = world.threshold(end)
+        self._line(painter, (threshold.x, threshold.y), world.final_point(end, length))
+        painter.setPen(self._pen("boundary" if active else "centerline", 1))
+        for distance in range(2, int(length) + 1, 2):
+            self._line(painter, world.final_point(end, distance, -0.25), world.final_point(end, distance, 0.25))
+        if self.display.get("show_fixes", True):
+            painter.setFont(self._font(8))
+            painter.setPen(self._pen("fix_text"))
+            self._text(painter, threshold.x, threshold.y, end, 6, 14)
+
+    def _map_tower(self, painter: QPainter) -> None:
+        sim, world = self.simulation, self.simulation.world
+        points = sim.navigation_points
+        painter.setPen(self._pen("map_line", 2))
+        seen = set()
+        for route in world.taxi_routes.values():
+            names = [route["origin"], *route["waypoints"]]
+            for first, second in zip(names, names[1:]):
+                if (first, second) in seen or (second, first) in seen:
+                    continue
+                seen.add((first, second))
+                self._line(painter, (points[first].x, points[first].y), (points[second].x, points[second].y))
+        for end in world.runway_ends:
+            self._line(painter, (points[f"TWY_{end}"].x, points[f"TWY_{end}"].y), (points[f"HS_{end}"].x, points[f"HS_{end}"].y))
+            self._centreline(painter, world, end, 12, end in sim.active_runways)
+        painter.setBrush(QColor(self.colours["map_fill"]))
+        painter.setPen(self._pen("runway", 1.5))
+        painter.drawPolygon(self._runway_polygon(world, 0.07))
+        painter.setFont(self._font(8))
+        for stand in world.stands:
+            point = self.to_screen(points[stand].x, points[stand].y)
+            painter.setPen(self._pen("map_line", 1))
+            painter.setBrush(QColor(self.colours["map_fill"]))
+            painter.drawRect(QRectF(point.x() - 5, point.y() - 5, 10, 10))
+            if self.display.get("show_fixes", True):
+                painter.setPen(self._pen("fix_text"))
+                painter.drawText(QPointF(point.x() - 6, point.y() + 18), stand)
+        if sim.runway_occupied_by:
+            painter.setPen(self._pen("conflict", 3))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPolygon(self._runway_polygon(world, 0.11))
+
+    def _map_approach(self, painter: QPainter) -> None:
+        sim, world = self.simulation, self.simulation.world
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
+        origin = self.to_screen(0, 0)
+        radius = TMA_RADIUS_NM * self.scale()
+        painter.drawEllipse(origin, radius, radius)
+        for end in world.runway_ends:
+            self._centreline(painter, world, end, 16 if end in sim.active_runways else 8, end in sim.active_runways)
+        painter.setPen(self._pen("runway", 3))
+        low, high = world.runway_ends
+        self._line(painter, (world.threshold(low).x, world.threshold(low).y),
+                   (world.threshold(high).x, world.threshold(high).y))
+        if not self.display.get("show_fixes", True):
+            return
+        painter.setFont(self._font(8))
+        for name in OCTANTS:
+            point = sim.navigation_points[name]
+            self._fix(painter, point.x, point.y, name)
+        runway = sim.active_runways[0]
+        for label in ("FAF", "IF"):
+            point = sim.navigation_points[f"{label}_{runway}"]
+            self._fix(painter, point.x, point.y, label, diamond=True)
+
+    def _fix(self, painter: QPainter, x: float, y: float, name: str, diamond: bool = False) -> None:
+        point = self.to_screen(x, y)
+        painter.setPen(self._pen("fix", 1.2))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if diamond:
+            painter.drawPolygon(QPolygonF([QPointF(point.x(), point.y() - 5), QPointF(point.x() + 5, point.y()),
+                                           QPointF(point.x(), point.y() + 5), QPointF(point.x() - 5, point.y())]))
+        else:
+            painter.drawPolygon(QPolygonF([QPointF(point.x(), point.y() - 5), QPointF(point.x() + 5, point.y() + 4),
+                                           QPointF(point.x() - 5, point.y() + 4)]))
+        painter.setPen(self._pen("fix_text"))
+        painter.drawText(QPointF(point.x() + 8, point.y() + 4), name)
+
+    def _map_enroute(self, painter: QPainter) -> None:
+        sim, world = self.simulation, self.simulation.world
+        origin = self.to_screen(0, 0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(self._pen("boundary", 1.6))
+        radius = world.enroute_radius_nm * self.scale()
+        painter.drawEllipse(origin, radius, radius)
+        painter.setPen(self._pen("boundary", 1.1, Qt.PenStyle.DashLine))
+        tma = TMA_RADIUS_NM * self.scale()
+        painter.drawEllipse(origin, tma, tma)
+        painter.setFont(self._font(8))
+        painter.setPen(self._pen("fix_text"))
+        painter.drawText(QPointF(origin.x() - 12, origin.y() - tma - 4), "TMA")
+        painter.drawText(QPointF(origin.x() - 44, origin.y() + radius + 14), "AREA BOUNDARY")
+        self._airport(painter, 0, 0, world.icao, major=True)
+        if self.display.get("show_fixes", True):
+            for row in world.neighbours:
+                self._airport(painter, row["x"], row["y"], row["icao"])
+            for name in OCTANTS:
+                point = sim.navigation_points[f"T{name}"]
+                screen = self.to_screen(point.x, point.y)
+                painter.setPen(self._pen("fix", 1))
+                painter.drawLine(QPointF(screen.x() - 3, screen.y()), QPointF(screen.x() + 3, screen.y()))
+                painter.drawLine(QPointF(screen.x(), screen.y() - 3), QPointF(screen.x(), screen.y() + 3))
+
+    def _airport(self, painter: QPainter, x: float, y: float, name: str, major: bool = False) -> None:
+        point = self.to_screen(x, y)
+        painter.setPen(self._pen("runway" if major else "fix", 1.4 if major else 1))
+        painter.setBrush(QColor(self.colours["map_fill"]))
+        size = 5 if major else 3.5
+        painter.drawRect(QRectF(point.x() - size, point.y() - size, size * 2, size * 2))
+        painter.setFont(self._font(8, bold=major))
+        painter.setPen(self._pen("label_dim" if major else "fix_text"))
+        painter.drawText(QPointF(point.x() + 8, point.y() + 4), name)
+
+    def _map_legacy(self, painter: QPainter) -> None:
+        sim = self.simulation
+        if sim.game_mode_id == "fir":
+            for airport in sim.airports["airports"]:
+                self._airport(painter, airport["x"], airport["y"], airport["icao"], major=airport["icao"] == "VVTS")
+            painter.setPen(self._pen("boundary", 1, Qt.PenStyle.DashLine))
+            for boundary in (-20, 35):
+                self._line(painter, (boundary, -150), (boundary, 150))
+            return
+        painter.setPen(self._pen("map_line", 2))
+        for route in sim.airport["taxi_routes"].values():
+            points = [sim.navigation_points[name] for name in [route["origin"], *route["waypoints"]]]
+            painter.drawPolyline(QPolygonF([self.to_screen(point.x, point.y) for point in points]))
+        painter.setBrush(QColor(self.colours["map_fill"]))
+        painter.setPen(self._pen("runway", 1.5))
+        painter.drawPolygon(QPolygonF([self.to_screen(-1.8, -0.4), self.to_screen(1.8, 0.4),
+                                       self.to_screen(1.8, 0.0), self.to_screen(-1.8, -0.8)]))
+        if self.display.get("show_fixes", True):
+            painter.setFont(self._font(8))
+            for name in ("BMT", "PQC", "CXR", "HAN"):
+                point = sim.navigation_points.get(name)
+                if point:
+                    self._fix(painter, point.x, point.y, name)
+
+    # ------------------------------------------------------------------ traffic
+    def _conflict_sets(self) -> tuple[set[str], set[str]]:
+        warning, loss = set(), set()
+        for conflict in self.conflicts:
+            target = loss if conflict.severity == "LOSS" else warning
+            target.update((conflict.first, conflict.second))
+        return warning - loss, loss
+
+    def _draw_conflicts(self, painter: QPainter) -> None:
+        sim = self.simulation
+        for conflict in self.conflicts:
+            first, second = sim.get(conflict.first), sim.get(conflict.second)
+            if first is None or second is None:
+                continue
+            is_loss = conflict.severity == "LOSS"
+            if not is_loss and not self.show_predictions:
+                continue
+            painter.setPen(self._pen("loss" if is_loss else "conflict", 1.6 if is_loss else 1.1,
+                                     Qt.PenStyle.SolidLine if is_loss else Qt.PenStyle.DashLine))
+            a, b = self.to_screen(first.x, first.y), self.to_screen(second.x, second.y)
+            painter.drawLine(a, b)
+            painter.setFont(self._font(8, bold=True))
+            middle = QPointF((a.x() + b.x()) / 2 + 5, (a.y() + b.y()) / 2 - 4)
+            painter.drawText(middle, f"{conflict.distance_nm:.1f}NM" if is_loss else f"{conflict.minutes:.0f}min")
+
+    def _track_colour(self, plane, warning: set[str], loss: set[str]) -> str:
+        if plane.emergency and plane.control != "RELEASED":
+            return "emergency"
+        if plane.callsign in loss:
+            return "loss"
+        if plane.callsign in warning and self.show_predictions:
+            return "conflict"
+        if plane.control == "PENDING":
+            return "handoff"
+        if plane.control == "RELEASED":
+            return "unowned"
+        if plane.movement_domain == "SURFACE":
+            return "surface"
+        if plane.flow == "OVF" or plane.phase == "ENROUTE":
+            return "overflight"
+        return "arrival" if plane.arrival else "departure"
+
+    def _label_lines(self, plane) -> list[str]:
+        sim = self.simulation
+        head = plane.callsign + (f" {plane.wake}" if plane.wake in ("H", "J") else "")
+        if plane.emergency:
+            head += " EMG"
+        elif plane.control == "PENDING":
+            head += " HO"
+        elif plane.request or plane.pending_error:
+            head += " *"
+        if plane.movement_domain == "SURFACE":
+            return [head, f"{plane.aircraft_type} {plane.phase}"]
+        level = f"{plane.altitude / 100:03.0f}"
+        assigned = plane.assigned_altitude
+        if abs(assigned - plane.altitude) > 150:
+            level += ("↑" if assigned > plane.altitude else "↓") + f"{assigned / 100:03.0f}"
+        lines = [head, f"{level} {plane.speed / 10:02.0f}"]
+        if plane.control == "RELEASED":
+            return lines
+        position = getattr(sim, "position", "approach")
+        if position == "enroute":
+            lines.append(f"{plane.aircraft_type} {plane.exit_fix or plane.destination}")
+        elif position == "approach":
+            if plane.flow == "ARR" or (not plane.flow and plane.arrival):
+                tag = "ILS" if plane.established else f"APP{plane.approach_runway}" if plane.approach_runway else plane.origin
+            else:
+                tag = plane.exit_fix or plane.destination
+            lines.append(f"{plane.aircraft_type} {tag}")
+        else:
+            tag = "CLR" if plane.landing_cleared else plane.phase[:8]
+            lines.append(f"{plane.aircraft_type} {tag}")
+        return lines
+
+    def _draw_symbol(self, painter: QPainter, plane, point: QPointF, colour: QColor) -> None:
+        painter.setPen(QPen(colour, 1.4))
+        owned = plane.control == "OWNED"
+        painter.setBrush(colour if owned else QColor(self.colours["bg"]))
+        size = 4.4 if owned else 3.6
+        if plane.movement_domain == "SURFACE":
+            painter.drawRect(QRectF(point.x() - size, point.y() - size, size * 2, size * 2))
+        elif plane.flow == "OVF" or plane.phase == "ENROUTE":
+            painter.drawPolygon(QPolygonF([QPointF(point.x(), point.y() - size - 1), QPointF(point.x() + size + 1, point.y()),
+                                           QPointF(point.x(), point.y() + size + 1), QPointF(point.x() - size - 1, point.y())]))
+        elif plane.arrival:
+            painter.drawEllipse(point, size, size)
+        else:
+            painter.drawPolygon(QPolygonF([QPointF(point.x(), point.y() - size - 1.5), QPointF(point.x() + size + 1, point.y() + size),
+                                           QPointF(point.x() - size - 1, point.y() + size)]))
+
+    def _draw_aircraft(self, painter: QPainter) -> None:
+        sim = self.simulation
+        warning, loss = self._conflict_sets()
+        attention = {callsign for callsign, _ in sim.attention()}
+        margin = 60
+        visible = []
+        for plane in sim.aircraft:
+            point = self.to_screen(plane.x, plane.y)
+            if -margin <= point.x() <= self.width() + margin and -margin <= point.y() <= self.height() + margin:
+                visible.append((plane, point))
+        visible.sort(key=lambda item: (item[0].callsign != self.selected, item[0].callsign not in attention,
+                                       item[0].control != "OWNED"))
+        self._hits = [(point, plane.callsign) for plane, point in visible]
+        symbols = [QRectF(point.x() - 7, point.y() - 7, 14, 14) for _, point in visible]
+        placed: list[QRectF] = []
+        font, bold = self._font(), self._font(bold=True)
+        metrics = QFontMetricsF(bold)
+        line_height = metrics.height() - 1
+        scale = self.scale()
+        for index, (plane, point) in enumerate(visible):
+            key = self._track_colour(plane, warning, loss)
+            colour = QColor(self.colours[key])
+            selected = plane.callsign == self.selected
+            dim = plane.control == "RELEASED"
+            if dim:
+                colour.setAlpha(150)
+            if self.display.get("show_trails", True) and plane.movement_domain == "AIR":
+                painter.setPen(Qt.PenStyle.NoPen)
+                trail = QColor(colour)
+                for age, (hx, hy) in enumerate(plane.history[-8:]):
+                    trail.setAlpha(25 + 14 * age)
+                    painter.setBrush(trail)
+                    painter.drawEllipse(self.to_screen(hx, hy), 1.5, 1.5)
+            if selected and plane.navigation_mode == "ROUTE" and plane.flight_plan:
+                route = [point] + [self.to_screen(fix.x, fix.y) for fix in plane.flight_plan[plane.route_index:]]
+                painter.setPen(self._pen("route", 1.2, Qt.PenStyle.DashLine))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawPolyline(QPolygonF(route))
+                painter.setFont(self._font(8))
+                last = plane.flight_plan[-1]
+                self._text(painter, last.x, last.y, last.identifier)
+            if self.display.get("show_vectors", True) and plane.movement_domain == "AIR" and not dim:
+                vx, vy = plane.velocity()        # NM per minute: a one-minute leader
+                painter.setPen(QPen(colour, 1))
+                painter.drawLine(point, QPointF(point.x() + vx * scale, point.y() - vy * scale))
+            elif plane.movement_domain == "SURFACE" or dim:
+                ux, uy = unit(plane.heading)
+                painter.setPen(QPen(colour, 1))
+                painter.drawLine(point, QPointF(point.x() + ux * 9, point.y() - uy * 9))
+            self._draw_symbol(painter, plane, point, colour)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            if key == "loss" or (key in ("emergency", "handoff") and self._blink) or (key == "conflict"):
+                painter.setPen(QPen(colour, 1.5, Qt.PenStyle.SolidLine if key == "loss" else Qt.PenStyle.DashLine))
+                painter.drawEllipse(point, 11 + (2 if self._blink and key == "loss" else 0),
+                                    11 + (2 if self._blink and key == "loss" else 0))
+            if plane.callsign in attention and key not in ("emergency", "handoff", "loss") and self._blink:
+                painter.setPen(self._pen("request", 1.2))
+                painter.drawEllipse(point, 9, 9)
+            if selected:
+                painter.setPen(self._pen("selected", 1.6))
+                painter.drawEllipse(point, 15, 15)
+            # data block with collision-avoiding placement
+            lines = self._label_lines(plane)
+            width = max(metrics.horizontalAdvance(line) for line in lines) + 4
+            height = line_height * len(lines)
+            rect = None
+            for anchor in LABEL_OFFSETS:
+                candidate = self._label_rect(point, width, height, anchor)
+                if any(candidate.intersects(other) for other in placed):
+                    continue
+                if any(candidate.intersects(symbol) for position, symbol in enumerate(symbols) if position != index):
+                    continue
+                rect = candidate
+                break
+            if rect is None:
+                rect = self._label_rect(point, width, height, "ne")
+            placed.append(rect)
+            leader = QColor(colour)
+            leader.setAlpha(110)
+            painter.setPen(QPen(leader, 1))
+            edge = QPointF(max(rect.left(), min(point.x(), rect.right())), max(rect.top(), min(point.y(), rect.bottom())))
+            if math.hypot(edge.x() - point.x(), edge.y() - point.y()) > 9:
+                painter.drawLine(point, edge)
+            baseline = rect.top() + metrics.ascent()
+            painter.setFont(bold)
+            painter.setPen(self._pen("selected") if selected else QPen(colour))
+            painter.drawText(QPointF(rect.left() + 2, baseline), lines[0])
+            painter.setFont(font)
+            painter.setPen(self._pen("label_dim" if dim or plane.control == "PENDING" else "label"))
+            for row, line in enumerate(lines[1:], start=1):
+                painter.drawText(QPointF(rect.left() + 2, baseline + row * line_height), line)
+
+    @staticmethod
+    def _label_rect(point: QPointF, width: float, height: float, anchor: str) -> QRectF:
+        gap = 12
+        positions = {
+            "ne": (point.x() + gap, point.y() - height - 3), "se": (point.x() + gap, point.y() + 5),
+            "nw": (point.x() - gap - width, point.y() - height - 3), "sw": (point.x() - gap - width, point.y() + 5),
+            "e": (point.x() + gap + 16, point.y() - height / 2), "w": (point.x() - gap - 16 - width, point.y() - height / 2),
+            "n": (point.x() - width / 2, point.y() - height - 20), "s": (point.x() - width / 2, point.y() + 20),
+        }
+        x, y = positions[anchor]
+        return QRectF(x, y, width, height)
+
+    def _draw_overlays(self, painter: QPainter) -> None:
+        c = self.colours
+        painter.setFont(self._font(9, bold=True))
+        painter.setPen(self._pen("grid_text"))
+        painter.drawText(14, self.height() - 14, self.zoom_text())
+        painter.drawText(self.width() - 30, 22, "N")
+        painter.drawLine(QPointF(self.width() - 26, 26), QPointF(self.width() - 26, 44))
+        painter.drawLine(QPointF(self.width() - 26, 26), QPointF(self.width() - 30, 33))
+        painter.drawLine(QPointF(self.width() - 26, 26), QPointF(self.width() - 22, 33))
+        if self.interactive:
+            painter.setFont(self._font(8))
+            hint = "Wheel: zoom   Drag: pan   Double-click: recentre"
+            painter.drawText(self.width() - QFontMetricsF(painter.font()).horizontalAdvance(hint) - 14,
+                             self.height() - 14, hint)
+        losses = [conflict for conflict in self.conflicts if conflict.severity == "LOSS"]
+        warnings = [conflict for conflict in self.conflicts if conflict.severity != "LOSS"]
+        if losses:
+            first = losses[0]
+            text = f"SEPARATION  {first.first} / {first.second}  {first.distance_nm:.1f} NM  {first.vertical_ft} FT"
+            key = "loss"
+        elif warnings and self.show_predictions:
+            first = min(warnings, key=lambda item: item.minutes)
+            text = f"CONFLICT ALERT  {first.first} / {first.second}  IN {first.minutes:.0f} MIN"
+            key = "conflict"
+        else:
+            return
+        more = len(losses) + (len(warnings) if self.show_predictions else 0) - 1
+        if more > 0:
+            text += f"   +{more} MORE"
+        painter.setFont(self._font(10, bold=True))
+        width = QFontMetricsF(painter.font()).horizontalAdvance(text) + 28
+        rect = QRectF((self.width() - width) / 2, 12, width, 28)
+        painter.setBrush(QColor(c["banner_bg"]))
+        painter.setPen(self._pen(key, 2 if (key == "loss" and self._blink) else 1.2))
+        painter.drawRoundedRect(rect, 6, 6)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)

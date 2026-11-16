@@ -30,6 +30,20 @@ class AirportDatabase:
                 "SELECT * FROM runway WHERE airport_ident=? AND closed=0 ORDER BY length_ft DESC", (airport["ident"],))]
             return airport
 
+    def large_airports_near(self, latitude: float, longitude: float, radius_nm: float) -> list[dict]:
+        """Large airports within a great-circle radius, nearest first (no runway detail)."""
+        lat_margin = radius_nm / 60.0
+        lon_margin = radius_nm / (60.0 * max(0.2, math.cos(math.radians(latitude))))
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            rows = [dict(row) for row in db.execute(
+                "SELECT ident, icao, name, municipality, latitude, longitude FROM airport WHERE type='large_airport' "
+                "AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?",
+                (latitude - lat_margin, latitude + lat_margin, longitude - lon_margin, longitude + lon_margin))]
+        for row in rows:
+            row["distance_nm"] = great_circle_nm(latitude, longitude, row["latitude"], row["longitude"])
+        return sorted((row for row in rows if row["distance_nm"] <= radius_nm), key=lambda row: row["distance_nm"])
+
     def metadata(self) -> dict[str, str]:
         with closing(sqlite3.connect(self.path)) as db:
             return dict(db.execute("SELECT key,value FROM metadata"))
@@ -48,6 +62,25 @@ def initial_bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> f
     y = math.sin(delta_lon) * math.cos(p2)
     x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(delta_lon)
     return (math.degrees(math.atan2(y, x)) + 360) % 360
+
+
+def destination_point(latitude: float, longitude: float, bearing_deg: float, distance_nm: float) -> tuple[float, float]:
+    """Latitude/longitude reached after flying a great-circle distance on an initial bearing."""
+    angular = distance_nm / 3440.065
+    lat1, lon1, bearing = math.radians(latitude), math.radians(longitude), math.radians(bearing_deg)
+    lat2 = math.asin(math.sin(lat1) * math.cos(angular) + math.cos(lat1) * math.sin(angular) * math.cos(bearing))
+    lon2 = lon1 + math.atan2(math.sin(bearing) * math.sin(angular) * math.cos(lat1),
+                             math.cos(angular) - math.sin(lat1) * math.sin(lat2))
+    return math.degrees(lat2), (math.degrees(lon2) + 540) % 360 - 180
+
+
+def normalize_surface(surface: str | None) -> str:
+    """Collapse dataset spellings such as ASPH or CONC onto the three-letter surface codes."""
+    text = (surface or "").upper().strip()
+    for code in ("ASP", "CON", "PEM", "GRS", "GRV"):
+        if text.startswith(code):
+            return code
+    return text
 
 
 def runway_end_headings(runways: list[dict]) -> dict[str, float]:
@@ -73,7 +106,7 @@ def check_compatibility(variant: dict, airport: dict) -> tuple[bool, str]:
     required_width = variant.get("minimum_runway_width_ft")
     surface = set(variant.get("allowed_surfaces", ["ASP", "CON", "PEM"]))
     for runway in available:
-        runway_surface = (runway.get("surface") or "").upper()
+        runway_surface = normalize_surface(runway.get("surface"))
         if runway["length_ft"] >= required_length and runway["width_ft"] >= required_width and runway_surface in surface:
             return True, f"Passes approximate runway screen on {runway.get('le_ident') or runway['id']} ({runway['length_ft']} ft)."
     return False, "No runway passes the approximate length, width and surface screen."

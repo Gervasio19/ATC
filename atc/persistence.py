@@ -10,14 +10,15 @@ from pathlib import Path
 import tempfile
 from typing import TYPE_CHECKING
 
-from atc.simulation import Aircraft
+from atc.simulation import SESSION_AIRCRAFT_FIELDS, Aircraft
 from atc.navigation import Waypoint
 
 if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
+SUPPORTED_VERSIONS = tuple(range(1, SCHEMA_VERSION + 1))
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -56,12 +57,21 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in SUPPORTED_VERSIONS:
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
     if not isinstance(state, dict):
         raise SaveFormatError("Save file has no simulation state.")
+    is_session_save = "session" in state
+    if is_session_save != bool(getattr(simulation, "is_position_session", False)):
+        raise SaveFormatError("This save belongs to a different kind of session; open it with open_session().")
+    session_state = None
+    if is_session_save:
+        try:
+            session_state = simulation.validate_session_state(state["session"])
+        except ValueError as error:
+            raise SaveFormatError(str(error)) from error
     if save_version < 3:
         state.setdefault("game_mode_id", "arrdep")
     if save_version < 4:
@@ -163,7 +173,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     if not isinstance(communication_log, list) or len(communication_log) > 100:
         raise SaveFormatError("Invalid communication history.")
     for item in communication_log:
-        if (not isinstance(item, dict) or item.get("speaker") not in ("ATC", "PILOT")
+        if (not isinstance(item, dict) or item.get("speaker") not in ("ATC", "PILOT", "COORD", "SYSTEM")
                 or not isinstance(item.get("callsign"), str) or len(item["callsign"]) > 16
                 or not isinstance(item.get("time"), str) or len(item["time"]) > 16
                 or not isinstance(item.get("text"), str) or len(item["text"]) > 300):
@@ -240,6 +250,16 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         surface_runway = row.get("surface_runway", "07L")
         sector_owner = row.get("sector_owner", "")
         handoff_to = row.get("handoff_to")
+        extras = {}
+        for name, (kind, default) in SESSION_AIRCRAFT_FIELDS.items():
+            value = row.get(name, default)
+            if type(value) is not kind or (kind is str and len(value) > 80) or (kind is int and abs(value) > 10**8):
+                raise SaveFormatError(f"Invalid aircraft field: {name}.")
+            extras[name] = value
+        if extras["control"] not in ("PENDING", "OWNED", "RELEASED") or extras["wake"] not in ("L", "M", "H", "J"):
+            raise SaveFormatError("Invalid aircraft control state.")
+        if extras["approach_runway"] and extras["approach_runway"] not in runway_ends:
+            raise SaveFormatError("Invalid approach runway.")
         if (movement_domain not in ("AIR", "SURFACE") or surface_destination_phase not in ("PARKED", "HOLD SHORT", "AT GATE", "LANDED")
                 or type(landing_cleared) is not bool
                 or surface_runway not in runway_ends):
@@ -294,7 +314,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             movement_domain=movement_domain, surface_destination_phase=surface_destination_phase,
             landing_cleared=landing_cleared, surface_runway=surface_runway,
             sector_owner=sector_owner, handoff_to=handoff_to,
-            aircraft_variant_id=variant_id,
+            aircraft_variant_id=variant_id, **extras,
         ))
 
     if any(item["callsign"] not in callsigns for item in pending_readbacks):
@@ -322,5 +342,32 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     simulation.schedule_index = schedule_index
     simulation.next_supplemental_seconds = next_supplemental_seconds
     simulation.supplemental_index = supplemental_index
+    if session_state is not None:
+        simulation.restore_session_state(session_state)
     view = payload.get("view", {})
     return view if isinstance(view, dict) else {}
+
+
+def open_session(path: str | Path):
+    """Create the right simulation for a save file and load it. Returns (simulation, view)."""
+    from atc.config import SessionConfig
+    from atc.session import PositionSession
+    from atc.simulation import Simulation
+
+    try:
+        source = Path(path)
+        if source.stat().st_size > MAX_SAVE_SIZE_BYTES:
+            raise SaveFormatError("Save file exceeds the 25 MB size limit.")
+        payload = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise SaveFormatError(f"Could not read session: {error}") from error
+    state = payload.get("simulation") if isinstance(payload, dict) else None
+    session = state.get("session") if isinstance(state, dict) else None
+    if isinstance(session, dict):
+        try:
+            simulation = PositionSession(SessionConfig.from_dict(session.get("config")))
+        except (ValueError, TypeError, RuntimeError) as error:
+            raise SaveFormatError(f"Invalid saved session configuration: {error}") from error
+    else:
+        simulation = Simulation()
+    return simulation, load_session(simulation, path)

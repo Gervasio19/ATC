@@ -1,0 +1,64 @@
+"""Qt-free view helpers: zoom ladder, zoom labels and colour contrast."""
+from __future__ import annotations
+
+# Radar range steps in whole nautical miles. Every wheel notch moves exactly one step, so the
+# displayed value is always the true range and never needs rounding.
+RANGE_STEPS = (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 170, 200, 250, 300, 400, 500)
+
+
+def zoom_ladder(default_range_nm: float) -> list[int]:
+    """Whole-NM ranges available around a position's default range (an eighth to three times)."""
+    default = max(2, int(round(default_range_nm)))
+    low, high = max(2, default // 8), default * 3
+    return sorted({step for step in RANGE_STEPS if low <= step <= high} | {default})
+
+
+def step_range(current_nm: float, steps: int, ladder: list[int]) -> int:
+    """Move `steps` notches along the ladder (positive = zoom in = smaller range)."""
+    nearest = min(range(len(ladder)), key=lambda index: abs(ladder[index] - current_nm))
+    return ladder[max(0, min(len(ladder) - 1, nearest - steps))]
+
+
+def zoom_percent(default_range_nm: float, range_nm: float) -> int:
+    return int(round(default_range_nm / range_nm * 100))
+
+
+def zoom_label(default_range_nm: float, range_nm: float) -> str:
+    """Readable zoom indicator such as 'RANGE 40 NM · 100%': integers only."""
+    return f"RANGE {int(round(range_nm))} NM · {zoom_percent(default_range_nm, range_nm)}%"
+
+
+def ring_step(range_nm: float) -> int:
+    """Range-ring spacing giving roughly three to six rings on screen."""
+    for step in (1, 2, 5, 10, 20, 25, 50, 100, 200):
+        if range_nm / step <= 6:
+            return step
+    return 200
+
+
+def _channel(value: int) -> float:
+    scaled = value / 255.0
+    return scaled / 12.92 if scaled <= 0.03928 else ((scaled + 0.055) / 1.055) ** 2.4
+
+
+def rgb(colour: str) -> tuple[int, int, int]:
+    colour = colour.lstrip("#")
+    return int(colour[0:2], 16), int(colour[2:4], 16), int(colour[4:6], 16)
+
+
+def contrast_ratio(first: str, second: str) -> float:
+    """WCAG relative-luminance contrast ratio between two #rrggbb colours."""
+    def luminance(colour: str) -> float:
+        red, green, blue = rgb(colour)
+        return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
+
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def colour_distance(first: str, second: str) -> float:
+    """Simple perceptual-ish distance (0-765 scale, weighted RGB) used to keep track colours distinct."""
+    r1, g1, b1 = rgb(first)
+    r2, g2, b2 = rgb(second)
+    mean = (r1 + r2) / 2
+    return (((2 + mean / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - mean) / 256) * (b1 - b2) ** 2) ** 0.5)

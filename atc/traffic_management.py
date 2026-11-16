@@ -29,7 +29,8 @@ _SPACING_NM = {
 
 def sequence_arrivals(aircraft: Iterable, variants: dict[str, dict], *,
                       visibility_km: float = 10.0, runway_occupied_by: str | None = None,
-                      limit: int = 6) -> list[ArrivalSlot]:
+                      limit: int = 6, destinations: tuple[str, ...] = ("VVTS", "SGN"),
+                      phases: tuple[str, ...] = ("ARRIVAL", "FINAL")) -> list[ArrivalSlot]:
     """Estimate runway-arrival order and minimum wake/visibility spacing.
 
     ETA is a straight-line, constant-ground-speed estimate with a 2 NM final
@@ -39,8 +40,8 @@ def sequence_arrivals(aircraft: Iterable, variants: dict[str, dict], *,
     """
     candidates = []
     for plane in aircraft:
-        if (plane.movement_domain != "AIR" or plane.phase not in ("ARRIVAL", "FINAL")
-                or plane.destination not in ("VVTS", "SGN") or plane.callsign == runway_occupied_by):
+        if (plane.movement_domain != "AIR" or plane.phase not in phases
+                or plane.destination not in destinations or plane.callsign == runway_occupied_by):
             continue
         speed = max(90.0, float(plane.speed))
         eta = max(0.0, ((plane.x * plane.x + plane.y * plane.y) ** 0.5 - 2.0) / speed * 60.0)

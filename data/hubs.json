@@ -1,0 +1,155 @@
+{
+  "note": "Playable hubs. Station names are descriptive; FIR labels identify the real region the simplified circular en-route area is centred in. Boundaries, fixes and taxi layouts are synthetic. Runway geometry comes from the bundled OurAirports data.",
+  "hubs": [
+    {
+      "icao": "VVTS",
+      "city": "Ho Chi Minh City",
+      "tower_name": "Tan Son Nhat Tower",
+      "approach_name": "Ho Chi Minh Approach",
+      "departure_name": "Ho Chi Minh Departure",
+      "control_name": "Ho Chi Minh Control",
+      "fir_label": "Ho Chi Minh FIR (VVHM)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "VVNB",
+      "city": "Hanoi",
+      "tower_name": "Noi Bai Tower",
+      "approach_name": "Hanoi Approach",
+      "departure_name": "Hanoi Departure",
+      "control_name": "Hanoi Control",
+      "fir_label": "Hanoi FIR (VVHN)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "WSSS",
+      "city": "Singapore",
+      "tower_name": "Changi Tower",
+      "approach_name": "Singapore Approach",
+      "departure_name": "Singapore Departure",
+      "control_name": "Singapore Control",
+      "fir_label": "Singapore FIR (WSJC)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "VTBS",
+      "city": "Bangkok",
+      "tower_name": "Suvarnabhumi Tower",
+      "approach_name": "Bangkok Approach",
+      "departure_name": "Bangkok Departure",
+      "control_name": "Bangkok Control",
+      "fir_label": "Bangkok FIR (VTBB)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "VHHH",
+      "city": "Hong Kong",
+      "tower_name": "Hong Kong Tower",
+      "approach_name": "Hong Kong Approach",
+      "departure_name": "Hong Kong Departure",
+      "control_name": "Hong Kong Control",
+      "fir_label": "Hong Kong FIR (VHHK)",
+      "enroute_radius_nm": 130
+    },
+    {
+      "icao": "RJTT",
+      "city": "Tokyo",
+      "tower_name": "Tokyo Tower",
+      "approach_name": "Tokyo Approach",
+      "departure_name": "Tokyo Departure",
+      "control_name": "Tokyo Control",
+      "fir_label": "Fukuoka FIR (RJJJ) - Tokyo area",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "VIDP",
+      "city": "Delhi",
+      "tower_name": "Delhi Tower",
+      "approach_name": "Delhi Approach",
+      "departure_name": "Delhi Departure",
+      "control_name": "Delhi Control",
+      "fir_label": "Delhi FIR (VIDF)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "OMDB",
+      "city": "Dubai",
+      "tower_name": "Dubai Tower",
+      "approach_name": "Emirates Approach",
+      "departure_name": "Emirates Departure",
+      "control_name": "Emirates Control",
+      "fir_label": "Emirates FIR (OMAE)",
+      "enroute_radius_nm": 130
+    },
+    {
+      "icao": "EGLL",
+      "city": "London",
+      "tower_name": "Heathrow Tower",
+      "approach_name": "London Approach",
+      "departure_name": "London Departure",
+      "control_name": "London Control",
+      "fir_label": "London FIR (EGTT)",
+      "enroute_radius_nm": 130
+    },
+    {
+      "icao": "EDDF",
+      "city": "Frankfurt",
+      "tower_name": "Frankfurt Tower",
+      "approach_name": "Langen Approach",
+      "departure_name": "Langen Departure",
+      "control_name": "Langen Control",
+      "fir_label": "Langen FIR (EDGG)",
+      "enroute_radius_nm": 130
+    },
+    {
+      "icao": "KJFK",
+      "city": "New York",
+      "tower_name": "Kennedy Tower",
+      "approach_name": "New York Approach",
+      "departure_name": "New York Departure",
+      "control_name": "New York Control",
+      "fir_label": "New York Center area (ZNY)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "KATL",
+      "city": "Atlanta",
+      "tower_name": "Atlanta Tower",
+      "approach_name": "Atlanta Approach",
+      "departure_name": "Atlanta Departure",
+      "control_name": "Atlanta Control",
+      "fir_label": "Atlanta Center area (ZTL)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "YSSY",
+      "city": "Sydney",
+      "tower_name": "Sydney Tower",
+      "approach_name": "Melbourne Approach",
+      "departure_name": "Melbourne Departure",
+      "control_name": "Melbourne Control",
+      "fir_label": "Melbourne FIR (YMMM) - Sydney area",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "FAOR",
+      "city": "Johannesburg",
+      "tower_name": "Johannesburg Tower",
+      "approach_name": "Johannesburg Approach",
+      "departure_name": "Johannesburg Departure",
+      "control_name": "Johannesburg Control",
+      "fir_label": "Johannesburg FIR (FAJA)",
+      "enroute_radius_nm": 150
+    },
+    {
+      "icao": "SBGR",
+      "city": "Sao Paulo",
+      "tower_name": "Guarulhos Tower",
+      "approach_name": "Sao Paulo Approach",
+      "departure_name": "Sao Paulo Departure",
+      "control_name": "Sao Paulo Control",
+      "fir_label": "Sao Paulo en-route area",
+      "enroute_radius_nm": 150
+    }
+  ]
+}
