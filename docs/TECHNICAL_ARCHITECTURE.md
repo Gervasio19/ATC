@@ -20,6 +20,10 @@ Next modules should split domain types, flight plans/navigation, aircraft perfor
 
 PyInstaller's Windows onedir build creates an `.exe` plus bundled runtime and Qt files. Build on Windows for Windows. Do not redistribute external aviation datasets until their source licenses permit it. Current sample traffic is authored for this prototype.
 
+## Save/load
+
+`atc/persistence.py` owns the versioned `.atc` envelope and atomic filesystem writes. It checks save size/schema, runtime values, aircraft identifier uniqueness, numeric bounds and track history before mutating the active simulation. The simulation provides a JSON-compatible snapshot; UI-only selections such as radar range and control position are stored in a separate view object. Incompatible future schemas require an explicit migration.
+
 ## Trade-offs
 
 Python/PySide6 is fast to iterate and well suited to vector-heavy desktop tooling. It is less suitable than a compiled game engine for elaborate 3D scenes and requires careful profiling if the simulation grows substantially. The chosen build bundles Python/Qt and is larger than a minimal native binary. This is acceptable for an ATC workstation prototype.

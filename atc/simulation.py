@@ -154,6 +154,28 @@ class Simulation:
             raise KeyError(callsign)
         return plane
 
+    def snapshot(self) -> dict:
+        """Return JSON-compatible simulation state, excluding immutable source data."""
+        return {
+            "elapsed_seconds": self.elapsed_seconds,
+            "speed_multiplier": self.speed_multiplier,
+            "paused": self.paused,
+            "weather": dict(self.weather),
+            "aircraft": [
+                {
+                    "callsign": plane.callsign, "airline": plane.airline, "aircraft_type": plane.aircraft_type,
+                    "origin": plane.origin, "destination": plane.destination, "x": plane.x, "y": plane.y,
+                    "heading": plane.heading, "speed": plane.speed, "altitude": plane.altitude,
+                    "assigned_altitude": plane.assigned_altitude, "assigned_heading": plane.assigned_heading,
+                    "phase": plane.phase, "arrival": plane.arrival, "route": plane.route,
+                    "airline_icao": plane.airline_icao, "radiotelephony": plane.radiotelephony,
+                    "registration": plane.registration, "assigned_speed": plane.assigned_speed,
+                    "selected": plane.selected, "history": [list(pos) for pos in plane.history],
+                }
+                for plane in self.aircraft
+            ],
+        }
+
     def conflicts(self) -> list[Conflict]:
         found: list[Conflict] = []
         aircraft = self.aircraft

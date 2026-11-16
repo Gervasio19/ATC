@@ -1,0 +1,138 @@
+"""Versioned, validated and atomic save/load for simulator sessions."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+from typing import TYPE_CHECKING
+
+from atc.simulation import Aircraft
+
+if TYPE_CHECKING:
+    from atc.simulation import Simulation
+
+
+SCHEMA_VERSION = 1
+MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
+
+
+class SaveFormatError(ValueError):
+    """Raised when a session file cannot be safely restored."""
+
+
+def save_session(simulation: Simulation, path: str | Path, view: dict | None = None) -> None:
+    """Write a complete session atomically so interrupted writes do not corrupt saves."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"schema_version": SCHEMA_VERSION, "simulation": simulation.snapshot(), "view": view or {}}
+    view_state = payload["view"]
+    if not isinstance(view_state, dict):
+        raise ValueError("Session view state must be an object.")
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="\n", dir=target.parent,
+                                         prefix=f".{target.name}.", suffix=".tmp", delete=False) as stream:
+            temporary_path = Path(stream.name)
+            json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, target)
+    finally:
+        if temporary_path and temporary_path.exists():
+            temporary_path.unlink()
+
+
+def load_session(simulation: Simulation, path: str | Path) -> dict:
+    """Validate an entire file before replacing live state; return saved UI/view options."""
+    try:
+        source = Path(path)
+        if source.stat().st_size > MAX_SAVE_SIZE_BYTES:
+            raise SaveFormatError("Save file exceeds the 25 MB size limit.")
+        payload = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise SaveFormatError(f"Could not read session: {error}") from error
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != SCHEMA_VERSION:
+        raise SaveFormatError("Unsupported or invalid save version.")
+    state = payload.get("simulation")
+    if not isinstance(state, dict):
+        raise SaveFormatError("Save file has no simulation state.")
+
+    elapsed = state.get("elapsed_seconds")
+    speed_multiplier = state.get("speed_multiplier")
+    paused = state.get("paused")
+    if type(elapsed) is not int or elapsed < 0:
+        raise SaveFormatError("Invalid simulation clock value.")
+    if type(speed_multiplier) is not int or speed_multiplier not in (1, 2, 4):
+        raise SaveFormatError("Invalid simulation speed.")
+    if type(paused) is not bool:
+        raise SaveFormatError("Invalid pause state.")
+    weather = state.get("weather")
+    if not isinstance(weather, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in weather.items()):
+        raise SaveFormatError("Invalid weather state.")
+    raw_aircraft = state.get("aircraft")
+    if not isinstance(raw_aircraft, list) or len(raw_aircraft) > 5000:
+        raise SaveFormatError("Invalid aircraft list.")
+
+    restored: list[Aircraft] = []
+    callsigns: set[str] = set()
+    required = {"callsign", "airline", "aircraft_type", "origin", "destination", "x", "y", "heading", "speed",
+                "altitude", "assigned_altitude", "assigned_heading", "phase", "arrival", "route"}
+    for row in raw_aircraft:
+        if not isinstance(row, dict) or not required.issubset(row):
+            raise SaveFormatError("An aircraft record is incomplete.")
+        for key in ("callsign", "airline", "aircraft_type", "origin", "destination", "phase", "route"):
+            if not isinstance(row[key], str) or not row[key] or len(row[key]) > 80:
+                raise SaveFormatError(f"Invalid aircraft field: {key}.")
+        callsign = row["callsign"]
+        if callsign in callsigns:
+            raise SaveFormatError("Aircraft callsigns must be unique.")
+        callsigns.add(callsign)
+        if type(row["arrival"]) is not bool:
+            raise SaveFormatError("Invalid aircraft operation type.")
+        numeric = ("x", "y", "heading", "speed", "altitude", "assigned_altitude", "assigned_heading")
+        if any(type(row[key]) not in (int, float) or not math.isfinite(row[key]) for key in numeric):
+            raise SaveFormatError("Aircraft state contains an invalid number.")
+        if not (-10000 <= row["x"] <= 10000 and -10000 <= row["y"] <= 10000):
+            raise SaveFormatError("Aircraft position is outside supported limits.")
+        if not (0 <= row["heading"] < 360 and 0 <= row["assigned_heading"] < 360 and 0 <= row["speed"] <= 700):
+            raise SaveFormatError("Aircraft speed or heading is outside supported limits.")
+        if not (0 <= row["altitude"] <= 60000 and 0 <= row["assigned_altitude"] <= 60000):
+            raise SaveFormatError("Aircraft altitude is outside supported limits.")
+        assigned_speed = row.get("assigned_speed")
+        if assigned_speed is not None and (type(assigned_speed) not in (int, float) or not math.isfinite(assigned_speed) or not 0 <= assigned_speed <= 700):
+            raise SaveFormatError("Invalid assigned speed.")
+        if type(row.get("selected", False)) is not bool:
+            raise SaveFormatError("Invalid selected-aircraft state.")
+        history = row.get("history", [])
+        if not isinstance(history, list) or len(history) > 1200:
+            raise SaveFormatError("Invalid aircraft track history.")
+        positions = []
+        for position in history:
+            if (not isinstance(position, list) or len(position) != 2
+                    or any(type(value) not in (int, float) or not math.isfinite(value) for value in position)):
+                raise SaveFormatError("Invalid aircraft track history point.")
+            positions.append((float(position[0]), float(position[1])))
+        optional_strings = ("airline_icao", "radiotelephony", "registration")
+        if any(not isinstance(row.get(key, ""), str) for key in optional_strings):
+            raise SaveFormatError("Invalid airline identity.")
+        restored.append(Aircraft(
+            callsign=callsign, airline=row["airline"], aircraft_type=row["aircraft_type"], origin=row["origin"],
+            destination=row["destination"], x=float(row["x"]), y=float(row["y"]), heading=float(row["heading"]),
+            speed=float(row["speed"]), altitude=int(row["altitude"]), assigned_altitude=int(row["assigned_altitude"]),
+            assigned_heading=float(row["assigned_heading"]), phase=row["phase"], arrival=row["arrival"], route=row["route"],
+            airline_icao=row.get("airline_icao", ""), radiotelephony=row.get("radiotelephony", ""),
+            registration=row.get("registration", ""), assigned_speed=assigned_speed,
+            selected=bool(row.get("selected", False)), history=positions,
+        ))
+
+    # Commit state only after the whole payload has passed validation.
+    simulation.elapsed_seconds = elapsed
+    simulation.speed_multiplier = speed_multiplier
+    simulation.paused = paused
+    simulation.weather = dict(weather)
+    simulation.aircraft = restored
+    view = payload.get("view", {})
+    return view if isinstance(view, dict) else {}

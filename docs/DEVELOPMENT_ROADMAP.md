@@ -6,6 +6,7 @@
 - Separate simulation state from presentation.
 - Implement fixed-step motion, select/command flow, strips, radar and initial conflict alerting.
 - Package a Windows build and validate launch.
+- Versioned atomic save/load for simulation state and workstation settings.
 - Remaining: replace the illustrative runway symbol with authored airport geometry; validate commands and expand scenario data/import tools.
 
 ## Phase 2 — Approach operational scenario
@@ -13,6 +14,7 @@
 - Add structured flight plan legs, route/direct-to behavior, aircraft profiles and stable AI clearance/readback state.
 - Add arrival sequencing, realistic conflict prediction and resolution options.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
+- Add save schema migrations as persistent state expands.
 
 ## Phase 3 — Airport operations
 

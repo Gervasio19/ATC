@@ -5,13 +5,14 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QAction, QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea,
-    QSpinBox, QVBoxLayout, QWidget,
+    QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+    QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
+from atc.persistence import SaveFormatError, load_session, save_session
 from atc.simulation import Aircraft, Conflict, Simulation
 
 
@@ -153,6 +154,7 @@ class MainWindow(QMainWindow):
         self.selected_callsign = "HVN214"
         self.sim.select(self.selected_callsign)
         self.setWindowTitle("ATC Simulator — VVTS Approach")
+        self.session_path = None
         self.resize(1540, 960)
         self.setMinimumSize(1150, 760)
         self.setStyleSheet(f"""
@@ -169,6 +171,7 @@ class MainWindow(QMainWindow):
             QComboBox QAbstractItemView {{ background: {COLORS['panel2']}; selection-background-color: #285647; }}
             QScrollArea {{ border: 0; background: transparent; }}
         """)
+        self._create_session_menu()
         root = QWidget()
         layout = QVBoxLayout(root)
         layout.setContentsMargins(16, 13, 16, 13)
@@ -186,6 +189,64 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(1000)
+        self._refresh()
+
+    def _create_session_menu(self):
+        self.menuBar().setNativeMenuBar(False)
+        session_menu = self.menuBar().addMenu("&Session")
+        save_action = QAction("&Save session…", self)
+        save_action.setShortcut("Ctrl+S")
+        save_action.triggered.connect(self._save_session)
+        session_menu.addAction(save_action)
+        load_action = QAction("&Load session…", self)
+        load_action.setShortcut("Ctrl+O")
+        load_action.triggered.connect(self._load_session)
+        session_menu.addAction(load_action)
+
+    def _save_session(self):
+        path = self.session_path
+        if not path:
+            path, _ = QFileDialog.getSaveFileName(self, "Save ATC session", "ATC Session.atc", "ATC Session (*.atc)")
+        if not path:
+            return
+        if not path.lower().endswith(".atc"):
+            path += ".atc"
+        try:
+            self.sim.select(self.selected_callsign)
+            save_session(self.sim, path, {
+                "selected_callsign": self.selected_callsign,
+                "control_position": self.scope.currentText(),
+                "radar_range_nm": self.radar.range_nm,
+            })
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Save failed", str(error))
+            return
+        self.session_path = path
+        self.status.setText(f"SESSION SAVED  ·  {path}")
+
+    def _load_session(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Load ATC session", "", "ATC Session (*.atc)")
+        if not path:
+            return
+        try:
+            view = load_session(self.sim, path)
+        except (OSError, SaveFormatError) as error:
+            QMessageBox.critical(self, "Load failed", str(error))
+            return
+        self.session_path = path
+        saved_position = view.get("control_position")
+        if isinstance(saved_position, str) and self.scope.findText(saved_position) >= 0:
+            self.scope.setCurrentText(saved_position)
+        radar_range = view.get("radar_range_nm")
+        if isinstance(radar_range, (float, int)) and 10 <= radar_range <= 80:
+            self.radar.range_nm = float(radar_range)
+        selected = view.get("selected_callsign")
+        if not isinstance(selected, str) or not self.sim.get(selected):
+            selected = next((plane.callsign for plane in self.sim.aircraft if plane.selected), None)
+        self.selected_callsign = selected
+        self.sim.select(selected)
+        self.pause_button.setText("▶  RESUME" if self.sim.paused else "Ⅱ  PAUSE")
+        self.status.setText(f"SESSION LOADED  ·  {path}")
         self._refresh()
 
     def _header(self) -> QWidget:

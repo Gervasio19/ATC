@@ -27,6 +27,7 @@ The build produces `dist/ATC-Simulator/ATC-Simulator.exe` with its Qt and Python
 - Use the heading, altitude and speed controls to issue clearances.
 - Scroll over the radar to change range.
 - Pause/resume the simulation or add a sample traffic contact.
+- Use **Session → Save session…** (`Ctrl+S`) and **Load session…** (`Ctrl+O`) to resume an operation.
 
 The sample airline identities, aircraft movement rates and traffic bank are loaded from `data/` JSON files. Sample routes, registrations, positions and the runway depiction are illustrative and are not operational aeronautical data.
 

@@ -1,5 +1,9 @@
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from atc.persistence import SaveFormatError, load_session, save_session
 from atc.simulation import Simulation
 
 
@@ -47,6 +51,44 @@ class SimulationTests(unittest.TestCase):
         plane = Simulation().get("HVN214")
         self.assertEqual(plane.callsign, "HVN214")
         self.assertEqual(plane.spoken_callsign, "VIETNAM AIRLINES 214")
+
+    def test_session_save_load_round_trip_preserves_simulation_and_view(self):
+        original = Simulation()
+        original.tick(67)
+        original.issue_heading("HVN214", 188)
+        original.issue_speed("VJC182", 215)
+        original.spawn()
+        original.select("ATC01")
+        view = {"selected_callsign": "ATC01", "control_position": "Ho Chi Minh FIR", "radar_range_nm": 20.0}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "session.atc"
+            save_session(original, path, view)
+            restored = Simulation()
+            loaded_view = load_session(restored, path)
+        self.assertEqual(restored.snapshot(), original.snapshot())
+        self.assertEqual(loaded_view, view)
+
+    def test_session_rejects_unknown_version_without_changing_live_state(self):
+        simulation = Simulation()
+        before = simulation.snapshot()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "future.atc"
+            path.write_text(json.dumps({"schema_version": 999, "simulation": {}}), encoding="utf-8")
+            with self.assertRaises(SaveFormatError):
+                load_session(simulation, path)
+        self.assertEqual(simulation.snapshot(), before)
+
+    def test_session_rejects_duplicate_callsigns_without_partial_restore(self):
+        simulation = Simulation()
+        before = simulation.snapshot()
+        snapshot = simulation.snapshot()
+        snapshot["aircraft"].append(dict(snapshot["aircraft"][0]))
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "duplicate.atc"
+            path.write_text(json.dumps({"schema_version": 1, "simulation": snapshot}), encoding="utf-8")
+            with self.assertRaises(SaveFormatError):
+                load_session(simulation, path)
+        self.assertEqual(simulation.snapshot(), before)
 
     def test_scenario_has_deterministic_conflict_result(self):
         first, second = Simulation(), Simulation()

@@ -15,3 +15,10 @@
 ## Known remaining work
 
 - Current prototype is not the complete feature set in the Master Project Brief. See roadmap and README for staged work and limitations.
+
+## 2026-11-16 — Session save/load
+
+- Added versioned `.atc` save files containing simulation clock, pause/speed, weather, aircraft state/history, selection, and key radar/workstation view settings.
+- Saves use atomic replacement; loads validate schema, bounds, callsign uniqueness and histories before applying state, so invalid files do not partially overwrite a live session.
+- Added Session menu, `Ctrl+S` / `Ctrl+O`, source-data provenance documentation and a phase report.
+- Validation: all 10 unit tests passed, including round-trip and invalid-file protection; Python compile and offscreen Qt menu smoke checks passed; PyInstaller rebuilt the Windows onedir package; the packaged `.exe` remained running during a 5-second startup check and bundled scenario data was present.
