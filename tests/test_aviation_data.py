@@ -1,6 +1,7 @@
 import unittest
 import json
 import random
+from datetime import date
 from pathlib import Path
 
 from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm
@@ -45,6 +46,24 @@ class AviationDataTests(unittest.TestCase):
         candidates = sim._fleet_for_route(route)
         self.assertEqual({row["variant"]["id"] for row in candidates}, {"A350-900"})
         self.assertTrue(all(row["variant"]["id"] in route["allowed_variant_ids"] for row in candidates))
+
+    def test_route_and_fleet_validity_windows_are_applied(self):
+        before_service = Simulation(simulation_date="2026-10-31")
+        current_service = Simulation(simulation_date="2026-11-01")
+        route = next(row for row in current_service.operator_routes if row["operator"] == "UAE"
+                     and row["origin"] == "OMDB" and row["destination"] == "VVTS")
+        self.assertEqual(before_service._fleet_for_route(route), [])
+        self.assertEqual({row["variant"]["id"] for row in current_service._fleet_for_route(route)}, {"A350-900"})
+        first_a321 = next(row for row in current_service.fleet_assignments
+                          if row["airline_icao"] == "THA" and row["variant_id"] == "A321neo")
+        self.assertFalse(Simulation._valid_on_date(first_a321, date(2026, 1, 21)))
+        self.assertTrue(Simulation._valid_on_date(first_a321, date(2026, 1, 22)))
+
+    def test_thai_route_uses_its_documented_short_haul_type(self):
+        sim = Simulation()
+        route = next(row for row in sim.operator_routes if row["operator"] == "THA"
+                     and row["origin"] == "VTBS" and row["destination"] == "VVTS")
+        self.assertEqual({row["variant"]["id"] for row in sim._fleet_for_route(route)}, {"A320-200"})
 
     def test_route_sampling_uses_published_frequency_weights(self):
         routes = [{"id": "lower", "frequency_per_day": 1}, {"id": "higher", "frequency_per_day": 3}]

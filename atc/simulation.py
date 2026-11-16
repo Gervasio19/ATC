@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from functools import lru_cache
 import json
 import math
@@ -80,7 +81,8 @@ class Simulation:
         "Realistic": {"horizontal_separation_nm": 5.0, "vertical_separation_ft": 1000, "prediction_horizon_min": 15.0},
     }
 
-    def __init__(self, seed: int = 24, game_mode_id: str = "arrdep") -> None:
+    def __init__(self, seed: int = 24, game_mode_id: str = "arrdep",
+                 simulation_date: str | date | None = None) -> None:
         self.seed = int(seed)
         self.airlines = {row["icao"]: row for row in self._load_json("airlines.json")}
         aircraft_data = self._load_json("aircraft_profiles.json")
@@ -99,6 +101,14 @@ class Simulation:
         self.airports = self._load_json("airports.json")
         self.airspace = self._load_json("airspace_fir.json")
         self.traffic_schedule = self._load_json("traffic_schedule.json")
+        defaults = self._load_json("simulation_defaults.json")
+        if simulation_date is None:
+            simulation_date = defaults["reference_date"]
+        try:
+            self.simulation_date = (simulation_date if isinstance(simulation_date, date)
+                                    else date.fromisoformat(simulation_date)).isoformat()
+        except (TypeError, ValueError) as error:
+            raise ValueError("Simulation date must use the ISO format YYYY-MM-DD.") from error
         self.airport = self._load_json("airport_vvts.json")
         airport_record = self.airport_database.lookup(self.airport["icao"])
         surveyed_headings = runway_end_headings((airport_record or {}).get("runways", []))
@@ -259,6 +269,8 @@ class Simulation:
         return self.airport_database.lookup(code)
 
     def _fleet_for_route(self, route: dict) -> list[dict]:
+        if not self._valid_on_date(route, self.operational_date):
+            return []
         origin = self._airport_for_compatibility(route["origin"])
         destination = self._airport_for_compatibility(route["destination"])
         if not origin or not destination:
@@ -268,6 +280,8 @@ class Simulation:
         candidates = []
         for assignment in self.fleet_assignments:
             if assignment["airline_icao"] != route["operator"] or not assignment["eligible_for_generation"]:
+                continue
+            if not self._valid_on_date(assignment, self.operational_date):
                 continue
             allowed_variants = route.get("allowed_variant_ids")
             if allowed_variants is not None and assignment["variant_id"] not in allowed_variants:
@@ -279,6 +293,25 @@ class Simulation:
                 continue
             candidates.append({**assignment, "variant": variant})
         return candidates
+
+    @staticmethod
+    def _valid_on_date(record: dict, operational_date: date) -> bool:
+        """Apply explicit validity windows; snapshot dates alone are not inferred as lifetimes."""
+        try:
+            valid_from = date.fromisoformat(record["valid_from"]) if record.get("valid_from") else None
+            valid_to = date.fromisoformat(record["valid_to"]) if record.get("valid_to") else None
+            effective_from = date.fromisoformat(record["service_effective_from"]) if record.get("service_effective_from") else None
+            effective_to = date.fromisoformat(record["service_effective_to"]) if record.get("service_effective_to") else None
+        except (TypeError, ValueError):
+            return False
+        return not ((valid_from and operational_date < valid_from) or (valid_to and operational_date > valid_to)
+                    or (effective_from and operational_date < effective_from)
+                    or (effective_to and operational_date > effective_to))
+
+    @property
+    def operational_date(self) -> date:
+        """Calendar date advanced by whole simulated days from the saved scenario date."""
+        return date.fromisoformat(self.simulation_date) + timedelta(days=self.elapsed_seconds // 86400)
 
     def _reset_traffic_generation(self) -> None:
         self.scheduled_flights = self.traffic_schedule[self.game_mode_id]
@@ -573,6 +606,7 @@ class Simulation:
         """Return JSON-compatible simulation state, excluding immutable source data."""
         return {
             "seed": self.seed,
+            "simulation_date": self.simulation_date,
             "game_mode_id": self.game_mode_id,
             "difficulty": self.difficulty,
             "settings": dict(self.settings),

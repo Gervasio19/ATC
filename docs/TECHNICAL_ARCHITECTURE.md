@@ -14,7 +14,9 @@ The desktop client uses PySide6 widgets and a custom `QPainter` radar view. `atc
 
 Coverage generation is available with `python tools/report_aviation_data.py`; the checked report lives under `docs/reports/`. Persistent cross-session repetition history, time-of-day waves, curfews, route schedules, subsidiary/codeshare execution and current-date fleet selection remain future work.
 
-Route records may constrain aircraft variants and carry operator-published daily frequency. The generator selects only routes with an eligible, range-capable and airport-compatible fleet; it weights route choice by published frequency where available (neutral weight 1 when unknown), then samples variants by dated fleet counts. As of this data release, the VVTS generator has 4 operators and 4 airport pairs; fictional flight numbers and times remain clearly separate from the source route facts.
+Route records may constrain aircraft variants and carry published daily frequency. The generator selects only routes active on the simulation date with an eligible, range-capable and airport-compatible fleet; it weights route choice by published frequency where available (neutral weight 1 when unknown), then samples variants by dated fleet counts. Fleet and service `valid_from`/`valid_to` bounds are enforced. Snapshot `as_of` values are not treated as lifetime intervals. The data default date is 2026-11-16 and can be supplied to `Simulation(simulation_date=...)`; it advances with full simulation days and is persisted in save schema 12. As of this release, VVTS route generation covers 5 operators and 5 airport pairs; fictional flight numbers and times remain separate from source facts.
+
+Historical fleet selection remains incomplete: most assignments have snapshot dates but no documented start/end validity windows. Those records are not automatically excluded before/after the snapshot because doing so would incorrectly infer fleet retirement/introduction dates.
 
 ## Arrival sequence assistance
 
@@ -24,7 +26,7 @@ Route records may constrain aircraft variants and carry operator-published daily
 
 The VVTS scenario defines authored weather presets in `data/airport_vvts.json`. Selecting one updates wind, visibility, precipitation and a coarse traffic-capacity factor. Runway direction is selected by comparing wind direction against surveyed runway-end bearings from the bundled OurAirports database. The prototype taxi network only models 07L/25R, so runway selection is limited to those ends; a change requested during runway occupancy is queued until the runway is vacated. Taxi, takeoff and landing clearances use the active end and its heading. These weather values and capacity factors are gameplay data, not live meteorology or published airport procedures.
 
-Session schema 11 stores the selected weather preset, active runway and any queued configuration. Earlier saves migrate to the scenario's default preset. Dataset runway ends without surveyed endpoint coordinates use the authored local-grid fallback heading.
+Session schema 12 stores the selected weather preset, active runway, queued configuration and simulation date. Earlier saves migrate to scenario defaults. Dataset runway ends without surveyed endpoint coordinates use the authored local-grid fallback heading.
 
 ## Windows distribution
 

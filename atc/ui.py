@@ -311,6 +311,10 @@ class MainWindow(QMainWindow):
         self.weather_label.setObjectName("dim")
         row.addWidget(self.weather_label)
         row.addWidget(self._divider())
+        self.session_date_label = QLabel(self.sim.operational_date.strftime("%d %b %Y").upper())
+        self.session_date_label.setObjectName("dim")
+        self.session_date_label.setToolTip("Simulation date; explicit route and fleet validity dates are applied")
+        row.addWidget(self.session_date_label)
         self.clock_label = QLabel("08:00:00Z")
         self.clock_label.setStyleSheet("font-family: Consolas; font-size: 19px; font-weight: 700")
         row.addWidget(self.clock_label)
@@ -636,6 +640,7 @@ class MainWindow(QMainWindow):
             self.stat_departures.value_label.setText(f"{departures:02d}")
             self.airport_scope_label.setText("RUNWAY IN USE\n" + " / ".join(self.sim.active_runways))
         self.weather_label.setText(f"WIND {self.sim.weather['wind']}     VIS {self.sim.weather['visibility']}     {self.sim.weather['conditions']}")
+        self.session_date_label.setText(self.sim.operational_date.strftime("%d %b %Y").upper())
         if hasattr(self, "weather_selector"):
             self.weather_selector.blockSignals(True)
             self.weather_selector.setCurrentIndex(max(0, self.weather_selector.findData(self.sim.weather_preset_id)))

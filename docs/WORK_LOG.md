@@ -108,3 +108,11 @@
 - Added a data-backed synthetic three-sector FIR structure. Aircraft retain sector ownership after crossing a boundary until the controller accepts the offered transfer.
 - Added sector load summary, selected-track handoff controls and save schema v8 migration/persistence for owner and pending offer.
 - Validation: all 32 simulation tests pass, including boundary crossing, explicit transfer acceptance and saving/restoring a pending handoff; Python compile and offscreen UI smoke checks passed. PyInstaller rebuilt the Windows package; its `.exe` stayed running during a 5-second startup check and all 10 data files were present.
+
+## 2026-11-16 — Date-aware fleet and route eligibility
+
+- Added explicit date-window filtering for route service and dated aircraft fleet assignments. The session calendar advances with simulation time, appears in the workstation header, and is persisted in save schema v12; fleet `as_of` snapshots are deliberately not treated as inferred introduction/retirement dates.
+- Added a sourced THAI 2025 year-end fleet snapshot and its first A321neo service date. Added the BKK–SGN scheduled route, restricted to A320-200 equipment based on the referenced schedule data. Airline annual-report route evidence and third-party schedule equipment evidence are distinguished in data provenance.
+- Added date eligibility regression tests. `python -m pytest -q`: 51 passed, 14 subtests passed. `python tools/report_aviation_data.py`: 44 aircraft variants / 11 manufacturers / 21 families; 15 operators; 32 fleet assignments (28 generation eligible); 14 route records; 100 seeds produced 100 distinct session compositions and zero invalid generated contacts.
+- Limit: the UI displays the operational date but does not yet provide a date picker. Fleet snapshots are not a complete historically intervalized global fleet; estimated gameplay performance and approximate airport compatibility remain unsuitable for dispatch planning.
+- Release validation: `build_release.ps1` passed all 51 tests and generated `dist/installer/ATC-Simulator-Setup.exe`; the installer smoke test passed install, upgrade, launch, uninstall and external-save preservation. An offscreen Qt smoke check confirmed the date label renders.

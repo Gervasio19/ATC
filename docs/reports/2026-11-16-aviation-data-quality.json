@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-11-16",
   "aircraft": {
-    "variant_count": 43,
+    "variant_count": 44,
     "manufacturers": 11,
     "families": 21,
     "categories": {
@@ -13,7 +13,7 @@
       "regional_turboprop": 1,
       "turboprop": 3,
       "very_large": 1,
-      "widebody": 13
+      "widebody": 14
     },
     "performance_values_status": "estimated gameplay planning values; not dispatch data"
   },
@@ -34,23 +34,25 @@
       "US": 2,
       "VN": 2
     },
-    "fleet_assignment_count": 24,
-    "generation_eligible_count": 20,
-    "generation_eligible_operators": 5,
+    "fleet_assignment_count": 32,
+    "generation_eligible_count": 28,
+    "generation_eligible_operators": 6,
     "eligible_variants_by_operator": {
       "HVN": 6,
       "RYR": 2,
       "SIA": 5,
+      "THA": 8,
       "UAE": 4,
       "VJC": 3
     },
-    "verified_or_reported_assignment_share": 0.833,
+    "verified_or_reported_assignment_share": 0.875,
     "invalid_eligible_assignments": [],
     "generated_frequency": {
-      "HVN": 205,
-      "SIA": 92,
-      "UAE": 197,
-      "VJC": 306
+      "HVN": 165,
+      "SIA": 74,
+      "THA": 152,
+      "UAE": 156,
+      "VJC": 253
     }
   },
   "airports": {
@@ -93,10 +95,10 @@
     "quality": "community-contributed; not guaranteed accurate or fit for operational use"
   },
   "routes": {
-    "published_route_records": 12,
-    "operators": 4,
-    "airport_pairs": 4,
-    "eligible_route_records": 12,
+    "published_route_records": 14,
+    "operators": 5,
+    "airport_pairs": 5,
+    "eligible_route_records": 14,
     "invalid_routes": []
   },
   "traffic_generation": {
@@ -106,37 +108,39 @@
     "distinct_session_compositions": 100,
     "repeated_session_compositions": 0,
     "aircraft_family_frequency": {
-      "737 MAX": 17,
-      "777": 15,
-      "787": 55,
-      "A320": 445,
-      "A350": 268
+      "737 MAX": 10,
+      "777": 11,
+      "787": 43,
+      "A320": 520,
+      "A350": 216
     },
     "aircraft_variant_frequency": {
-      "A320-200": 50,
+      "A320-200": 191,
       "A320neo": 3,
-      "A321-200": 218,
-      "A321neo": 174,
-      "A350-900": 268,
-      "B737-8": 17,
-      "B777-300ER": 15,
-      "B787-10": 33,
-      "B787-9": 22
+      "A321-200": 178,
+      "A321neo": 148,
+      "A350-900": 216,
+      "B737-8": 10,
+      "B777-300ER": 11,
+      "B787-10": 28,
+      "B787-9": 15
     },
     "flight_category_frequency": {
-      "narrowbody": 462,
-      "widebody": 338
+      "narrowbody": 530,
+      "widebody": 270
     },
     "airport_pair_frequency": {
-      "OMDB-VVTS": 197,
-      "VVDN-VVTS": 191,
-      "VVNB-VVTS": 115,
-      "VVTS-WSSS": 297
+      "OMDB-VVTS": 156,
+      "VTBS-VVTS": 152,
+      "VVDN-VVTS": 164,
+      "VVNB-VVTS": 90,
+      "VVTS-WSSS": 238
     },
     "country_pair_frequency": {
-      "AE-VN": 197,
-      "SG-VN": 297,
-      "VN": 306
+      "AE-VN": 156,
+      "SG-VN": 238,
+      "TH-VN": 152,
+      "VN": 254
     },
     "invalid_generated_contacts": 0,
     "generation_rule": "Route choice is weighted by published daily frequency when available (unknown frequency defaults to neutral weight 1); aircraft variants are weighted by dated eligible fleet counts after route-range and airport-runway screening."

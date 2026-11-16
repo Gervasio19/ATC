@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from datetime import date
 from pathlib import Path
 import tempfile
 from typing import TYPE_CHECKING
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,7 +56,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
@@ -106,6 +107,8 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         state.setdefault("weather_preset_id", simulation.airport.get("default_weather_preset", "default"))
         state.setdefault("active_runways", list(simulation.airport["runways_in_use"]))
         state.setdefault("pending_runways", None)
+    if save_version < 12:
+        state.setdefault("simulation_date", simulation.simulation_date)
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -129,6 +132,14 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     seed = state.get("seed")
     if type(seed) is not int or not -(2**63) <= seed < 2**63:
         raise SaveFormatError("Invalid session seed.")
+    simulation_date = state.get("simulation_date")
+    try:
+        parsed_simulation_date = date.fromisoformat(simulation_date) if isinstance(simulation_date, str) else None
+    except ValueError:
+        parsed_simulation_date = None
+    if (parsed_simulation_date is None or parsed_simulation_date.isoformat() != simulation_date
+            or not 1970 <= parsed_simulation_date.year <= 2100):
+        raise SaveFormatError("Invalid simulation date.")
     schedule_index = state.get("schedule_index")
     next_supplemental_seconds = state.get("next_supplemental_seconds")
     supplemental_index = state.get("supplemental_index")
@@ -294,6 +305,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     # Commit state only after the whole payload has passed validation.
     simulation.elapsed_seconds = elapsed
     simulation.seed = seed
+    simulation.simulation_date = simulation_date
     simulation._restore_game_mode(game_mode_id)
     simulation.scheduled_flights = simulation.traffic_schedule[game_mode_id]
     simulation.set_difficulty(difficulty, horizontal_nm=float(horizontal_nm), vertical_ft=vertical_ft,

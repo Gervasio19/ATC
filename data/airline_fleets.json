@@ -244,10 +244,91 @@
       "source_status": "fleet_page_subtype_not_counted",
       "source": "https://www.singaporeair.com/en_UK/sg/flying-withus/our-story/our-fleet/",
       "eligible_for_generation": false
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "B777-300ER",
+      "count": 17,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "A350-900",
+      "count": 23,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "A330-300",
+      "count": 6,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "B777-200ER",
+      "count": 3,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "B787-9",
+      "count": 4,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "B787-8",
+      "count": 6,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "A320-200",
+      "count": 20,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "THA",
+      "variant_id": "A321neo",
+      "count": 1,
+      "status": "active",
+      "as_of": "2025-12-31",
+      "valid_from": "2026-01-22",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.thaiairways.com/wp-content/uploads/2026/03/TG-One-Report-2025-EN.pdf",
+      "eligible_for_generation": true,
+      "note": "First commercial service began 22 January 2026; fleet quantity is the year-end 2025 report snapshot."
     }
   ],
   "operators_not_yet_generation_eligible": {
-    "THA": "Fleet references available, but this data release does not yet encode dated subtype-level counts.",
     "QTR": "Operator page lists types but no dated quantities in the cited source; no synthetic fleet proportions are assigned.",
     "DLH": "Group-level fleet tables combine operators/subsidiaries; operating-carrier allocations are not inferred.",
     "ANA": "Dated type counts exist; assignments are held for next import after variant cross-validation.",
