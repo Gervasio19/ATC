@@ -20,28 +20,125 @@
   "airlines": {
     "operator_count": 15,
     "countries": 12,
+    "operators_by_country": {
+      "AE": 1,
+      "AU": 1,
+      "DE": 1,
+      "FR": 1,
+      "IE": 1,
+      "JP": 1,
+      "MT": 1,
+      "QA": 1,
+      "SG": 2,
+      "TH": 1,
+      "US": 2,
+      "VN": 2
+    },
     "fleet_assignment_count": 24,
     "generation_eligible_count": 20,
     "generation_eligible_operators": 5,
-    "invalid_eligible_assignments": []
+    "eligible_variants_by_operator": {
+      "HVN": 6,
+      "RYR": 2,
+      "SIA": 5,
+      "UAE": 4,
+      "VJC": 3
+    },
+    "verified_or_reported_assignment_share": 0.833,
+    "invalid_eligible_assignments": [],
+    "generated_frequency": {
+      "HVN": 205,
+      "SIA": 92,
+      "UAE": 197,
+      "VJC": 306
+    }
   },
   "airports": {
     "count": 86368,
     "countries": 247,
     "open_runways": 47359,
+    "top_20_country_counts": {
+      "US": 32709,
+      "BR": 8128,
+      "JP": 3748,
+      "CA": 3369,
+      "AU": 2795,
+      "MX": 2696,
+      "RU": 1849,
+      "FR": 1789,
+      "GB": 1612,
+      "DE": 1435,
+      "KR": 1427,
+      "IT": 1158,
+      "AR": 1009,
+      "VE": 899,
+      "PH": 856,
+      "CN": 789,
+      "CO": 738,
+      "ID": 731,
+      "ZA": 693,
+      "IN": 661
+    },
+    "type_distribution": {
+      "small_airport": 42798,
+      "heliport": 23289,
+      "closed": 13663,
+      "medium_airport": 4107,
+      "seaplane_base": 1274,
+      "large_airport": 1175,
+      "balloonport": 62
+    },
     "source": "https://ourairports.com/data/",
     "license": "Public domain (OurAirports)",
     "quality": "community-contributed; not guaranteed accurate or fit for operational use"
   },
   "routes": {
-    "published_route_records": 10,
-    "operators": 3,
-    "airport_pairs": 4
+    "published_route_records": 12,
+    "operators": 4,
+    "airport_pairs": 4,
+    "eligible_route_records": 12,
+    "invalid_routes": []
   },
   "traffic_generation": {
     "seeds_tested": 100,
     "contacts_generated": 800,
-    "distinct_first_contact_compositions": 16,
-    "generation_rule": "Fleet-weighted among source-eligible assignments after airport runway and route-range screening."
+    "distinct_first_contact_compositions": 24,
+    "distinct_session_compositions": 100,
+    "repeated_session_compositions": 0,
+    "aircraft_family_frequency": {
+      "737 MAX": 17,
+      "777": 15,
+      "787": 55,
+      "A320": 445,
+      "A350": 268
+    },
+    "aircraft_variant_frequency": {
+      "A320-200": 50,
+      "A320neo": 3,
+      "A321-200": 218,
+      "A321neo": 174,
+      "A350-900": 268,
+      "B737-8": 17,
+      "B777-300ER": 15,
+      "B787-10": 33,
+      "B787-9": 22
+    },
+    "flight_category_frequency": {
+      "narrowbody": 462,
+      "widebody": 338
+    },
+    "airport_pair_frequency": {
+      "OMDB-VVTS": 197,
+      "VVDN-VVTS": 191,
+      "VVNB-VVTS": 115,
+      "VVTS-WSSS": 297
+    },
+    "country_pair_frequency": {
+      "AE-VN": 197,
+      "SG-VN": 297,
+      "VN": 306
+    },
+    "invalid_generated_contacts": 0,
+    "generation_rule": "Route choice is weighted by published daily frequency when available (unknown frequency defaults to neutral weight 1); aircraft variants are weighted by dated eligible fleet counts after route-range and airport-runway screening."
   }
 }

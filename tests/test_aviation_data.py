@@ -1,9 +1,11 @@
 import unittest
 import json
+import random
 from pathlib import Path
 
 from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm
 from atc.simulation import Simulation
+from tools.report_aviation_data import create_report
 
 
 class AviationDataTests(unittest.TestCase):
@@ -36,6 +38,30 @@ class AviationDataTests(unittest.TestCase):
         self.assertTrue(any(row["operator"] == plane.airline_icao and row["origin"] == plane.origin
                             and row["destination"] == plane.destination for row in sim.operator_routes))
 
+    def test_route_specific_aircraft_restrictions_are_enforced(self):
+        sim = Simulation(seed=24)
+        route = next(row for row in sim.operator_routes if row["operator"] == "UAE"
+                     and row["origin"] == "OMDB" and row["destination"] == "VVTS")
+        candidates = sim._fleet_for_route(route)
+        self.assertEqual({row["variant"]["id"] for row in candidates}, {"A350-900"})
+        self.assertTrue(all(row["variant"]["id"] in route["allowed_variant_ids"] for row in candidates))
+
+    def test_route_sampling_uses_published_frequency_weights(self):
+        routes = [{"id": "lower", "frequency_per_day": 1}, {"id": "higher", "frequency_per_day": 3}]
+        rng = random.Random(2026)
+        sampled = [Simulation._weighted_route_choice(rng, routes)["id"] for _ in range(1000)]
+        self.assertGreater(sampled.count("higher"), 700)
+        self.assertLess(sampled.count("higher"), 800)
+
+    def test_global_routes_have_known_airports_and_eligible_aircraft(self):
+        sim = Simulation(seed=15)
+        for route in sim.operator_routes:
+            with self.subTest(route=route):
+                self.assertIn(route["operator"], sim.airlines)
+                self.assertIsNotNone(sim.airport_database.lookup(route["origin"]))
+                self.assertIsNotNone(sim.airport_database.lookup(route["destination"]))
+                self.assertTrue(sim._fleet_for_route(route))
+
     def test_session_seeds_produce_different_but_valid_traffic(self):
         results = []
         for seed in range(12):
@@ -43,6 +69,12 @@ class AviationDataTests(unittest.TestCase):
             plane = sim.spawn()
             results.append((plane.airline_icao, plane.aircraft_variant_id, plane.origin, plane.destination))
         self.assertGreater(len(set(results)), 1)
+
+    def test_coverage_report_validates_routes_and_multiple_session_seeds(self):
+        report = create_report(seed_count=12)
+        self.assertEqual(report["routes"]["invalid_routes"], [])
+        self.assertEqual(report["traffic_generation"]["invalid_generated_contacts"], 0)
+        self.assertGreater(report["traffic_generation"]["distinct_session_compositions"], 1)
 
     def test_authored_supplemental_schedule_matches_fleet_and_route_data(self):
         data_dir = Path(__file__).resolve().parents[1] / "data"

@@ -1,5 +1,13 @@
 # Work Log
 
+## 2026-11-16 — Route-level fleet constraints and traffic diversity
+
+- Re-reviewed the route catalog and removed two VietJet HAN–DAD records whose cited source only supported SGN–DAD. Replaced them with documented VietJet SGN–SIN/SIN–SGN services and added Emirates OMDB–VVTS/VVTS–OMDB service.
+- Enforced route-specific variant restrictions so the newly documented Emirates Vietnam service can only generate the A350-900. Route selection now weights published daily frequency where available; missing frequencies retain a neutral scenario weight of one. Aircraft variants remain weighted by dated operator fleet counts.
+- Expanded the coverage report with airport/type and operator-country distributions, operator variant counts, route compatibility checks, traffic frequency breakdowns and session-repetition measurements.
+- Validation: 49 tests and 12 route subtests pass. Across 100 seeds/800 generated contacts: 12 directed routes from 4 operators across 4 airport pairs were eligible, 100 unique session compositions and 24 first-contact compositions were observed, with zero invalid generated contacts. The Windows release build succeeded; installer install/upgrade/launch/uninstall smoke passed and preserved the external save sentinel.
+- Limitations: data-driven VVTS traffic still has only four operator route networks; the wider airline and airport catalogs do not yet participate in global traffic generation. Session date/history, actual timetables, cargo/GA traffic, cross-session anti-repetition and temporal fleet filtering remain outstanding.
+
 ## 2026-11-16 — Weather-driven runway operations
 
 - Added four authored VVTS weather presets with wind, visibility and precipitation; the workstation can switch conditions during play.

@@ -269,6 +269,9 @@ class Simulation:
         for assignment in self.fleet_assignments:
             if assignment["airline_icao"] != route["operator"] or not assignment["eligible_for_generation"]:
                 continue
+            allowed_variants = route.get("allowed_variant_ids")
+            if allowed_variants is not None and assignment["variant_id"] not in allowed_variants:
+                continue
             variant = self.aircraft_variants[assignment["variant_id"]]
             if variant["range_nm"] < distance * 1.1:
                 continue
@@ -661,7 +664,9 @@ class Simulation:
                   and self._fleet_for_route(route)]
         if not routes:
             raise RuntimeError(f"No fleet- and airport-compatible published route for {self.game_mode_id} traffic.")
-        route = rng.choice(routes)
+        # Use reported per-day route frequencies when available. Unknown frequencies
+        # receive a neutral single-unit scenario weight instead of invented counts.
+        route = self._weighted_route_choice(rng, routes)
         airline = self.airlines[route["operator"]]
         fleet = self._fleet_for_route(route)
         pick = rng.uniform(0, sum(item["count"] for item in fleet))
@@ -694,3 +699,15 @@ class Simulation:
             plane.sector_owner = self._sector_for(x, y) or "CENTRAL"
         self.aircraft.append(plane)
         return plane
+
+    @staticmethod
+    def _weighted_route_choice(rng: random.Random, routes: list[dict]) -> dict:
+        weights = [float(route.get("frequency_per_day", 1)) for route in routes]
+        if not routes or any(not math.isfinite(weight) or weight <= 0 for weight in weights):
+            raise ValueError("Route frequency weights must be finite positive values.")
+        pick = rng.random() * sum(weights)
+        for route, weight in zip(routes, weights):
+            pick -= weight
+            if pick <= 0:
+                return route
+        return routes[-1]

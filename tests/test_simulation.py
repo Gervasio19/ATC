@@ -161,7 +161,7 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(len(sim.aircraft), initial_count + 1)
         sim.tick(60)
         self.assertEqual(len(sim.aircraft), initial_count + 2)
-        self.assertTrue(any(a.callsign.startswith(("HVN", "VJC", "THA", "SIA"))
+        self.assertTrue(any(a.callsign.startswith(("HVN", "VJC", "THA", "SIA", "UAE"))
                             and a.registration.startswith("SIM") for a in sim.aircraft))
 
     def test_save_load_resumes_schedule_without_duplicate_flight(self):

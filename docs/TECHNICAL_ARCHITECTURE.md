@@ -12,7 +12,9 @@ The desktop client uses PySide6 widgets and a custom `QPainter` radar view. `atc
 - Supplemental flight generation uses a stored session seed and per-flight deterministic RNG. It first selects an operator-published route appropriate to the active VVTS scope, then fleet-weights eligible variants and rejects airport runway/range incompatibilities. Times and flight numbers are still simulated, not a schedule feed.
 - Global airport data is reference data, while the current radar remains on the legacy synthetic VVTS local grid. A real map projection and airport-specific scenario loader are still required before the global coordinates can drive radar motion or full airport operations.
 
-Coverage generation is available with `python tools/report_aviation_data.py`; the checked report lives under `docs/reports/`. Current limitation: only three operators/four airport pairs participate in generated traffic, even though the identity/fleet catalogue is broader. Persistent cross-session repetition history, time-of-day waves, curfews, route schedules, subsidiary/codeshare execution and current-date fleet selection remain future work.
+Coverage generation is available with `python tools/report_aviation_data.py`; the checked report lives under `docs/reports/`. Persistent cross-session repetition history, time-of-day waves, curfews, route schedules, subsidiary/codeshare execution and current-date fleet selection remain future work.
+
+Route records may constrain aircraft variants and carry operator-published daily frequency. The generator selects only routes with an eligible, range-capable and airport-compatible fleet; it weights route choice by published frequency where available (neutral weight 1 when unknown), then samples variants by dated fleet counts. As of this data release, the VVTS generator has 4 operators and 4 airport pairs; fictional flight numbers and times remain clearly separate from the source route facts.
 
 ## Arrival sequence assistance
 
