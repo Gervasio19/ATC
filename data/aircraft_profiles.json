@@ -1,0 +1,8 @@
+{
+  "A320": {"cruise_speed_kt": 450, "approach_speed_kt": 140, "turn_rate_deg_s": 2.2, "vertical_rate_ft_s": 35},
+  "A321": {"cruise_speed_kt": 450, "approach_speed_kt": 140, "turn_rate_deg_s": 2.0, "vertical_rate_ft_s": 33},
+  "A359": {"cruise_speed_kt": 470, "approach_speed_kt": 145, "turn_rate_deg_s": 1.7, "vertical_rate_ft_s": 30},
+  "B738": {"cruise_speed_kt": 440, "approach_speed_kt": 135, "turn_rate_deg_s": 2.2, "vertical_rate_ft_s": 35},
+  "B788": {"cruise_speed_kt": 470, "approach_speed_kt": 145, "turn_rate_deg_s": 1.8, "vertical_rate_ft_s": 30},
+  "B77W": {"cruise_speed_kt": 480, "approach_speed_kt": 150, "turn_rate_deg_s": 1.5, "vertical_rate_ft_s": 28}
+}

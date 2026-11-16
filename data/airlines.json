@@ -1,0 +1,9 @@
+[
+  {"icao": "HVN", "name": "Vietnam Airlines", "radiotelephony": "VIETNAM AIRLINES", "country": "VN"},
+  {"icao": "VJC", "name": "VietJet Air", "radiotelephony": "VIETJET", "country": "VN"},
+  {"icao": "SIA", "name": "Singapore Airlines", "radiotelephony": "SINGAPORE", "country": "SG"},
+  {"icao": "DLH", "name": "Lufthansa", "radiotelephony": "LUFTHANSA", "country": "DE"},
+  {"icao": "UAE", "name": "Emirates", "radiotelephony": "EMIRATES", "country": "AE"},
+  {"icao": "QTR", "name": "Qatar Airways", "radiotelephony": "QATARI", "country": "QA"},
+  {"icao": "THA", "name": "Thai Airways", "radiotelephony": "THAI", "country": "TH"}
+]

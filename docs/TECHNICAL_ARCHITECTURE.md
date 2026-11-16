@@ -1,0 +1,25 @@
+# Technical Architecture
+
+## Current prototype
+
+The desktop client uses PySide6 widgets and a custom `QPainter` radar view. `atc/simulation.py` contains aircraft state, a deterministic sample scenario, fixed-step motion, clearances, and closest-point conflict prediction. `atc/ui.py` presents state and translates button actions to simulation commands. The renderer does not own aircraft state and the model does not import Qt.
+
+## State model
+
+An aircraft currently carries callsign, airline name/designator/radiotelephony callsign, registration, type, origin/destination, local east/north position in NM, heading, speed, altitude, assigned values, operational phase, arrival/departure role, route label, and a short position history. Airport, airline, aircraft profile, and scenario samples live in JSON under `data/`. Conflict results carry both callsigns, estimated closest distance, vertical separation, time to CPA, and severity.
+
+## Update and performance
+
+The UI timer requests one simulation second per tick. Position integration is independent of render rate, turns are rate limited, and vertical motion is rate limited. The initial workload is tiny (11 aircraft); pairwise conflict prediction is O(n²), appropriate for a small radar picture. For FIR-scale traffic, use spatial/sector indexing, trajectory sampling with climb/turn envelopes, and measured update budgets.
+
+## Extension boundaries
+
+Next modules should split domain types, flight plans/navigation, aircraft performance, traffic scheduling, airport geometry/ground routing, airspace/sector ownership, communication/readback state, weather, and traffic-flow services. Operational scope should be a domain configuration (owned positions, airspace, airport dependencies, handoff rules) rather than a radar zoom setting. UI adapters should issue validated commands to the simulation and display events from it.
+
+## Packaging
+
+PyInstaller's Windows onedir build creates an `.exe` plus bundled runtime and Qt files. Build on Windows for Windows. Do not redistribute external aviation datasets until their source licenses permit it. Current sample traffic is authored for this prototype.
+
+## Trade-offs
+
+Python/PySide6 is fast to iterate and well suited to vector-heavy desktop tooling. It is less suitable than a compiled game engine for elaborate 3D scenes and requires careful profiling if the simulation grows substantially. The chosen build bundles Python/Qt and is larger than a minimal native binary. This is acceptable for an ATC workstation prototype.

@@ -1,0 +1,186 @@
+"""Deterministic, UI-independent single-airport radar simulation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import json
+import math
+from pathlib import Path
+import sys
+
+
+@dataclass
+class Aircraft:
+    callsign: str
+    airline: str
+    aircraft_type: str
+    origin: str
+    destination: str
+    x: float  # local nautical miles east of field reference
+    y: float  # local nautical miles north of field reference
+    heading: float
+    speed: float
+    altitude: int
+    assigned_altitude: int
+    assigned_heading: float
+    phase: str
+    arrival: bool
+    route: str
+    airline_icao: str = ""
+    radiotelephony: str = ""
+    registration: str = ""
+    assigned_speed: float | None = None
+    selected: bool = False
+    history: list[tuple[float, float]] = field(default_factory=list)
+
+    @property
+    def spoken_callsign(self) -> str:
+        flight_number = self.callsign[len(self.airline_icao):] if self.airline_icao and self.callsign.startswith(self.airline_icao) else self.callsign
+        return f"{self.radiotelephony} {flight_number}".strip()
+
+    def velocity(self) -> tuple[float, float]:
+        angle = math.radians(self.heading)
+        return math.sin(angle) * self.speed / 60.0, math.cos(angle) * self.speed / 60.0
+
+
+@dataclass(frozen=True)
+class Conflict:
+    first: str
+    second: str
+    distance_nm: float
+    vertical_ft: int
+    minutes: float
+    severity: str
+
+
+class Simulation:
+    """Fixed-step simulation; one step advances one simulated second."""
+
+    STEP_SECONDS = 1
+    RADAR_RANGE_NM = 40.0
+
+    def __init__(self, seed: int = 24) -> None:
+        del seed  # Scenario state is authored and deterministic; supplemental traffic is sequenced.
+        self.airlines = {row["icao"]: row for row in self._load_json("airlines.json")}
+        self.aircraft_profiles = self._load_json("aircraft_profiles.json")
+        self.airport = self._load_json("airport_vvts.json")
+        self.scenario = self._load_json("scenario_vvts_morning.json")
+        self.elapsed_seconds = 0
+        self.speed_multiplier = 1
+        self.paused = False
+        self.aircraft = self._scenario()
+        weather = self.airport["weather"]
+        self.weather = {"wind": f"{weather['wind_direction_deg']:03d}° / {weather['wind_speed_kt']:02d} kt",
+                        "visibility": f"{weather['visibility_km']} km", "conditions": weather["conditions"]}
+
+    @staticmethod
+    def _load_json(filename: str):
+        if getattr(sys, "frozen", False):
+            root = Path(sys._MEIPASS) / "data"
+        else:
+            root = Path(__file__).resolve().parent.parent / "data"
+        return json.loads((root / filename).read_text(encoding="utf-8"))
+
+    def _scenario(self) -> list[Aircraft]:
+        aircraft = []
+        for row in self.scenario["traffic"]:
+            airline = self.airlines[row["airline_icao"]]
+            aircraft.append(Aircraft(
+                callsign=row["callsign"], airline=airline["name"], aircraft_type=row["type"],
+                origin=row["origin"], destination=row["destination"], x=row["position_nm"][0], y=row["position_nm"][1],
+                heading=row["heading"], speed=row["speed_kt"], altitude=row["altitude_ft"],
+                assigned_altitude=row["cleared_altitude_ft"], assigned_heading=row["cleared_heading"],
+                phase=row["phase"], arrival=row["phase"] == "ARRIVAL", route=row["route"],
+                airline_icao=row["airline_icao"], radiotelephony=airline["radiotelephony"], registration=row["registration"],
+            ))
+        return aircraft
+
+    @property
+    def clock(self) -> str:
+        total = (8 * 3600 + self.elapsed_seconds) % (24 * 3600)
+        return f"{total // 3600:02d}:{(total // 60) % 60:02d}:{total % 60:02d}Z"
+
+    def tick(self, seconds: int = 1) -> None:
+        if self.paused:
+            return
+        for _ in range(seconds * self.speed_multiplier):
+            self.elapsed_seconds += self.STEP_SECONDS
+            for plane in self.aircraft:
+                self._move(plane)
+
+    def _move(self, plane: Aircraft) -> None:
+        profile = self.aircraft_profiles.get(plane.aircraft_type, {})
+        turn_rate = profile.get("turn_rate_deg_s", 2.0)
+        vertical_rate = profile.get("vertical_rate_ft_s", 30)
+        turn = (plane.assigned_heading - plane.heading + 180) % 360 - 180
+        plane.heading = (plane.heading + max(-turn_rate, min(turn_rate, turn))) % 360
+        speed_delta = max(-1.2, min(1.2, (plane.assigned_speed if plane.assigned_speed is not None else plane.speed) - plane.speed))
+        plane.speed += speed_delta
+        x_speed, y_speed = plane.velocity()
+        plane.x += x_speed
+        plane.y += y_speed
+        altitude_delta = plane.assigned_altitude - plane.altitude
+        plane.altitude += max(-vertical_rate, min(vertical_rate, altitude_delta))
+        if self.elapsed_seconds % 5 == 0:
+            plane.history.append((plane.x, plane.y))
+            plane.history = plane.history[-12:]
+
+    def select(self, callsign: str | None) -> None:
+        for plane in self.aircraft:
+            plane.selected = plane.callsign == callsign
+
+    def get(self, callsign: str) -> Aircraft | None:
+        return next((a for a in self.aircraft if a.callsign == callsign), None)
+
+    def issue_heading(self, callsign: str, heading: int) -> str:
+        plane = self._required(callsign)
+        plane.assigned_heading = heading % 360
+        return f"{plane.spoken_callsign}, turn {'left' if (heading - plane.heading) % 360 > 180 else 'right'} heading {plane.assigned_heading:03d}."
+
+    def issue_altitude(self, callsign: str, altitude: int) -> str:
+        plane = self._required(callsign)
+        plane.assigned_altitude = altitude
+        direction = "climb and maintain" if altitude > plane.altitude else "descend and maintain"
+        return f"{plane.spoken_callsign}, {direction} {altitude // 100} thousand feet."
+
+    def issue_speed(self, callsign: str, speed: int) -> str:
+        plane = self._required(callsign)
+        plane.assigned_speed = speed
+        return f"{plane.spoken_callsign}, reduce speed {speed} knots."
+
+    def _required(self, callsign: str) -> Aircraft:
+        plane = self.get(callsign)
+        if plane is None:
+            raise KeyError(callsign)
+        return plane
+
+    def conflicts(self) -> list[Conflict]:
+        found: list[Conflict] = []
+        aircraft = self.aircraft
+        for i, a in enumerate(aircraft):
+            avx, avy = a.velocity()
+            for b in aircraft[i + 1:]:
+                bvx, bvy = b.velocity()
+                dx, dy = b.x - a.x, b.y - a.y
+                dvx, dvy = bvx - avx, bvy - avy
+                vv = dvx * dvx + dvy * dvy
+                closest_min = max(0.0, min(12.0, -(dx * dvx + dy * dvy) / vv)) if vv else 0.0
+                closest = math.hypot(dx + dvx * closest_min, dy + dvy * closest_min)
+                vertical_now = abs(a.altitude - b.altitude)
+                vertical_future = abs((a.altitude + max(-35, min(35, a.assigned_altitude - a.altitude)) * closest_min * 60) - (b.altitude + max(-35, min(35, b.assigned_altitude - b.altitude)) * closest_min * 60))
+                if closest < 5.0 and min(vertical_now, vertical_future) < 1000:
+                    found.append(Conflict(a.callsign, b.callsign, closest, min(vertical_now, vertical_future), closest_min,
+                                          "LOSS" if closest_min < 1.5 or closest < 3 else "WARNING"))
+        return found
+
+    def spawn(self) -> Aircraft:
+        index = sum(1 for a in self.aircraft if a.callsign.startswith("ATC")) + 1
+        inbound = index % 2 == 1
+        callsign = f"ATC{index:02d}"
+        airline = self.airlines["VJC"]
+        plane = Aircraft(callsign, airline["name"], "A320", "HAN" if inbound else "VVTS", "VVTS" if inbound else "HAN",
+                         -32 if inbound else 0, 23 if inbound else -38, 150 if inbound else 10, 230, 9000, 7000,
+                         210 if inbound else 10, "ARRIVAL" if inbound else "DEPARTURE", inbound, "BMT · VVTS" if inbound else "VVTS · BMT",
+                         airline["icao"], airline["radiotelephony"], "VN-A701")
+        self.aircraft.append(plane)
+        return plane

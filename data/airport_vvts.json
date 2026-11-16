@@ -1,0 +1,8 @@
+{
+  "icao": "VVTS",
+  "name": "Tan Son Nhat International Airport",
+  "coordinate_reference": "illustrative local NM grid; not surveyed airport coordinates",
+  "runways_in_use": ["07L", "25R"],
+  "radar_range_nm": 40,
+  "weather": {"wind_direction_deg": 230, "wind_speed_kt": 8, "visibility_km": 10, "conditions": "VMC"}
+}
