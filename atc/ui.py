@@ -300,6 +300,13 @@ class MainWindow(QMainWindow):
         self.mode_badge = self._pill(self.sim.mode_config["responsibility"], COLORS["cyan"])
         row.addWidget(self.mode_badge)
         row.addStretch(1)
+        self.weather_selector = QComboBox()
+        for preset_id, preset in self.sim.weather_presets().items():
+            self.weather_selector.addItem(preset["conditions"].title(), preset_id)
+        self.weather_selector.setCurrentIndex(max(0, self.weather_selector.findData(self.sim.weather_preset_id)))
+        self.weather_selector.setToolTip("Select operational weather; runway direction follows the wind")
+        self.weather_selector.currentIndexChanged.connect(self._weather_changed)
+        row.addWidget(self.weather_selector)
         self.weather_label = QLabel(f"WIND {self.sim.weather['wind']}     VIS {self.sim.weather['visibility']}     {self.sim.weather['conditions']}")
         self.weather_label.setObjectName("dim")
         row.addWidget(self.weather_label)
@@ -311,6 +318,12 @@ class MainWindow(QMainWindow):
         self.pause_button.clicked.connect(self._toggle_pause)
         row.addWidget(self.pause_button)
         return panel
+
+    def _weather_changed(self, index: int) -> None:
+        preset_id = self.weather_selector.itemData(index)
+        if preset_id:
+            self.sim.set_weather(preset_id)
+            self._refresh()
 
     def _left_rail(self) -> QWidget:
         panel = card()
@@ -621,7 +634,12 @@ class MainWindow(QMainWindow):
         else:
             self.stat_departures.title_label.setText("DEPARTURES")
             self.stat_departures.value_label.setText(f"{departures:02d}")
-            self.airport_scope_label.setText("RUNWAY IN USE\n" + " / ".join(self.sim.airport["runways_in_use"]))
+            self.airport_scope_label.setText("RUNWAY IN USE\n" + " / ".join(self.sim.active_runways))
+        self.weather_label.setText(f"WIND {self.sim.weather['wind']}     VIS {self.sim.weather['visibility']}     {self.sim.weather['conditions']}")
+        if hasattr(self, "weather_selector"):
+            self.weather_selector.blockSignals(True)
+            self.weather_selector.setCurrentIndex(max(0, self.weather_selector.findData(self.sim.weather_preset_id)))
+            self.weather_selector.blockSignals(False)
         if self.sim.game_mode_id == "fir":
             sector_counts = {sector["id"]: sum(1 for a in self.sim.aircraft if a.sector_owner == sector["id"])
                              for sector in self.sim.airspace["sectors"]}

@@ -9,7 +9,7 @@
 - [x] Replace the placeholder arrival list with live ETA ordering and wake/visibility-aware sequence spacing.
 - [x] Define Inno Setup 7 installer and distinct development/release build workflows.
 - [ ] Expand eligible operators and operator-published route coverage; implement dated historical fleet selection.
-- [ ] Add taxiway, apron, stand, terminal, capacity, procedures, weather and airport-specific operational data only from reviewed sources.
+- [ ] Expand taxiway, apron, stand, terminal, procedures and airport-specific operational data from reviewed sources; current weather/runway behavior is a limited authored VVTS gameplay model.
 - [ ] Integrate true geographic projection and local real airport/sector scenarios.
 - [x] Execute packaged install, upgrade, launch and uninstall validation on Windows in a temporary directory; preserve an external save sentinel.
 

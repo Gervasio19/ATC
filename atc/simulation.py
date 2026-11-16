@@ -10,7 +10,7 @@ from pathlib import Path
 import random
 import sys
 
-from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm
+from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm, runway_end_headings
 from atc.navigation import Waypoint, bearing_to, distance_nm
 from atc.traffic_management import ArrivalSlot, sequence_arrivals
 
@@ -100,6 +100,12 @@ class Simulation:
         self.airspace = self._load_json("airspace_fir.json")
         self.traffic_schedule = self._load_json("traffic_schedule.json")
         self.airport = self._load_json("airport_vvts.json")
+        airport_record = self.airport_database.lookup(self.airport["icao"])
+        surveyed_headings = runway_end_headings((airport_record or {}).get("runways", []))
+        self.runway_headings = {end: surveyed_headings.get(end, (self.airport["runway_heading_deg"] + (180 if end == "25R" else 0)) % 360)
+                                for end in ("07L", "25R")}
+        self.active_runways = ["07L", "25R"]
+        self.pending_runways: list[str] | None = None
         self._configure_mode(game_mode_id)
         self.difficulty = "Standard"
         self.set_difficulty("Standard")
@@ -141,10 +147,46 @@ class Simulation:
         self.radar_range_nm = float(self.mode_config["radar_range_nm"])
 
     def _reset_weather(self) -> None:
-        weather = self.airport["weather"]
+        presets = self.weather_presets()
+        preset_id = self.airport.get("default_weather_preset", "default")
+        weather = presets.get(preset_id, self.airport["weather"])
+        self._apply_weather_state(preset_id, weather)
+
+    def weather_presets(self) -> dict[str, dict]:
+        return self.airport.get("weather_presets", {"default": self.airport["weather"]})
+
+    def _apply_weather_state(self, preset_id: str, weather: dict) -> None:
+        self.weather_preset_id = preset_id
+        self.weather_state = dict(weather)
         self.weather = {"wind": f"{weather['wind_direction_deg']:03d}° / {weather['wind_speed_kt']:02d} kt",
                         "visibility": f"{weather['visibility_km']} km", "conditions": weather["conditions"]}
+        self._request_weather_runway()
 
+    def set_weather(self, preset_id: str) -> None:
+        weather = self.weather_presets().get(preset_id)
+        if weather is None:
+            raise ValueError(f"Unknown weather preset: {preset_id}.")
+        self._apply_weather_state(preset_id, weather)
+
+    def _request_weather_runway(self) -> None:
+        wind_from = math.radians(self.weather_state["wind_direction_deg"])
+        best = max(self.runway_headings,
+                   key=lambda end: math.cos(math.radians(self.runway_headings[end]) - wind_from))
+        if self.runway_occupied_by:
+            self.pending_runways = [best]
+        else:
+            self.active_runways = [best]
+            self.pending_runways = None
+
+    def _apply_pending_runways(self) -> None:
+        if self.runway_occupied_by is None and self.pending_runways is not None:
+            self.active_runways = self.pending_runways
+            self.pending_runways = None
+
+    @property
+    def weather_capacity_factor(self) -> float:
+        visibility = float(self.weather_state["visibility_km"])
+        return 0.65 if visibility < 2 else 0.82 if visibility < 5 else 0.92 if self.weather_state.get("precipitation") else 1.0
     def change_game_mode(self, game_mode_id: str) -> None:
         """Start a new scenario for an operational scope with different traffic and range."""
         self._configure_mode(game_mode_id)
@@ -254,7 +296,8 @@ class Simulation:
             self.schedule_index += 1
         if self.elapsed_seconds < self.next_supplemental_seconds:
             return
-        deficit = self.mode_config["traffic_target"] - len(self.aircraft)
+        target = max(1, int(self.mode_config["traffic_target"] * self.weather_capacity_factor))
+        deficit = target - len(self.aircraft)
         if deficit > 0 and len(self.aircraft) < self.mode_config["traffic_maximum"]:
             self.spawn()
             base = 150 + min(180, max(0, deficit - 1) * 45)
@@ -363,8 +406,10 @@ class Simulation:
             if (plane.movement_domain == "AIR" and not plane.landing_cleared
                     and distance > self.airport["runway_length_nm"] / 2 + 0.2 and plane.speed >= 80):
                 self.runway_occupied_by = None
+                self._apply_pending_runways()
             elif plane.movement_domain == "SURFACE" and plane.phase == "TAXIING" and distance > 1.2:
                 self.runway_occupied_by = None
+                self._apply_pending_runways()
         if plane.landing_cleared and plane.altitude <= 50 and math.hypot(plane.x, plane.y) <= 0.25:
             plane.x, plane.y = 0.0, 0.0
             plane.altitude = 0
@@ -463,12 +508,14 @@ class Simulation:
         origin = self.navigation_points[route["origin"]]
         if distance_nm(plane.x, plane.y, origin.x, origin.y) > 1.0:
             raise ValueError(f"{plane.callsign} is not at the origin for taxi route {route_id}.")
+        runway = next((name for name in self.active_runways if name in route_id), None)
+        if runway is None:
+            raise ValueError(f"Taxi route {route_id} leads to a runway that is not active in current weather.")
         plane.flight_plan = [self.navigation_points[name] for name in route["waypoints"]]
         plane.route_index = 0
         plane.navigation_mode = "ROUTE"
         plane.movement_domain = "SURFACE"
         plane.surface_destination_phase = route["destination_phase"]
-        runway = next((name for name in self.airport["runways_in_use"] if name in route_id), self.airport["runways_in_use"][0])
         plane.surface_runway = runway
         plane.phase = "TAXIING"
         plane.assigned_speed = self.airport["taxi_speed_kt"]
@@ -480,13 +527,12 @@ class Simulation:
             raise ValueError("Takeoff clearance requires a surface aircraft holding short in Single Airport mode.")
         if self.runway_occupied_by:
             raise ValueError(f"Runway occupied by {self.runway_occupied_by}.")
+        if plane.surface_runway not in self.active_runways:
+            raise ValueError(f"Runway {plane.surface_runway} is not active in current weather.")
         plane.movement_domain = "AIR"
         plane.phase = "DEPARTURE"
         plane.arrival = False
-        runway_heading = self.airport["runway_heading_deg"]
-        if plane.surface_runway.endswith("25R"):
-            runway_heading = (runway_heading + 180) % 360
-        plane.assigned_heading = runway_heading
+        plane.assigned_heading = self.runway_headings[plane.surface_runway]
         plane.assigned_altitude = 6000
         plane.assigned_speed = 150
         plane.navigation_mode = "VECTOR"
@@ -501,14 +547,18 @@ class Simulation:
             raise ValueError("Aircraft is not established close enough to the runway for landing clearance.")
         if self.runway_occupied_by:
             raise ValueError(f"Runway occupied by {self.runway_occupied_by}.")
+        if not self.active_runways:
+            raise ValueError("No runway is available for landing.")
+        runway = self.active_runways[0]
+        plane.surface_runway = runway
         plane.landing_cleared = True
         plane.phase = "FINAL"
-        plane.assigned_heading = self.airport["runway_heading_deg"]
+        plane.assigned_heading = self.runway_headings[runway]
         plane.assigned_altitude = 0
         plane.assigned_speed = min(plane.speed, 140)
         plane.navigation_mode = "VECTOR"
         self.runway_occupied_by = plane.callsign
-        return f"{plane.spoken_callsign}, runway 07L, cleared to land."
+        return f"{plane.spoken_callsign}, runway {runway}, cleared to land."
 
     def _required(self, callsign: str) -> Aircraft:
         plane = self.get(callsign)
@@ -533,6 +583,8 @@ class Simulation:
             "paused": self.paused,
             "runway_occupied_by": self.runway_occupied_by,
             "weather": dict(self.weather),
+            "weather_preset_id": self.weather_preset_id, "active_runways": list(self.active_runways),
+            "pending_runways": list(self.pending_runways) if self.pending_runways is not None else None,
             "aircraft": [
                 {
                     "callsign": plane.callsign, "airline": plane.airline, "aircraft_type": plane.aircraft_type,
@@ -571,7 +623,7 @@ class Simulation:
     def arrival_sequence(self) -> list[ArrivalSlot]:
         """Return the current VVTS arrival order and approximate spacing slots."""
         return sequence_arrivals(self.aircraft, self.aircraft_variants,
-                                 visibility_km=float(self.airport["weather"]["visibility_km"]),
+                                 visibility_km=float(self.weather_state["visibility_km"]),
                                  runway_occupied_by=self.runway_occupied_by)
 
     def _predict_pair(self, a: Aircraft, b: Aircraft, av: tuple[float, float], bv: tuple[float, float]) -> Conflict | None:

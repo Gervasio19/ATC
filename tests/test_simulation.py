@@ -192,6 +192,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_taxi_clearance_moves_aircraft_to_hold_short_then_takeoff_uses_runway(self):
         sim = Simulation(game_mode_id="airport")
+        sim.set_weather("clear_easterly")
         plane = sim.get("HVN126")
         self.assertEqual((plane.movement_domain, plane.phase), ("SURFACE", "PARKED"))
         sim.issue_taxi(plane.callsign, "GATE_A_TO_HS_07L")
@@ -216,7 +217,8 @@ class SimulationTests(unittest.TestCase):
     def test_landing_reservation_does_not_release_while_on_final(self):
         sim = Simulation(game_mode_id="airport")
         plane = sim.get("SIA178")
-        plane.x, plane.y = -1.4, -0.509
+        plane.x, plane.y = 1.4, 0.509
+        plane.heading = sim.runway_headings["25R"]
         plane.altitude = 500
         sim.clear_landing(plane.callsign)
         sim.tick(1)
@@ -235,6 +237,28 @@ class SimulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Runway occupied"):
             sim.clear_takeoff(departure.callsign)
 
+    def test_weather_selects_runway_and_changes_capacity(self):
+        sim = Simulation(game_mode_id="airport")
+        self.assertEqual(sim.active_runways, ["25R"])
+        self.assertLess(sim.runway_headings["25R"], 270)
+        sim.set_weather("clear_easterly")
+        self.assertEqual(sim.active_runways, ["07L"])
+        self.assertEqual(sim.weather_capacity_factor, 1.0)
+        sim.set_weather("fog")
+        self.assertEqual(sim.active_runways, ["07L"])
+        self.assertEqual(sim.weather_capacity_factor, 0.65)
+
+    def test_weather_runway_change_waits_for_occupied_runway(self):
+        sim = Simulation(game_mode_id="airport")
+        sim.runway_occupied_by = "SIA178"
+        sim.set_weather("clear_easterly")
+        self.assertEqual(sim.active_runways, ["25R"])
+        self.assertEqual(sim.pending_runways, ["07L"])
+        sim.runway_occupied_by = None
+        sim._apply_pending_runways()
+        self.assertEqual(sim.active_runways, ["07L"])
+        self.assertIsNone(sim.pending_runways)
+
     def test_taxi_route_must_start_at_the_aircrafts_current_stand(self):
         sim = Simulation(game_mode_id="airport")
         with self.assertRaisesRegex(ValueError, "not at the origin"):
@@ -243,6 +267,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_airport_save_load_preserves_surface_and_runway_state(self):
         original = Simulation(game_mode_id="airport")
+        original.set_weather("clear_easterly")
         original.issue_taxi("HVN126", "GATE_A_TO_HS_07L")
         original.tick(30)
         with TemporaryDirectory() as directory:
@@ -277,6 +302,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_session_save_load_round_trip_preserves_simulation_and_view(self):
         original = Simulation(game_mode_id="fir")
+        original.set_weather("fog")
         original.tick(67)
         original.issue_heading("HVN450", 188)
         original.issue_speed("VJC182", 215)

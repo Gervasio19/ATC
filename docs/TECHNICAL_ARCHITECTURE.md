@@ -18,6 +18,12 @@ Coverage generation is available with `python tools/report_aviation_data.py`; th
 
 `atc/traffic_management.py` calculates a live arrival queue from aircraft position, ground speed, broad wake category, runway occupancy and airport visibility. ETA uses straight-line distance with a short final-leg allowance; each following aircraft receives a coarse wake-based spacing slot, enlarged when visibility is poor. `Simulation.arrival_sequence()` exposes the estimate to the UI. This is advisory gameplay logic on synthetic radar coordinates, not procedure-grade trajectory prediction or regulatory separation guidance.
 
+## Weather and runway configuration
+
+The VVTS scenario defines authored weather presets in `data/airport_vvts.json`. Selecting one updates wind, visibility, precipitation and a coarse traffic-capacity factor. Runway direction is selected by comparing wind direction against surveyed runway-end bearings from the bundled OurAirports database. The prototype taxi network only models 07L/25R, so runway selection is limited to those ends; a change requested during runway occupancy is queued until the runway is vacated. Taxi, takeoff and landing clearances use the active end and its heading. These weather values and capacity factors are gameplay data, not live meteorology or published airport procedures.
+
+Session schema 11 stores the selected weather preset, active runway and any queued configuration. Earlier saves migrate to the scenario's default preset. Dataset runway ends without surveyed endpoint coordinates use the authored local-grid fallback heading.
+
 ## Windows distribution
 
 Development uses PyInstaller onedir; `build_windows.ps1` adds the app icon and Windows version resources. The release entry point `build_release.ps1` validates dependencies, runs unit tests, builds onedir, invokes Inno Setup 7, verifies `ATC-Simulator-Setup.exe` and captures a timestamped log. The Inno script uses a stable AppId, per-user installation, selectable location, Start Menu shortcut and optional desktop shortcut. It does not delete user save files. `tools/test_installer.ps1` tests install, upgrade, launch and uninstall in a temporary directory.

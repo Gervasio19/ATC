@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,7 +55,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
@@ -102,6 +102,10 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         for row in state.get("aircraft", []) if isinstance(state.get("aircraft"), list) else []:
             if isinstance(row, dict):
                 row.setdefault("aircraft_variant_id", "")
+    if save_version < 11:
+        state.setdefault("weather_preset_id", simulation.airport.get("default_weather_preset", "default"))
+        state.setdefault("active_runways", list(simulation.airport["runways_in_use"]))
+        state.setdefault("pending_runways", None)
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -175,6 +179,16 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     weather = state.get("weather")
     if not isinstance(weather, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in weather.items()):
         raise SaveFormatError("Invalid weather state.")
+    weather_preset_id = state.get("weather_preset_id")
+    active_runways = state.get("active_runways")
+    pending_runways = state.get("pending_runways")
+    runway_ends = set(simulation.runway_headings)
+    if (weather_preset_id not in simulation.weather_presets()
+            or not isinstance(active_runways, list) or not active_runways
+            or any(runway not in runway_ends for runway in active_runways)
+            or pending_runways is not None and (not isinstance(pending_runways, list) or not pending_runways
+                                                  or any(runway not in runway_ends for runway in pending_runways))):
+        raise SaveFormatError("Invalid weather runway configuration.")
     raw_aircraft = state.get("aircraft")
     if not isinstance(raw_aircraft, list) or len(raw_aircraft) > 5000:
         raise SaveFormatError("Invalid aircraft list.")
@@ -217,7 +231,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         handoff_to = row.get("handoff_to")
         if (movement_domain not in ("AIR", "SURFACE") or surface_destination_phase not in ("PARKED", "HOLD SHORT", "AT GATE", "LANDED")
                 or type(landing_cleared) is not bool
-                or surface_runway not in simulation.airport["runways_in_use"]):
+                or surface_runway not in runway_ends):
             raise SaveFormatError("Invalid airport movement state.")
         valid_sectors = {sector["id"] for sector in simulation.airspace["sectors"]}
         if (sector_owner != "" and sector_owner not in valid_sectors
@@ -286,7 +300,9 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
                               horizon_min=float(horizon_min))
     simulation.speed_multiplier = speed_multiplier
     simulation.paused = paused
-    simulation.weather = dict(weather)
+    simulation._apply_weather_state(weather_preset_id, simulation.weather_presets()[weather_preset_id])
+    simulation.active_runways = list(active_runways)
+    simulation.pending_runways = list(pending_runways) if pending_runways is not None else None
     simulation.aircraft = restored
     simulation.runway_occupied_by = runway_occupied_by
     simulation.communication_log = [dict(item) for item in communication_log]

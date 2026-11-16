@@ -41,6 +41,29 @@ def great_circle_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float
     return 3440.065 * 2 * math.asin(math.sqrt(min(1.0, a)))
 
 
+def initial_bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Initial great-circle bearing from the low end to the high end of a runway."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    delta_lon = math.radians(lon2 - lon1)
+    y = math.sin(delta_lon) * math.cos(p2)
+    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(delta_lon)
+    return (math.degrees(math.atan2(y, x)) + 360) % 360
+
+
+def runway_end_headings(runways: list[dict]) -> dict[str, float]:
+    """Return geographic headings for runway ends with valid surveyed endpoints."""
+    ends = {}
+    for runway in runways:
+        required = ("le_ident", "he_ident", "le_latitude", "le_longitude", "he_latitude", "he_longitude")
+        if any(runway.get(key) is None for key in required):
+            continue
+        low_to_high = initial_bearing_deg(runway["le_latitude"], runway["le_longitude"],
+                                          runway["he_latitude"], runway["he_longitude"])
+        ends[runway["le_ident"]] = low_to_high
+        ends[runway["he_ident"]] = (low_to_high + 180) % 360
+    return ends
+
+
 def check_compatibility(variant: dict, airport: dict) -> tuple[bool, str]:
     """Conservative screening only; actual performance depends on weight/weather/configuration."""
     available = [runway for runway in airport.get("runways", []) if runway.get("length_ft") and runway.get("width_ft")]

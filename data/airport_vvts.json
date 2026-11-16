@@ -13,5 +13,12 @@
     "GATE_B_TO_HS_25R": {"origin": "STAND_B", "waypoints": ["TWY_B", "HS_25R"], "destination_phase": "HOLD SHORT"},
     "HS_25R_TO_GATE_B": {"origin": "HS_25R", "waypoints": ["TWY_B", "STAND_B"], "destination_phase": "AT GATE"}
   },
+  "default_weather_preset": "clear_westerly",
+  "weather_presets": {
+    "clear_westerly": {"wind_direction_deg": 230, "wind_speed_kt": 8, "visibility_km": 10, "conditions": "VMC", "precipitation": false},
+    "clear_easterly": {"wind_direction_deg": 70, "wind_speed_kt": 7, "visibility_km": 10, "conditions": "VMC", "precipitation": false},
+    "rain": {"wind_direction_deg": 240, "wind_speed_kt": 14, "visibility_km": 4, "conditions": "RAIN", "precipitation": true},
+    "fog": {"wind_direction_deg": 80, "wind_speed_kt": 5, "visibility_km": 1.2, "conditions": "FOG", "precipitation": false}
+  },
   "weather": {"wind_direction_deg": 230, "wind_speed_kt": 8, "visibility_km": 10, "conditions": "VMC"}
 }

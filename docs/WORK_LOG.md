@@ -1,5 +1,13 @@
 # Work Log
 
+## 2026-11-16 — Weather-driven runway operations
+
+- Added four authored VVTS weather presets with wind, visibility and precipitation; the workstation can switch conditions during play.
+- Runway direction now follows headwind using surveyed runway endpoint headings when available. Taxi/takeoff/landing commands use the active runway and heading; a runway change waits until occupancy clears.
+- Reduced supplemental traffic targets and increased arrival spacing for low visibility or precipitation. Session schema 11 persists weather selection and active/pending runway configuration, with older saves migrated to the default scenario weather.
+- Validation: 45 automated tests pass, including runway selection, capacity effects, occupancy-delayed changes and weather save/load consistency. Offscreen Qt weather-control smoke passed. `build_release.ps1` produced the onedir executable and installer; Windows installer smoke passed install, upgrade, launch, uninstall and external-save preservation.
+- Limitations: weather presets are scenario-authored gameplay values; runway choice is constrained to 07L/25R because only those ends have taxi routes in the prototype. The traffic-capacity factor only affects dynamic supplemental traffic, not authored schedule arrivals. This is not a weather engine or published runway-procedure model.
+
 ## 2026-11-16 — Live arrival sequencing assistance
 
 - Replaced the hard-coded arrival-order text in the workstation with a live sequence from current VVTS-bound tracks.
