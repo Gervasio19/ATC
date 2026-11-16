@@ -40,6 +40,7 @@ The release workflow validates Python and dependencies, runs automated tests, pa
 - Choose Arcade, Standard, Realistic or Custom in the left control rail. Custom can independently set horizontal separation, vertical separation and conflict look-ahead; these are alerting settings, not real-world separation guidance.
 - ATC clearances appear in the radio log; the selected AI pilot reads the clearance back after a short simulated radio delay.
 - In Entire FIR, synthetic WEST/CENTRAL/EAST sector boundaries assign tracks to an owning sector and offer a handoff when a track crosses; select that track and accept the transfer in Sector Coordination.
+- ARR/DEP shows a live estimated arrival order and ETA. It applies coarse wake spacing and widens the suggested interval in reduced visibility; these are prototype advisories, not regulatory separation minima.
 
 The game bundles OurAirports airport/runway records and selected airline fleet and route references. Supplemental flights are generated only from source-eligible fleet assignments and published routes that pass approximate runway and range screening; schedules and flight numbers remain simulated. Aircraft performance values are estimates. Detailed taxiways, gates, procedures and official local airport/FIR geometry are not included. See [data provenance and licensing](docs/DATA_SOURCES.md) and the generated [coverage report](docs/reports/2026-11-16-aviation-data-quality.json).
 

@@ -629,9 +629,17 @@ class MainWindow(QMainWindow):
         elif self.sim.game_mode_id == "airport":
             runway_state = (f"RWY OCCUPIED · {self.sim.runway_occupied_by}"
                             if self.sim.runway_occupied_by else "RUNWAY AVAILABLE")
-            self.flow_label.setText(f"TOWER TRAFFIC\n{runway_state}\n{arrivals:02d} arrivals · {departures:02d} departures")
+            sequence = self.sim.arrival_sequence()
+            sequence_text = "\n".join(f"{index + 1:02d}  {slot.callsign}  ETA {slot.sequence_eta_min:04.1f}m"
+                                        for index, slot in enumerate(sequence[:3])) or "NO ARRIVALS IN SEQUENCE"
+            self.flow_label.setText(f"TOWER TRAFFIC\n{runway_state}\n{arrivals:02d} arrivals · {departures:02d} departures\n{sequence_text}")
         else:
-            self.flow_label.setText(f"ARRIVAL SEQUENCE\nHVN214  →  VJC182\nUAE392   →  QTR970")
+            sequence = self.sim.arrival_sequence()
+            sequence_text = "\n".join(
+                f"{index + 1:02d}  {slot.callsign}  ETA {slot.sequence_eta_min:04.1f}m"
+                + (f"  +{slot.delay_min:.1f}m" if slot.delay_min >= 0.1 else "")
+                for index, slot in enumerate(sequence[:4])) or "NO ARRIVALS IN SEQUENCE"
+            self.flow_label.setText(f"ARRIVAL SEQUENCE\n{sequence_text}")
         for i, plane in enumerate(self.sim.aircraft):
             if i >= len(self.strip_widgets):
                 button = QPushButton(); button.setCheckable(True); button.setMinimumHeight(58)

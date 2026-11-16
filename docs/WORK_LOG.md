@@ -1,5 +1,13 @@
 # Work Log
 
+## 2026-11-16 — Live arrival sequencing assistance
+
+- Replaced the hard-coded arrival-order text in the workstation with a live sequence from current VVTS-bound tracks.
+- Added ETA estimates from radar distance and ground speed, coarse wake-category spacing, reduced-visibility spacing increase, and a runway-occupancy delay for the first arrival slot.
+- The ARR/DEP view shows up to four sequenced arrivals with ETA and estimated queue delay; tower view shows the first three arrivals alongside runway state.
+- Validation: 43 automated tests pass, including ordering/filtering, wake spacing, reduced visibility, runway occupancy and prior simulation/data checks. Qt offscreen interaction refreshed ARR/DEP, Airport and FIR views without errors.
+- Limitation: straight-line ETA and simplified wake spacing are prototype assistance only; no published arrival tracks, wind-corrected trajectory, runway occupancy time model or regulatory separation minima are represented.
+
 ## 2026-11-16 — Global aviation data and Windows distribution foundation
 
 - Reviewed the existing datasets and generation path: six generic aircraft profiles, seven airlines without fleet composition, eight synthetic regional airport coordinates, three illustrative scheduled flights, and supplemental traffic hard-coded to A320. The system did not enforce operator fleet or airport compatibility.

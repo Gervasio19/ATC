@@ -1,5 +1,9 @@
 # Game Design — Prototype
 
+## Current traffic-flow presentation
+
+The approach workstation shows a live arrival order with approximate runway ETA and any sequencing delay. The prototype uses a coarse wake-category matrix, estimated constant-speed time to the field and larger spacing when visibility drops. Tower view shows the same arrival order beside runway occupancy. This gives the player an actionable picture; the model is an estimate and does not claim real-world separation standards.
+
 ## Product direction
 
 The player is an air traffic controller. The primary play surface is a radar display with flight strips, clearances, radio/readback history, and safety alerts. The current slice represents an approach controller working a morning arrival/departure bank for VVTS.

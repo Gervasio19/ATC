@@ -12,6 +12,7 @@ import sys
 
 from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm
 from atc.navigation import Waypoint, bearing_to, distance_nm
+from atc.traffic_management import ArrivalSlot, sequence_arrivals
 
 
 @dataclass
@@ -566,6 +567,12 @@ class Simulation:
                 if conflict:
                     found.append(conflict)
         return found
+
+    def arrival_sequence(self) -> list[ArrivalSlot]:
+        """Return the current VVTS arrival order and approximate spacing slots."""
+        return sequence_arrivals(self.aircraft, self.aircraft_variants,
+                                 visibility_km=float(self.airport["weather"]["visibility_km"]),
+                                 runway_occupied_by=self.runway_occupied_by)
 
     def _predict_pair(self, a: Aircraft, b: Aircraft, av: tuple[float, float], bv: tuple[float, float]) -> Conflict | None:
         """Sample both horizontal tracks and vertical profiles at the same future instants."""

@@ -6,6 +6,7 @@
 - [x] Add variant-level aircraft records, dated airline fleet assignments and route references.
 - [x] Add seeded, fleet-weighted traffic constrained by route, range and approximate runway compatibility.
 - [x] Add coverage reports and regression tests across multiple seeds.
+- [x] Replace the placeholder arrival list with live ETA ordering and wake/visibility-aware sequence spacing.
 - [x] Define Inno Setup 7 installer and distinct development/release build workflows.
 - [ ] Expand eligible operators and operator-published route coverage; implement dated historical fleet selection.
 - [ ] Add taxiway, apron, stand, terminal, capacity, procedures, weather and airport-specific operational data only from reviewed sources.
@@ -25,7 +26,7 @@
 
 - Implemented initial waypoint progression, follow-route/direct-to controls, and switching back to vectors with heading clearances; improve with validated procedure/airway data and altitude constraints.
 - Add structured SID/STAR/approach legs, more detailed aircraft profiles and stable clearance/readback state.
-- Add arrival sequencing, realistic conflict prediction and resolution options.
+- Improve arrival sequencing from the current ETA and coarse wake-spacing advisory to validated approach-path sequencing; add trajectory envelopes and resolution options.
 - Synchronized horizontal/vertical projection at 15-second samples with difficulty-configured look-ahead is implemented; continue with trajectory envelopes and controller resolution suggestions.
 - Provide scenario goals, scoring, assistance presets and workload indicators.
 - Save schema version 8 includes scope, route, surface, difficulty, radio and sector state and migrates versions 1–7.

@@ -14,6 +14,10 @@ The desktop client uses PySide6 widgets and a custom `QPainter` radar view. `atc
 
 Coverage generation is available with `python tools/report_aviation_data.py`; the checked report lives under `docs/reports/`. Current limitation: only three operators/four airport pairs participate in generated traffic, even though the identity/fleet catalogue is broader. Persistent cross-session repetition history, time-of-day waves, curfews, route schedules, subsidiary/codeshare execution and current-date fleet selection remain future work.
 
+## Arrival sequence assistance
+
+`atc/traffic_management.py` calculates a live arrival queue from aircraft position, ground speed, broad wake category, runway occupancy and airport visibility. ETA uses straight-line distance with a short final-leg allowance; each following aircraft receives a coarse wake-based spacing slot, enlarged when visibility is poor. `Simulation.arrival_sequence()` exposes the estimate to the UI. This is advisory gameplay logic on synthetic radar coordinates, not procedure-grade trajectory prediction or regulatory separation guidance.
+
 ## Windows distribution
 
 Development uses PyInstaller onedir; `build_windows.ps1` adds the app icon and Windows version resources. The release entry point `build_release.ps1` validates dependencies, runs unit tests, builds onedir, invokes Inno Setup 7, verifies `ATC-Simulator-Setup.exe` and captures a timestamped log. The Inno script uses a stable AppId, per-user installation, selectable location, Start Menu shortcut and optional desktop shortcut. It does not delete user save files. `tools/test_installer.ps1` tests install, upgrade, launch and uninstall in a temporary directory.
