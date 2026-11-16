@@ -1,0 +1,89 @@
+{
+  "provenance": "Authored simulated schedules for gameplay; these are not verified real airline timetables.",
+  "airport": [
+    {
+      "at_seconds": 180,
+      "callsign": "SIA241",
+      "airline_icao": "SIA",
+      "registration": "9V-SIM1",
+      "type": "A359",
+      "origin": "WSSS",
+      "destination": "VVTS",
+      "position_nm": [
+        -12,
+        7
+      ],
+      "heading": 125,
+      "speed_kt": 180,
+      "altitude_ft": 3200,
+      "cleared_altitude_ft": 1500,
+      "cleared_heading": 125,
+      "phase": "ARRIVAL",
+      "route": "BMT"
+    }
+  ],
+  "arrdep": [
+    {
+      "at_seconds": 120,
+      "callsign": "HVN902",
+      "airline_icao": "HVN",
+      "registration": "VN-SIM2",
+      "type": "A321",
+      "origin": "HAN",
+      "destination": "VVTS",
+      "position_nm": [
+        -37,
+        -5
+      ],
+      "heading": 55,
+      "speed_kt": 260,
+      "altitude_ft": 11000,
+      "cleared_altitude_ft": 8000,
+      "cleared_heading": 55,
+      "phase": "ARRIVAL",
+      "route": "BMT"
+    },
+    {
+      "at_seconds": 360,
+      "callsign": "VJC903",
+      "airline_icao": "VJC",
+      "registration": "VN-SIM3",
+      "type": "A320",
+      "origin": "VVTS",
+      "destination": "DAD",
+      "position_nm": [
+        1,
+        -39
+      ],
+      "heading": 8,
+      "speed_kt": 210,
+      "altitude_ft": 5000,
+      "cleared_altitude_ft": 11000,
+      "cleared_heading": 8,
+      "phase": "DEPARTURE",
+      "route": "BMT"
+    }
+  ],
+  "fir": [
+    {
+      "at_seconds": 240,
+      "callsign": "SIA921",
+      "airline_icao": "SIA",
+      "registration": "9V-SIM4",
+      "type": "A359",
+      "origin": "WSSS",
+      "destination": "VVTS",
+      "position_nm": [
+        108,
+        -20
+      ],
+      "heading": 255,
+      "speed_kt": 430,
+      "altitude_ft": 33000,
+      "cleared_altitude_ft": 29000,
+      "cleared_heading": 255,
+      "phase": "ARRIVAL",
+      "route": "BMT"
+    }
+  ]
+}

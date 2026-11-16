@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "policy": "Only rows with exact variant evidence and eligible_for_generation=true may drive fleet-based traffic. Counts are dated snapshots; unknowns are never converted to fabricated quantities.",
+  "assignments": [
+    {
+      "airline_icao": "HVN",
+      "variant_id": "A321-200",
+      "count": 43,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%CC%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "HVN",
+      "variant_id": "A321neo",
+      "count": 20,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "HVN",
+      "variant_id": "A350-900",
+      "count": 14,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "HVN",
+      "variant_id": "B787-9",
+      "count": 11,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "HVN",
+      "variant_id": "B787-10",
+      "count": 6,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "HVN",
+      "variant_id": "A320neo",
+      "count": 3,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "HVN",
+      "variant_id": "ATR72-600",
+      "count": 6,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "variant_generation_unverified",
+      "source": "https://www.vietnamairlines.com/~/media/FilesDownload/AboutUs/Investor-Relations/Bao-Cao-Thuong-Nien/BCTN%202024/CHU%CC%9BO%9BNG%201%20-%2010%20BCTN%20VNA%20TA.pdf",
+      "eligible_for_generation": false,
+      "note": "Report identifies ATR 72-500; exact variant is outside this performance catalogue and intentionally excluded from generation."
+    },
+    {
+      "airline_icao": "VJC",
+      "variant_id": "A320-200",
+      "count": 17,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.vietjetair.com/File_Upload/financial-information/key-highlight-presentation/2024/EN_Vietjet_Key%20Highlight_2024.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "VJC",
+      "variant_id": "A321-200",
+      "count": 36,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.vietjetair.com/File_Upload/financial-information/key-highlight-presentation/2024/EN_Vietjet_Key%20Highlight_2024.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "VJC",
+      "variant_id": "A321neo",
+      "count": 34,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "verified_operator_report",
+      "source": "https://ir.vietjetair.com/File_Upload/financial-information/key-highlight-presentation/2024/EN_Vietjet_Key%20Highlight_2024.pdf",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "VJC",
+      "variant_id": "A330-300",
+      "count": null,
+      "status": "active",
+      "as_of": "2024-12-31",
+      "source_status": "subtype_unverified",
+      "source": "https://ir.vietjetair.com/File_Upload/financial-information/key-highlight-presentation/2024/EN_Vietjet_Key%20Highlight_2024.pdf",
+      "eligible_for_generation": false,
+      "note": "A330 fleet count reported, but subtype not stated in cited table."
+    },
+    {
+      "airline_icao": "SIA",
+      "variant_id": "A350-900",
+      "count": 65,
+      "status": "active",
+      "as_of": "2026-09-30",
+      "source_status": "verified_operator_report",
+      "source": "https://www.singaporeair.com/en_UK/us/about-us/information-for-investors/financial-results-and-briefings/News-Release-for-1H-FY2627/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "SIA",
+      "variant_id": "A380-800",
+      "count": 12,
+      "status": "active",
+      "as_of": "2026-09-30",
+      "source_status": "verified_operator_report",
+      "source": "https://www.singaporeair.com/en_UK/us/about-us/information-for-investors/financial-results-and-briefings/News-Release-for-1H-FY2627/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "SIA",
+      "variant_id": "B777-300ER",
+      "count": 22,
+      "status": "active",
+      "as_of": "2026-09-30",
+      "source_status": "verified_operator_report",
+      "source": "https://www.singaporeair.com/en_UK/us/about-us/information-for-investors/financial-results-and-briefings/News-Release-for-1H-FY2627/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "SIA",
+      "variant_id": "B787-10",
+      "count": 28,
+      "status": "active",
+      "as_of": "2026-09-30",
+      "source_status": "verified_operator_report",
+      "source": "https://www.singaporeair.com/en_UK/us/about-us/information-for-investors/financial-results-and-briefings/News-Release-for-1H-FY2627/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "SIA",
+      "variant_id": "B737-8",
+      "count": 25,
+      "status": "active",
+      "as_of": "2026-09-30",
+      "source_status": "verified_operator_report",
+      "source": "https://www.singaporeair.com/en_UK/us/about-us/information-for-investors/financial-results-and-briefings/News-Release-for-1H-FY2627/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "UAE",
+      "variant_id": "A380-800",
+      "count": 116,
+      "status": "active",
+      "as_of": "2025-11-17",
+      "source_status": "verified_operator_release",
+      "source": "https://www.emirates.com/media-centre/emirates-orders-65-additional-boeing-777x-aircraft-worth-us-38-billion-at-dubai-airshow-2025/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "UAE",
+      "variant_id": "A350-900",
+      "count": 13,
+      "status": "active",
+      "as_of": "2025-11-17",
+      "source_status": "verified_operator_release",
+      "source": "https://www.emirates.com/media-centre/emirates-orders-65-additional-boeing-777x-aircraft-worth-us-38-billion-at-dubai-airshow-2025/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "UAE",
+      "variant_id": "B777-300ER",
+      "count": 119,
+      "status": "active",
+      "as_of": "2025-11-17",
+      "source_status": "verified_operator_release",
+      "source": "https://www.emirates.com/media-centre/emirates-orders-65-additional-boeing-777x-aircraft-worth-us-38-billion-at-dubai-airshow-2025/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "UAE",
+      "variant_id": "B777-200LR",
+      "count": 10,
+      "status": "active",
+      "as_of": "2025-11-17",
+      "source_status": "verified_operator_release",
+      "source": "https://www.emirates.com/media-centre/emirates-orders-65-additional-boeing-777x-aircraft-worth-us-38-billion-at-dubai-airshow-2025/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "RYR",
+      "variant_id": "B737-800",
+      "count": 411,
+      "status": "active",
+      "as_of": "2026-11-03",
+      "source_status": "verified_operator_fleet_page",
+      "source": "https://corporate.ryanair.com/about-us/our-fleet/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "RYR",
+      "variant_id": "B737-8200",
+      "count": 210,
+      "status": "active",
+      "as_of": "2026-11-03",
+      "source_status": "verified_operator_fleet_page",
+      "source": "https://corporate.ryanair.com/about-us/our-fleet/",
+      "eligible_for_generation": true
+    },
+    {
+      "airline_icao": "LDA",
+      "variant_id": "A320-200",
+      "count": 26,
+      "status": "active",
+      "as_of": "2026-11-03",
+      "source_status": "group_subsidiary_report",
+      "source": "https://corporate.ryanair.com/about-us/our-fleet/",
+      "eligible_for_generation": false,
+      "note": "Group-reported Airbus fleet associated with Lauda; subtype/operational allocation requires further confirmation."
+    },
+    {
+      "airline_icao": "TGW",
+      "variant_id": "A320neo",
+      "count": null,
+      "status": "active",
+      "as_of": "2026-09-30",
+      "source_status": "fleet_page_subtype_not_counted",
+      "source": "https://www.singaporeair.com/en_UK/sg/flying-withus/our-story/our-fleet/",
+      "eligible_for_generation": false
+    }
+  ],
+  "operators_not_yet_generation_eligible": {
+    "THA": "Fleet references available, but this data release does not yet encode dated subtype-level counts.",
+    "QTR": "Operator page lists types but no dated quantities in the cited source; no synthetic fleet proportions are assigned.",
+    "DLH": "Group-level fleet tables combine operators/subsidiaries; operating-carrier allocations are not inferred.",
+    "ANA": "Dated type counts exist; assignments are held for next import after variant cross-validation.",
+    "DAL": "Selected type counts are public; broader dated fleet composition remains incomplete.",
+    "UAL": "Dated fleet table exists; assignments are held pending current historical fleet reconciliation.",
+    "QFA": "Current fleet page also includes future/arriving types; active dated counts not encoded yet.",
+    "AFR": "Group includes HOP operations; operator-level aircraft allocation needs subtype reconciliation."
+  }
+}

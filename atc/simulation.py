@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
+import random
 import sys
 
+from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm
 from atc.navigation import Waypoint, bearing_to, distance_nm
 
 
@@ -43,6 +46,7 @@ class Aircraft:
     surface_runway: str = "07L"
     sector_owner: str = ""
     handoff_to: str | None = None
+    aircraft_variant_id: str = ""
 
     @property
     def spoken_callsign(self) -> str:
@@ -76,13 +80,24 @@ class Simulation:
     }
 
     def __init__(self, seed: int = 24, game_mode_id: str = "arrdep") -> None:
-        del seed  # Scenario state is authored and deterministic; supplemental traffic is sequenced.
+        self.seed = int(seed)
         self.airlines = {row["icao"]: row for row in self._load_json("airlines.json")}
-        self.aircraft_profiles = self._load_json("aircraft_profiles.json")
+        aircraft_data = self._load_json("aircraft_profiles.json")
+        self.aircraft_variants = {row["id"]: row for row in aircraft_data["variants"]}
+        self.aircraft_profiles = {}
+        for variant in self.aircraft_variants.values():
+            profile = self.aircraft_profiles.setdefault(variant["icao_type"], {
+                "turn_rate_deg_s": 2.0, "vertical_rate_ft_s": variant["climb_ft_min"] / 60.0,
+                "approach_speed_kt": variant["approach_speed_kt"], "cruise_speed_kt": variant["cruise_speed_kt"]})
+            profile["vertical_rate_ft_s"] = min(profile["vertical_rate_ft_s"], variant["climb_ft_min"] / 60.0)
+        self.fleet_assignments = self._load_json("airline_fleets.json")["assignments"]
+        self.operator_routes = self._load_json("airline_routes.json")["routes"]
+        self.airport_database = AirportDatabase()
         self.navigation_points = {row["identifier"]: Waypoint(**row) for row in self._load_json("navigation_points.json")}
         self.game_modes = {row["id"]: row for row in self._load_json("game_modes.json")}
         self.airports = self._load_json("airports.json")
         self.airspace = self._load_json("airspace_fir.json")
+        self.traffic_schedule = self._load_json("traffic_schedule.json")
         self.airport = self._load_json("airport_vvts.json")
         self._configure_mode(game_mode_id)
         self.difficulty = "Standard"
@@ -96,6 +111,7 @@ class Simulation:
         self.pending_readbacks: list[dict] = []
         self._reset_weather()
         self._assign_initial_sectors()
+        self._reset_traffic_generation()
 
     def set_difficulty(self, preset: str, *, horizontal_nm: float | None = None,
                        vertical_ft: int | None = None, horizon_min: float | None = None) -> None:
@@ -140,6 +156,7 @@ class Simulation:
         self.pending_readbacks = []
         self._reset_weather()
         self._assign_initial_sectors()
+        self._reset_traffic_generation()
 
     def _restore_game_mode(self, game_mode_id: str) -> None:
         """Select static scope metadata after a fully validated save has been read."""
@@ -157,6 +174,7 @@ class Simulation:
         aircraft = []
         for row in self.scenario["traffic"]:
             airline = self.airlines[row["airline_icao"]]
+            variant_id = self._scenario_variant(row["airline_icao"], row["type"])
             aircraft.append(Aircraft(
                 callsign=row["callsign"], airline=airline["name"], aircraft_type=row["type"],
                 origin=row["origin"], destination=row["destination"], x=row["position_nm"][0], y=row["position_nm"][1],
@@ -165,9 +183,84 @@ class Simulation:
                 phase=row["phase"], arrival=row["phase"] == "ARRIVAL", route=row["route"],
                 airline_icao=row["airline_icao"], radiotelephony=airline["radiotelephony"], registration=row["registration"],
                 flight_plan=[self.navigation_points[fix] for fix in row["route"].split(" · ") if fix in self.navigation_points],
-                movement_domain=row.get("movement_domain", "AIR"),
+                movement_domain=row.get("movement_domain", "AIR"), aircraft_variant_id=variant_id,
             ))
         return aircraft
+
+    def _aircraft_from_row(self, row: dict) -> Aircraft:
+        airline = self.airlines[row["airline_icao"]]
+        return Aircraft(
+            callsign=row["callsign"], airline=airline["name"], aircraft_type=row["type"],
+            origin=row["origin"], destination=row["destination"], x=row["position_nm"][0], y=row["position_nm"][1],
+            heading=row["heading"], speed=row["speed_kt"], altitude=row["altitude_ft"],
+            assigned_altitude=row["cleared_altitude_ft"], assigned_heading=row["cleared_heading"],
+            phase=row["phase"], arrival=row["phase"] == "ARRIVAL", route=row["route"],
+            airline_icao=row["airline_icao"], radiotelephony=airline["radiotelephony"], registration=row["registration"],
+                flight_plan=self._route_waypoints(row["route"]),
+            movement_domain=row.get("movement_domain", "AIR"),
+            aircraft_variant_id=row.get("aircraft_variant_id", self._scenario_variant(row["airline_icao"], row["type"])),
+        )
+
+    def _route_waypoints(self, route: str) -> list[Waypoint]:
+        return [self.navigation_points[fix.strip()] for fix in route.split("·")
+                if fix.strip() in self.navigation_points]
+
+    def _scenario_variant(self, airline: str, aircraft_type: str) -> str:
+        candidates = [row["variant_id"] for row in self.fleet_assignments
+                      if row["airline_icao"] == airline and row["eligible_for_generation"]
+                      and self.aircraft_variants[row["variant_id"]]["icao_type"] == aircraft_type]
+        return candidates[0] if len(candidates) == 1 else ""
+
+    @lru_cache(maxsize=256)
+    def _airport_for_compatibility(self, code: str) -> dict | None:
+        return self.airport_database.lookup(code)
+
+    def _fleet_for_route(self, route: dict) -> list[dict]:
+        origin = self._airport_for_compatibility(route["origin"])
+        destination = self._airport_for_compatibility(route["destination"])
+        if not origin or not destination:
+            return []
+        distance = great_circle_nm(origin["latitude"], origin["longitude"],
+                                   destination["latitude"], destination["longitude"])
+        candidates = []
+        for assignment in self.fleet_assignments:
+            if assignment["airline_icao"] != route["operator"] or not assignment["eligible_for_generation"]:
+                continue
+            variant = self.aircraft_variants[assignment["variant_id"]]
+            if variant["range_nm"] < distance * 1.1:
+                continue
+            if not check_compatibility(variant, origin)[0] or not check_compatibility(variant, destination)[0]:
+                continue
+            candidates.append({**assignment, "variant": variant})
+        return candidates
+
+    def _reset_traffic_generation(self) -> None:
+        self.scheduled_flights = self.traffic_schedule[self.game_mode_id]
+        self.schedule_index = 0
+        self.next_supplemental_seconds = 180
+        self.supplemental_index = 0
+
+    def _generate_traffic(self) -> None:
+        while (self.schedule_index < len(self.scheduled_flights)
+               and self.scheduled_flights[self.schedule_index]["at_seconds"] <= self.elapsed_seconds
+               and len(self.aircraft) < self.mode_config["traffic_maximum"]):
+            row = self.scheduled_flights[self.schedule_index]
+            if self.get(row["callsign"]) is None:
+                plane = self._aircraft_from_row(row)
+                if self.game_mode_id == "fir":
+                    plane.sector_owner = self._sector_for(plane.x, plane.y) or "CENTRAL"
+                self.aircraft.append(plane)
+            self.schedule_index += 1
+        if self.elapsed_seconds < self.next_supplemental_seconds:
+            return
+        deficit = self.mode_config["traffic_target"] - len(self.aircraft)
+        if deficit > 0 and len(self.aircraft) < self.mode_config["traffic_maximum"]:
+            self.spawn()
+            base = 150 + min(180, max(0, deficit - 1) * 45)
+            jitter = (self.supplemental_index * 73 + self.elapsed_seconds * 17) % 91
+            self.next_supplemental_seconds = self.elapsed_seconds + base + jitter
+        else:
+            self.next_supplemental_seconds = self.elapsed_seconds + 90
 
     def _sector_for(self, x: float, y: float) -> str | None:
         for sector in self.airspace["sectors"]:
@@ -213,6 +306,7 @@ class Simulation:
                 self._move(plane)
             self._process_readbacks()
             self._monitor_sector_transfers()
+            self._generate_traffic()
 
     def transmit_clearance(self, callsign: str, text: str) -> None:
         """Log a clearance and schedule a deterministic AI pilot readback."""
@@ -244,9 +338,8 @@ class Simulation:
         route_completed = self._navigate(plane)
         if plane.movement_domain == "SURFACE" and plane.phase != "TAXIING":
             return
-        profile = self.aircraft_profiles.get(plane.aircraft_type, {})
-        turn_rate = profile.get("turn_rate_deg_s", 2.0)
-        vertical_rate = profile.get("vertical_rate_ft_s", 30)
+        profile = self._profile_for(plane)
+        turn_rate = profile["turn_rate_deg_s"]
         turn = (plane.assigned_heading - plane.heading + 180) % 360 - 180
         plane.heading = (plane.heading + max(-turn_rate, min(turn_rate, turn))) % 360
         speed_delta = max(-1.2, min(1.2, (plane.assigned_speed if plane.assigned_speed is not None else plane.speed) - plane.speed))
@@ -256,6 +349,7 @@ class Simulation:
         plane.y += y_speed * self.STEP_SECONDS / 60.0
         if plane.movement_domain == "AIR":
             altitude_delta = plane.assigned_altitude - plane.altitude
+            vertical_rate = (profile["climb_ft_min"] if altitude_delta > 0 else profile["descent_ft_min"]) / 60.0
             plane.altitude += max(-vertical_rate, min(vertical_rate, altitude_delta))
         else:
             plane.altitude = 0
@@ -286,6 +380,18 @@ class Simulation:
         if self.elapsed_seconds % 5 == 0:
             plane.history.append((plane.x, plane.y))
             plane.history = plane.history[-12:]
+
+    def _profile_for(self, plane: Aircraft) -> dict:
+        variant = self.aircraft_variants.get(plane.aircraft_variant_id)
+        if variant:
+            rates = {"very_large": 1.4, "widebody": 1.7, "narrowbody": 2.0,
+                     "regional_jet": 2.4, "regional_turboprop": 2.5, "turboprop": 2.5,
+                     "business_jet": 2.4, "general_aviation": 3.0, "cargo": 1.7}
+            return {**variant, "turn_rate_deg_s": rates.get(variant["category"], 2.0)}
+        fallback = self.aircraft_profiles.get(plane.aircraft_type, {})
+        rate = fallback.get("vertical_rate_ft_s", 30.0) * 60.0
+        return {"turn_rate_deg_s": fallback.get("turn_rate_deg_s", 2.0),
+                "climb_ft_min": rate, "descent_ft_min": rate}
 
     @staticmethod
     def _navigate(plane: Aircraft) -> bool:
@@ -412,9 +518,13 @@ class Simulation:
     def snapshot(self) -> dict:
         """Return JSON-compatible simulation state, excluding immutable source data."""
         return {
+            "seed": self.seed,
             "game_mode_id": self.game_mode_id,
             "difficulty": self.difficulty,
             "settings": dict(self.settings),
+            "schedule_index": self.schedule_index,
+            "next_supplemental_seconds": self.next_supplemental_seconds,
+            "supplemental_index": self.supplemental_index,
             "communication_log": [dict(item) for item in self.communication_log],
             "pending_readbacks": [dict(item) for item in self.pending_readbacks],
             "elapsed_seconds": self.elapsed_seconds,
@@ -439,6 +549,7 @@ class Simulation:
                     "landing_cleared": plane.landing_cleared,
                     "surface_runway": plane.surface_runway,
                     "sector_owner": plane.sector_owner, "handoff_to": plane.handoff_to,
+                    "aircraft_variant_id": plane.aircraft_variant_id,
                 }
                 for plane in self.aircraft
             ],
@@ -460,16 +571,20 @@ class Simulation:
         """Sample both horizontal tracks and vertical profiles at the same future instants."""
         horizon_min = self.settings["prediction_horizon_min"]
         sample_min = 0.25
-        a_rate = self.aircraft_profiles.get(a.aircraft_type, {}).get("vertical_rate_ft_s", 30) * 60.0
-        b_rate = self.aircraft_profiles.get(b.aircraft_type, {}).get("vertical_rate_ft_s", 30) * 60.0
+        a_profile = self._profile_for(a)
+        b_profile = self._profile_for(b)
         steps = int(horizon_min / sample_min)
         for step in range(steps + 1):
             minutes = step * sample_min
             ax, ay = a.x + av[0] * minutes, a.y + av[1] * minutes
             bx, by = b.x + bv[0] * minutes, b.y + bv[1] * minutes
             horizontal = math.hypot(bx - ax, by - ay)
-            a_delta = max(-a_rate * minutes, min(a_rate * minutes, a.assigned_altitude - a.altitude))
-            b_delta = max(-b_rate * minutes, min(b_rate * minutes, b.assigned_altitude - b.altitude))
+            a_target_delta = a.assigned_altitude - a.altitude
+            b_target_delta = b.assigned_altitude - b.altitude
+            a_rate = a_profile["climb_ft_min"] if a_target_delta > 0 else a_profile["descent_ft_min"]
+            b_rate = b_profile["climb_ft_min"] if b_target_delta > 0 else b_profile["descent_ft_min"]
+            a_delta = max(-a_rate * minutes, min(a_rate * minutes, a_target_delta))
+            b_delta = max(-b_rate * minutes, min(b_rate * minutes, b_target_delta))
             vertical = int(abs((a.altitude + a_delta) - (b.altitude + b_delta)))
             if horizontal < self.settings["horizontal_separation_nm"] and vertical < self.settings["vertical_separation_ft"]:
                 return Conflict(a.callsign, b.callsign, horizontal, vertical, minutes,
@@ -478,20 +593,44 @@ class Simulation:
         return None
 
     def spawn(self) -> Aircraft:
-        index = sum(1 for a in self.aircraft if a.callsign.startswith("ATC")) + 1
+        self.supplemental_index += 1
+        index = self.supplemental_index
         inbound = index % 2 == 1
-        callsign = f"ATC{index:02d}"
-        airline = self.airlines["VJC"]
+        rng = random.Random(f"{self.seed}:{self.game_mode_id}:{index}")
+        routes = [route for route in self.operator_routes
+                  if (route["destination"] == "VVTS" if inbound else route["origin"] == "VVTS")
+                  and self._fleet_for_route(route)]
+        if not routes:
+            raise RuntimeError(f"No fleet- and airport-compatible published route for {self.game_mode_id} traffic.")
+        route = rng.choice(routes)
+        airline = self.airlines[route["operator"]]
+        fleet = self._fleet_for_route(route)
+        pick = rng.uniform(0, sum(item["count"] for item in fleet))
+        selected = fleet[-1]
+        for item in fleet:
+            pick -= item["count"]
+            if pick <= 0:
+                selected = item
+                break
+        variant = selected["variant"]
+        callsign = f"{airline['icao']}{900 + index}"
         if self.game_mode_id == "fir":
-            x, y, heading, altitude, assigned_altitude, speed = (-100, 75, 145, 36000, 32000, 440) if inbound else (0, -105, 20, 12000, 30000, 250)
+            ring = 82 + (index % 5) * 7
+            x, y, heading, altitude, assigned_altitude, speed = ((-ring, 35 + (index % 4) * 9, 145, 36000, 32000, 440)
+                                                                  if inbound else (ring * .45, -ring, 20, 12000, 30000, 250))
         elif self.game_mode_id == "airport":
-            x, y, heading, altitude, assigned_altitude, speed = (-11, 7, 125, 2200, 1500, 160) if inbound else (1, -6, 10, 1200, 6000, 140)
+            x, y, heading, altitude, assigned_altitude, speed = ((-10 - index % 3, 5 + index % 4, 125, 2500, 1500, 165)
+                                                                  if inbound else (1 + index % 3, -6 - index % 4, 10, 1500, 6000, 145))
         else:
-            x, y, heading, altitude, assigned_altitude, speed = (-32, 23, 150, 9000, 7000, 230) if inbound else (0, -38, 10, 5000, 11000, 200)
-        plane = Aircraft(callsign, airline["name"], "A320", "HAN" if inbound else "VVTS", "VVTS" if inbound else "HAN",
+            offset = index % 6
+            x, y, heading, altitude, assigned_altitude, speed = ((-32 - offset * 2, 23 + offset, 150, 9000, 7000, 230)
+                                                                  if inbound else (offset * 2, -38 - offset * 2, 10, 5000, 11000, 200))
+        plane = Aircraft(callsign, airline["name"], variant["icao_type"], route["origin"], route["destination"],
                          x, y, heading, speed, altitude, assigned_altitude,
                          210 if inbound else 10, "ARRIVAL" if inbound else "DEPARTURE", inbound, "BMT · VVTS" if inbound else "VVTS · BMT",
-                         airline["icao"], airline["radiotelephony"], "VN-A701")
+                         airline["icao"], airline["radiotelephony"], f"SIM{index:04d}")
+        plane.route = f"{route['origin']} · {route['destination']}"
+        plane.aircraft_variant_id = variant["id"]
         if self.game_mode_id == "fir":
             plane.sector_owner = self._sector_for(x, y) or "CENTRAL"
         self.aircraft.append(plane)

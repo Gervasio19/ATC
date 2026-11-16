@@ -18,6 +18,15 @@
 - Route strings map to sample waypoint legs; players can follow the plan or direct a selected aircraft to a fix, and a heading clearance changes navigation back to vector mode. Pilot readbacks are queued on a deterministic 2–5 second radio delay. Save schema version 8 preserves scope, surface/runway state, route progress, difficulty, radio and sector state and migrates versions 1–7.
 - Windows package workflow: PyInstaller onedir, intended to bundle the Python and Qt runtimes alongside the executable.
 
+## Aviation-data expansion and installer update (2026-11-16)
+
+- Embedded the OurAirports public-domain airport/runway snapshot (86,368 airport records, 47,359 open runway records) in SQLite. It is global reference data with community-submitted accuracy; most airports have no bundled taxiway/gate/procedure details.
+- Expanded aircraft profiles to 43 variants and operator identities to 15 airlines across 12 countries. Added source-dated fleet rows and operator-published routes. Weighted generation is intentionally restricted to five operators with dated variant quantities, and only three route operators/four airport pairs are presently connected to session traffic.
+- Supplemental aircraft now receive a variant selected by airline fleet counts, use published route links, pass approximate airport runway/range screens and vary reproducibly by session seed. Existing SIA scenario samples were corrected from 737-800 to A350-900.
+- Added a global data report and aviation data tests; save schema 10 persists the seed and variant identity. Compatibility is an approximate screen, not performance dispatch.
+- Added an Inno Setup 7 installer definition, release build script, app icon and Windows version resources. The quick PyInstaller workflow remains separate from full release packaging.
+- Release build produced `dist/installer/ATC-Simulator-Setup.exe`. A Windows smoke workflow installed it, reran setup as an upgrade, launched the installed app, uninstalled it, and confirmed an external user-save sentinel remained intact.
+
 ## Confirmed versus proposed
 
 - Confirmed: Windows PC and `.exe` target, as requested by the Product Owner.

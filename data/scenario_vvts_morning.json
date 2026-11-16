@@ -3,16 +3,214 @@
   "description": "Morning approach traffic bank · illustrative local radar coordinates",
   "start_time_utc": "08:00:00Z",
   "traffic": [
-    {"callsign": "HVN214", "airline_icao": "HVN", "registration": "VN-A602", "type": "A321", "origin": "HAN", "destination": "VVTS", "position_nm": [-21, 13], "heading": 145, "speed_kt": 250, "altitude_ft": 9000, "cleared_altitude_ft": 8000, "cleared_heading": 210, "phase": "ARRIVAL", "route": "L644 · BMT · VVTS"},
-    {"callsign": "VJC182", "airline_icao": "VJC", "registration": "VN-A521", "type": "A320", "origin": "DAD", "destination": "VVTS", "position_nm": [9, 29], "heading": 190, "speed_kt": 260, "altitude_ft": 12000, "cleared_altitude_ft": 10000, "cleared_heading": 205, "phase": "ARRIVAL", "route": "W1 · VVTS"},
-    {"callsign": "SIA178", "airline_icao": "SIA", "registration": "9V-SWA", "type": "B738", "origin": "SIN", "destination": "VVTS", "position_nm": [-30, -10], "heading": 65, "speed_kt": 220, "altitude_ft": 7000, "cleared_altitude_ft": 7000, "cleared_heading": 40, "phase": "ARRIVAL", "route": "M771 · VVTS"},
-    {"callsign": "HVN126", "airline_icao": "HVN", "registration": "VN-A890", "type": "A359", "origin": "VVTS", "destination": "HAN", "position_nm": [5, -6], "heading": 350, "speed_kt": 210, "altitude_ft": 4000, "cleared_altitude_ft": 12000, "cleared_heading": 5, "phase": "DEPARTURE", "route": "W1 · BMT · L644"},
-    {"callsign": "VJC604", "airline_icao": "VJC", "registration": "VN-A678", "type": "A321", "origin": "VVTS", "destination": "PQC", "position_nm": [17, -14], "heading": 15, "speed_kt": 190, "altitude_ft": 3000, "cleared_altitude_ft": 8000, "cleared_heading": 20, "phase": "DEPARTURE", "route": "W2 · PQC"},
-    {"callsign": "QTR970", "airline_icao": "QTR", "registration": "A7-BCA", "type": "B788", "origin": "DOH", "destination": "VVTS", "position_nm": [33, 4], "heading": 250, "speed_kt": 290, "altitude_ft": 15000, "cleared_altitude_ft": 10000, "cleared_heading": 235, "phase": "ARRIVAL", "route": "M765 · VVTS"},
-    {"callsign": "UAE392", "airline_icao": "UAE", "registration": "A6-EQH", "type": "B77W", "origin": "DXB", "destination": "VVTS", "position_nm": [-7, 37], "heading": 205, "speed_kt": 280, "altitude_ft": 11000, "cleared_altitude_ft": 9000, "cleared_heading": 200, "phase": "ARRIVAL", "route": "L642 · VVTS"},
-    {"callsign": "HVN451", "airline_icao": "HVN", "registration": "VN-A606", "type": "A321", "origin": "VVTS", "destination": "CXR", "position_nm": [-15, -28], "heading": 5, "speed_kt": 230, "altitude_ft": 6000, "cleared_altitude_ft": 10000, "cleared_heading": 15, "phase": "DEPARTURE", "route": "W2 · CXR"},
-    {"callsign": "HVN215", "airline_icao": "HVN", "registration": "VN-A607", "type": "A321", "origin": "HAN", "destination": "VVTS", "position_nm": [28, 18], "heading": 230, "speed_kt": 250, "altitude_ft": 10000, "cleared_altitude_ft": 8000, "cleared_heading": 215, "phase": "ARRIVAL", "route": "L644 · BMT · VVTS"},
-    {"callsign": "VJC721", "airline_icao": "VJC", "registration": "VN-A680", "type": "A320", "origin": "VVTS", "destination": "HAN", "position_nm": [-2, -37], "heading": 10, "speed_kt": 200, "altitude_ft": 5000, "cleared_altitude_ft": 11000, "cleared_heading": 10, "phase": "DEPARTURE", "route": "W1 · BMT · L644"},
-    {"callsign": "THA402", "airline_icao": "THA", "registration": "HS-TXA", "type": "A320", "origin": "BKK", "destination": "VVTS", "position_nm": [39, -18], "heading": 280, "speed_kt": 240, "altitude_ft": 8000, "cleared_altitude_ft": 7000, "cleared_heading": 260, "phase": "ARRIVAL", "route": "M644 · VVTS"}
+    {
+      "callsign": "HVN214",
+      "airline_icao": "HVN",
+      "registration": "VN-A602",
+      "type": "A321",
+      "origin": "HAN",
+      "destination": "VVTS",
+      "position_nm": [
+        -21,
+        13
+      ],
+      "heading": 145,
+      "speed_kt": 250,
+      "altitude_ft": 9000,
+      "cleared_altitude_ft": 8000,
+      "cleared_heading": 210,
+      "phase": "ARRIVAL",
+      "route": "L644 · BMT · VVTS"
+    },
+    {
+      "callsign": "VJC182",
+      "airline_icao": "VJC",
+      "registration": "VN-A521",
+      "type": "A320",
+      "origin": "DAD",
+      "destination": "VVTS",
+      "position_nm": [
+        9,
+        29
+      ],
+      "heading": 190,
+      "speed_kt": 260,
+      "altitude_ft": 12000,
+      "cleared_altitude_ft": 10000,
+      "cleared_heading": 205,
+      "phase": "ARRIVAL",
+      "route": "W1 · VVTS"
+    },
+    {
+      "callsign": "SIA178",
+      "airline_icao": "SIA",
+      "registration": "9V-SWA",
+      "type": "A359",
+      "origin": "SIN",
+      "destination": "VVTS",
+      "position_nm": [
+        -30,
+        -10
+      ],
+      "heading": 65,
+      "speed_kt": 220,
+      "altitude_ft": 7000,
+      "cleared_altitude_ft": 7000,
+      "cleared_heading": 40,
+      "phase": "ARRIVAL",
+      "route": "M771 · VVTS"
+    },
+    {
+      "callsign": "HVN126",
+      "airline_icao": "HVN",
+      "registration": "VN-A890",
+      "type": "A359",
+      "origin": "VVTS",
+      "destination": "HAN",
+      "position_nm": [
+        5,
+        -6
+      ],
+      "heading": 350,
+      "speed_kt": 210,
+      "altitude_ft": 4000,
+      "cleared_altitude_ft": 12000,
+      "cleared_heading": 5,
+      "phase": "DEPARTURE",
+      "route": "W1 · BMT · L644"
+    },
+    {
+      "callsign": "VJC604",
+      "airline_icao": "VJC",
+      "registration": "VN-A678",
+      "type": "A321",
+      "origin": "VVTS",
+      "destination": "PQC",
+      "position_nm": [
+        17,
+        -14
+      ],
+      "heading": 15,
+      "speed_kt": 190,
+      "altitude_ft": 3000,
+      "cleared_altitude_ft": 8000,
+      "cleared_heading": 20,
+      "phase": "DEPARTURE",
+      "route": "W2 · PQC"
+    },
+    {
+      "callsign": "QTR970",
+      "airline_icao": "QTR",
+      "registration": "A7-BCA",
+      "type": "B788",
+      "origin": "DOH",
+      "destination": "VVTS",
+      "position_nm": [
+        33,
+        4
+      ],
+      "heading": 250,
+      "speed_kt": 290,
+      "altitude_ft": 15000,
+      "cleared_altitude_ft": 10000,
+      "cleared_heading": 235,
+      "phase": "ARRIVAL",
+      "route": "M765 · VVTS"
+    },
+    {
+      "callsign": "UAE392",
+      "airline_icao": "UAE",
+      "registration": "A6-EQH",
+      "type": "B77W",
+      "origin": "DXB",
+      "destination": "VVTS",
+      "position_nm": [
+        -7,
+        37
+      ],
+      "heading": 205,
+      "speed_kt": 280,
+      "altitude_ft": 11000,
+      "cleared_altitude_ft": 9000,
+      "cleared_heading": 200,
+      "phase": "ARRIVAL",
+      "route": "L642 · VVTS"
+    },
+    {
+      "callsign": "HVN451",
+      "airline_icao": "HVN",
+      "registration": "VN-A606",
+      "type": "A321",
+      "origin": "VVTS",
+      "destination": "CXR",
+      "position_nm": [
+        -15,
+        -28
+      ],
+      "heading": 5,
+      "speed_kt": 230,
+      "altitude_ft": 6000,
+      "cleared_altitude_ft": 10000,
+      "cleared_heading": 15,
+      "phase": "DEPARTURE",
+      "route": "W2 · CXR"
+    },
+    {
+      "callsign": "HVN215",
+      "airline_icao": "HVN",
+      "registration": "VN-A607",
+      "type": "A321",
+      "origin": "HAN",
+      "destination": "VVTS",
+      "position_nm": [
+        28,
+        18
+      ],
+      "heading": 230,
+      "speed_kt": 250,
+      "altitude_ft": 10000,
+      "cleared_altitude_ft": 8000,
+      "cleared_heading": 215,
+      "phase": "ARRIVAL",
+      "route": "L644 · BMT · VVTS"
+    },
+    {
+      "callsign": "VJC721",
+      "airline_icao": "VJC",
+      "registration": "VN-A680",
+      "type": "A320",
+      "origin": "VVTS",
+      "destination": "HAN",
+      "position_nm": [
+        -2,
+        -37
+      ],
+      "heading": 10,
+      "speed_kt": 200,
+      "altitude_ft": 5000,
+      "cleared_altitude_ft": 11000,
+      "cleared_heading": 10,
+      "phase": "DEPARTURE",
+      "route": "W1 · BMT · L644"
+    },
+    {
+      "callsign": "THA402",
+      "airline_icao": "THA",
+      "registration": "HS-TXA",
+      "type": "A320",
+      "origin": "BKK",
+      "destination": "VVTS",
+      "position_nm": [
+        39,
+        -18
+      ],
+      "heading": 280,
+      "speed_kt": 240,
+      "altitude_ft": 8000,
+      "cleared_altitude_ft": 7000,
+      "cleared_heading": 260,
+      "phase": "ARRIVAL",
+      "route": "M644 · VVTS"
+    }
   ]
 }

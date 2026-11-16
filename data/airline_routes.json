@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "note": "These are operator-published route connections, not dated flight schedules. Session flight numbers/times are simulated.",
+  "routes": [
+    {"operator":"HVN","origin":"VVTS","destination":"VVNB","status":"operator_published_route","source":"https://www.vietnamairlines.com/en-vn/flights-to-hanoi","source_checked":"2026-11-16"},
+    {"operator":"HVN","origin":"VVNB","destination":"VVTS","status":"operator_published_route","source":"https://www.vietnamairlines.com/en-vn/flights-to-hanoi","source_checked":"2026-11-16"},
+    {"operator":"HVN","origin":"VVTS","destination":"VVDN","status":"operator_published_route","source":"https://www.vietnamairlines.com/en-vn/flights-to-da-nang","source_checked":"2026-11-16"},
+    {"operator":"HVN","origin":"VVDN","destination":"VVTS","status":"operator_published_route","source":"https://www.vietnamairlines.com/en-vn/flights-to-da-nang","source_checked":"2026-11-16"},
+    {"operator":"VJC","origin":"VVTS","destination":"VVDN","status":"operator_published_route","source":"https://www.vietjetair.com/en/flight-tickets/flights-from-ho-chi-minh-city-to-da-nang","source_checked":"2026-11-16"},
+    {"operator":"VJC","origin":"VVDN","destination":"VVTS","status":"operator_published_route","source":"https://www.vietjetair.com/en/flight-tickets/flights-from-ho-chi-minh-city-to-da-nang","source_checked":"2026-11-16"},
+    {"operator":"VJC","origin":"VVNB","destination":"VVDN","status":"operator_published_route","source":"https://www.vietjetair.com/en/flight-tickets/flights-from-ho-chi-minh-city-to-da-nang","source_checked":"2026-11-16"},
+    {"operator":"VJC","origin":"VVDN","destination":"VVNB","status":"operator_published_route","source":"https://www.vietjetair.com/en/flight-tickets/flights-from-ho-chi-minh-city-to-da-nang","source_checked":"2026-11-16"},
+    {"operator":"SIA","origin":"WSSS","destination":"VVTS","status":"operator_published_route","source":"https://www.singaporeair.com/sg/en/plan-travel/destinations/flights-to-vietnam/","source_checked":"2026-11-16"},
+    {"operator":"SIA","origin":"VVTS","destination":"WSSS","status":"operator_published_route","source":"https://www.singaporeair.com/vn/en/plan-travel/destinations/flights-from-vietnam/","source_checked":"2026-11-16"}
+  ]
+}

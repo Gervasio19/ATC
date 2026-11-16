@@ -4,6 +4,20 @@
 
 The desktop client uses PySide6 widgets and a custom `QPainter` radar view. `atc/simulation.py` contains aircraft state, a deterministic sample scenario, fixed-step motion, clearances, and closest-point conflict prediction. `atc/ui.py` presents state and translates button actions to simulation commands. The renderer does not own aircraft state and the model does not import Qt.
 
+## Aviation data layer (2026-11-16)
+
+- `data/aviation.sqlite3` is a read-only embedded SQLite import of global airport and runway records. `atc/aviation_data.py` resolves ICAO/IATA/GPS identifiers and screens runway length, width and surface. `tools/import_ourairports.py` reproducibly imports source CSVs and records their hashes, license, quality note and retrieval date.
+- `data/aircraft_profiles.json` stores 43 aircraft variants separately from their ICAO type code. The simulator retains variant identity on each flight and uses variant climb/descent profiles and category turn rates. Performance numbers are estimates, not certified performance.
+- `data/airlines.json`, `data/airline_fleets.json` and `data/airline_routes.json` separate marketing/operator identity, fleet assignment and route relationships. Counts are dated and source-linked. Fleet assignments lacking subtype/count certainty are excluded from weighted generation.
+- Supplemental flight generation uses a stored session seed and per-flight deterministic RNG. It first selects an operator-published route appropriate to the active VVTS scope, then fleet-weights eligible variants and rejects airport runway/range incompatibilities. Times and flight numbers are still simulated, not a schedule feed.
+- Global airport data is reference data, while the current radar remains on the legacy synthetic VVTS local grid. A real map projection and airport-specific scenario loader are still required before the global coordinates can drive radar motion or full airport operations.
+
+Coverage generation is available with `python tools/report_aviation_data.py`; the checked report lives under `docs/reports/`. Current limitation: only three operators/four airport pairs participate in generated traffic, even though the identity/fleet catalogue is broader. Persistent cross-session repetition history, time-of-day waves, curfews, route schedules, subsidiary/codeshare execution and current-date fleet selection remain future work.
+
+## Windows distribution
+
+Development uses PyInstaller onedir; `build_windows.ps1` adds the app icon and Windows version resources. The release entry point `build_release.ps1` validates dependencies, runs unit tests, builds onedir, invokes Inno Setup 7, verifies `ATC-Simulator-Setup.exe` and captures a timestamped log. The Inno script uses a stable AppId, per-user installation, selectable location, Start Menu shortcut and optional desktop shortcut. It does not delete user save files. `tools/test_installer.ps1` tests install, upgrade, launch and uninstall in a temporary directory.
+
 ## State model
 
 An aircraft currently carries callsign, airline name/designator/radiotelephony callsign, registration, type, origin/destination, local east/north position in NM, heading, speed, altitude, assigned values, operational phase, arrival/departure role, route label, and a short position history. Airport, airline, aircraft profile, and scenario samples live in JSON under `data/`. Conflict results carry both callsigns, estimated closest distance, vertical separation, time to CPA, and severity.

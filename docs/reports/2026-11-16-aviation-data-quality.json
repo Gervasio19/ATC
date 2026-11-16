@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-16",
+  "aircraft": {
+    "variant_count": 43,
+    "manufacturers": 11,
+    "families": 21,
+    "categories": {
+      "business_jet": 3,
+      "cargo": 4,
+      "general_aviation": 1,
+      "narrowbody": 13,
+      "regional_jet": 4,
+      "regional_turboprop": 1,
+      "turboprop": 3,
+      "very_large": 1,
+      "widebody": 13
+    },
+    "performance_values_status": "estimated gameplay planning values; not dispatch data"
+  },
+  "airlines": {
+    "operator_count": 15,
+    "countries": 12,
+    "fleet_assignment_count": 24,
+    "generation_eligible_count": 20,
+    "generation_eligible_operators": 5,
+    "invalid_eligible_assignments": []
+  },
+  "airports": {
+    "count": 86368,
+    "countries": 247,
+    "open_runways": 47359,
+    "source": "https://ourairports.com/data/",
+    "license": "Public domain (OurAirports)",
+    "quality": "community-contributed; not guaranteed accurate or fit for operational use"
+  },
+  "routes": {
+    "published_route_records": 10,
+    "operators": 3,
+    "airport_pairs": 4
+  },
+  "traffic_generation": {
+    "seeds_tested": 100,
+    "contacts_generated": 800,
+    "distinct_first_contact_compositions": 16,
+    "generation_rule": "Fleet-weighted among source-eligible assignments after airport runway and route-range screening."
+  }
+}

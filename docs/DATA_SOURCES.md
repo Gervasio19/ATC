@@ -1,18 +1,34 @@
-# Data Sources and Licensing
+# Data Sources, Provenance and Limits
 
-## Current bundled samples
+Data records distinguish operator-published facts from dated fleet snapshots, gameplay estimates and scenario-authored content. Sources are references only; copyrighted manuals and airline publications are not redistributed.
 
-- `data/airlines.json`: the airline examples and radiotelephony callsigns come from the Product Owner's supplied brief. Sample ICAO designators are included as prototype identifiers; confirm against an authoritative source before treating them as a validated reference dataset.
-- `data/aircraft_profiles.json`: hand-authored illustrative values used only to make aircraft types turn and climb differently. They are not manufacturer performance data.
-- `data/scenario_vvts_morning.json`: authored test traffic, positions, routes, flight numbers and registrations. It is fictional scenario content, not a verified timetable or a claim that these flights operate.
-- `data/airport_vvts.json`: authored prototype weather, runway configuration and taxi routing; not verified current airport information. Local radar positions and airport geometry are illustrative.
-- `data/navigation_points.json`: locally authored waypoint names and coordinates in a synthetic NM grid. They do not represent verified navigation fixes or procedure data.
-- `data/airports.json`: regional airport names/codes used to illustrate the FIR traffic picture, placed on a synthetic coordinate grid centered at VVTS. Coordinates are not geographic positions and the sample is not a global airport database.
-- `data/airspace_fir.json`: hand-authored rectangular sector bounds used for prototype ownership and handoff gameplay. The boundaries are synthetic and do not describe real Ho Chi Minh FIR sectors.
-- `data/game_modes.json` and the three `scenario_*.json` files: authored gameplay presets and traffic. They are not operational configurations or verified flight schedules.
+## Bundled sources
 
-No external airport, navigation, timetable or aircraft-performance dataset is currently bundled, so no external dataset license is redistributed by this prototype. Before adding external sources, record source URL, retrieval date, license, attribution requirements, redistribution rights, geographic coverage, update cadence and validation status here. Public availability does not itself grant redistribution rights.
+| Dataset | Source / license | Current coverage | Status and limits |
+|---|---|---:|---|
+| `data/aviation.sqlite3` | [OurAirports open data](https://ourairports.com/data/), public domain; imported 2026-11-16 | 86,368 airports, 47,359 open runways, 247 countries | Community-contributed; OurAirports disclaims accuracy/fitness. Airport and runway records only; no worldwide taxiway, stand, gate, procedure or capacity coverage. Hashes are in SQLite metadata. |
+| `data/aircraft_profiles.json` | [Boeing airport planning manuals](https://www.boeing.com/commercial/airports/plan-manuals), [Airbus key documents](https://www.airbus.com/en/key-documents), including the [A320 airport planning characteristics manual](https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2024-06/AC_A320_0624.pdf) | 43 variant-level profiles, 11 manufacturers, 21 families | Type designators are operational identifiers; performance, runway, dimension and range fields are explicitly `estimated` gameplay planning values. Not takeoff performance calculations. Some ICAO designators are shared by several commercial variants. |
+| `data/airlines.json` | Operator and callsign references reviewed against airline sources and ICAO designator use | 15 operators across 12 countries | Includes parent/subsidiary identities separately where represented (Scoot, Lauda Europe). Airline list is broader than generator eligibility. |
+| `data/airline_fleets.json` | Dated airline reports/pages listed on each assignment | 24 assignments; 20 eligible for generation | Quantities are source-date snapshots. Uncertain subtype/group allocations and operators without usable quantity evidence are excluded from weighted generation, not guessed. Assignment-specific source and status fields are retained. |
+| `data/airline_routes.json` | [Vietnam Airlines Hanoi routes](https://www.vietnamairlines.com/en-vn/flights-to-hanoi), [Vietnam Airlines Da Nang routes](https://www.vietnamairlines.com/en-vn/flights-to-da-nang), [VietJet SGN-DAD route](https://www.vietjetair.com/en/flight-tickets/flights-from-ho-chi-minh-city-to-da-nang), [Singapore Airlines Vietnam routes](https://www.singaporeair.com/sg/en/plan-travel/destinations/flights-to-vietnam/) | 10 directed route records, 4 airport pairs, 3 operators | Route connectivity is operator-published, but sessions generate fictional flight numbers/times; this is not an actual timetable. |
+| `data/scenario_*.json`, `data/traffic_schedule.json` | Authored game content | Three operation scopes | Positions, registrations, scenario timing, routes/fixes, and any identity/variant without an eligible fleet record are illustrative. The schedule is explicitly simulated. |
+| `data/navigation_points.json`, `data/airport_vvts.json`, `data/airspace_fir.json` | Authored | Synthetic local radar map | Not operational charts, procedures, airport geometry, weather observations or FIR boundaries. |
 
-## Future data import requirements
+## Airline fleet evidence
 
-Importers should retain provenance per dataset/version, validate identifiers and geometry, flag missing operational detail, and distinguish verified source data from generated or scenario-authored content. Do not advertise global coverage until coverage and field completeness have been measured.
+- Vietnam Airlines 2024 annual report: A321ceo/neo, A350-900, 787-9/-10, A320neo and ATR72-500 counts. ATR72-500 is excluded from generated traffic until an exact profile is added.
+- VietJet audited 2024 key highlights: A320, A321ceo/neo counts. A330 subtype is not stated in the cited fleet summary and is excluded from generation.
+- Singapore Airlines 1H FY2026/27 report: active fleet quantities for A350-900, A380-800, 777-300ER, 787-10 and 737-8. Scoot is kept as a separate operating carrier.
+- Emirates 2025 fleet/order release: active 2025 A380, A350-900, 777-300ER and 777-200LR counts; orderbook is not treated as active fleet.
+- Ryanair November 2026 fleet page: 737-800 and 737-8200. The group Airbus count is not assigned to Ryanair; Lauda Europe is separately represented and excluded until its subtype/allocation is confirmed.
+- Qatar Airways, Thai Airways, Lufthansa Group, ANA, Delta, United, Qantas and Air France are listed but not currently assigned weighted traffic where dated operating-carrier variant quantities could not be reconciled consistently in this import.
+
+## Import and validation
+
+`python tools/import_ourairports.py airports.csv runways.csv data/aviation.sqlite3` replaces the embedded airport database and writes source hashes and provenance metadata. Do not bundle raw aviation CSVs without reviewing their current terms. The importer retains airport identifiers, coordinates, elevation, municipality/type and runway dimensions/surface/closure/ends. Missing taxiways, apron geometry, terminal stands, gates, navigation procedures and operational restrictions remain missing rather than fabricated.
+
+`python tools/report_aviation_data.py` writes `docs/reports/2026-11-16-aviation-data-quality.json`, checks fleet references, and samples 100 seeds. Compatibility is an approximate screening based on runway length, width, surface, airport pairs and estimated range. It does not compute weight-, temperature-, elevation-, wind- or configuration-dependent aircraft performance and is not operational guidance.
+
+## Redistribution and use
+
+OurAirports labels its database public domain. Airbus and Boeing planning documents and airline reports remain their respective owners' material; this project stores selected facts/estimates and source links only. The game's authored source code is MIT-licensed; that license does not replace dataset-specific terms. Do not use the prototype data for actual flight planning or ATC decisions.

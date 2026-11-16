@@ -1,5 +1,18 @@
 # Work Log
 
+## 2026-11-16 — Global aviation data and Windows distribution foundation
+
+- Reviewed the existing datasets and generation path: six generic aircraft profiles, seven airlines without fleet composition, eight synthetic regional airport coordinates, three illustrative scheduled flights, and supplemental traffic hard-coded to A320. The system did not enforce operator fleet or airport compatibility.
+- Replaced the aircraft sample with 43 variant profiles spanning 11 manufacturers/21 families and nine operational categories. Performance and runway values are explicitly estimated for gameplay.
+- Added 15 airline/operator identities across 12 countries; 24 source-dated fleet assignment rows, with 20 eligible rows across five operators; 10 operator-published directed routes across four airport pairs. Unknown fleet quantities/subtypes are excluded from weighted generation rather than guessed.
+- Imported 86,368 OurAirports airports and 48,430 runway records into indexed SQLite; 47,359 runways are marked open. Import metadata retains public-domain license, retrieval date, input SHA-256 hashes and an accuracy disclaimer.
+- Supplemental traffic now chooses a published VVTS-related route, weighted by eligible airline fleet counts. It rejects insufficient-range or runway-screen failures, applies variant climb/descent data and can be reproduced from a saved seed. Corrected SIA sample aircraft types from B738 to A359 and aligned the timed FIR flight with the published SIA route/fleet records.
+- Added coverage reporting and tests for global airport lookups, runway screening, fleet/route eligibility, save/load scope restoration and seed variation. Save schema 10 preserves session seed and aircraft variant.
+- Added application icon/version metadata, an Inno Setup installer definition and `build_release.ps1`; quick development builds remain separate.
+- Validation: 40 automated tests pass. `python tools/report_aviation_data.py` tested 100 seeds and generated 800 contacts; 16 distinct first-contact compositions appeared with no invalid fleet references. PyInstaller built the Windows onedir executable and Inno Setup 7 compiled `ATC-Simulator-Setup.exe`. The packaged Windows smoke test installed, upgraded, launched for five seconds, uninstalled, and confirmed the external save sentinel remained intact.
+- Build artifacts: `dist/ATC-Simulator/ATC-Simulator.exe` and `dist/installer/ATC-Simulator-Setup.exe`. Release logs are written to ignored `build/logs/`.
+- Limitations: generated traffic currently uses three route operators and four airport pairs. No global taxiways, stands, gates, procedures, capacity, time-of-day schedule, historical fleet selection, persistent cross-session anti-repetition history, or geographic radar projection are present. See `docs/DATA_SOURCES.md` for data status.
+
 ## 2026-11-16 — Foundation and first workstation prototype
 
 - Inspected the repository: no source files or prior commits were present.

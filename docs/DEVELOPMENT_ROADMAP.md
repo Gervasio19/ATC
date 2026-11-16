@@ -1,5 +1,17 @@
 # Development Roadmap
 
+## Aviation data and distribution foundation — current increment
+
+- [x] Import global airport/runway reference data with provenance and hashes.
+- [x] Add variant-level aircraft records, dated airline fleet assignments and route references.
+- [x] Add seeded, fleet-weighted traffic constrained by route, range and approximate runway compatibility.
+- [x] Add coverage reports and regression tests across multiple seeds.
+- [x] Define Inno Setup 7 installer and distinct development/release build workflows.
+- [ ] Expand eligible operators and operator-published route coverage; implement dated historical fleet selection.
+- [ ] Add taxiway, apron, stand, terminal, capacity, procedures, weather and airport-specific operational data only from reviewed sources.
+- [ ] Integrate true geographic projection and local real airport/sector scenarios.
+- [x] Execute packaged install, upgrade, launch and uninstall validation on Windows in a temporary directory; preserve an external save sentinel.
+
 ## Phase 1 — Foundation and workstation slice (in progress)
 
 - Set up a Windows desktop app and runnable source project.

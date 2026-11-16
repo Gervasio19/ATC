@@ -5,6 +5,8 @@
     "station": "VVTS TOWER",
     "scenario": "scenario_vvts_tower.json",
     "radar_range_nm": 20,
+    "traffic_target": 10,
+    "traffic_maximum": 14,
     "responsibility": "RUNWAY / AIRPORT"
   },
   {
@@ -13,6 +15,8 @@
     "station": "VVTS APPROACH",
     "scenario": "scenario_vvts_morning.json",
     "radar_range_nm": 40,
+    "traffic_target": 14,
+    "traffic_maximum": 22,
     "responsibility": "ARRIVAL / DEPARTURE"
   },
   {
@@ -21,6 +25,8 @@
     "station": "HO CHI MINH FIR",
     "scenario": "scenario_hochiminh_fir.json",
     "radar_range_nm": 120,
+    "traffic_target": 12,
+    "traffic_maximum": 30,
     "responsibility": "ENROUTE / SECTORS"
   }
 ]

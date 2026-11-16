@@ -1,9 +1,17 @@
 [
-  {"icao": "HVN", "name": "Vietnam Airlines", "radiotelephony": "VIETNAM AIRLINES", "country": "VN"},
-  {"icao": "VJC", "name": "VietJet Air", "radiotelephony": "VIETJET", "country": "VN"},
-  {"icao": "SIA", "name": "Singapore Airlines", "radiotelephony": "SINGAPORE", "country": "SG"},
-  {"icao": "DLH", "name": "Lufthansa", "radiotelephony": "LUFTHANSA", "country": "DE"},
-  {"icao": "UAE", "name": "Emirates", "radiotelephony": "EMIRATES", "country": "AE"},
-  {"icao": "QTR", "name": "Qatar Airways", "radiotelephony": "QATARI", "country": "QA"},
-  {"icao": "THA", "name": "Thai Airways", "radiotelephony": "THAI", "country": "TH"}
+  {"icao":"HVN","iata":"VN","name":"Vietnam Airlines","radiotelephony":"VIETNAM AIRLINES","country":"VN","region":"Southeast Asia","business_model":"full_service","hubs":["VVTS","VVNB"],"operator_status":"active"},
+  {"icao":"VJC","iata":"VJ","name":"VietJet Air","radiotelephony":"VIETJET","country":"VN","region":"Southeast Asia","business_model":"low_cost","hubs":["VVTS","VVNB"],"operator_status":"active"},
+  {"icao":"SIA","iata":"SQ","name":"Singapore Airlines","radiotelephony":"SINGAPORE","country":"SG","region":"Southeast Asia","business_model":"full_service","hubs":["WSSS"],"operator_status":"active"},
+  {"icao":"THA","iata":"TG","name":"Thai Airways International","radiotelephony":"THAI","country":"TH","region":"Southeast Asia","business_model":"full_service","hubs":["VTBS"],"operator_status":"active"},
+  {"icao":"UAE","iata":"EK","name":"Emirates","radiotelephony":"EMIRATES","country":"AE","region":"Middle East","business_model":"full_service","hubs":["OMDB"],"operator_status":"active"},
+  {"icao":"QTR","iata":"QR","name":"Qatar Airways","radiotelephony":"QATARI","country":"QA","region":"Middle East","business_model":"full_service","hubs":["OTHH"],"operator_status":"active"},
+  {"icao":"DLH","iata":"LH","name":"Lufthansa","radiotelephony":"LUFTHANSA","country":"DE","region":"Europe","business_model":"full_service","hubs":["EDDF","EDDM"],"operator_status":"active"},
+  {"icao":"RYR","iata":"FR","name":"Ryanair","radiotelephony":"RYANAIR","country":"IE","region":"Europe","business_model":"low_cost","hubs":["EIDW","LEBL","LIRF"],"operator_status":"active"},
+  {"icao":"ANA","iata":"NH","name":"All Nippon Airways","radiotelephony":"ALL NIPPON","country":"JP","region":"East Asia","business_model":"full_service","hubs":["RJTT","RJAA"],"operator_status":"active"},
+  {"icao":"DAL","iata":"DL","name":"Delta Air Lines","radiotelephony":"DELTA","country":"US","region":"North America","business_model":"full_service","hubs":["KATL","KJFK","KMSP"],"operator_status":"active"},
+  {"icao":"UAL","iata":"UA","name":"United Airlines","radiotelephony":"UNITED","country":"US","region":"North America","business_model":"full_service","hubs":["KORD","KEWR","KSFO"],"operator_status":"active"},
+  {"icao":"QFA","iata":"QF","name":"Qantas Airways","radiotelephony":"QANTAS","country":"AU","region":"Oceania","business_model":"full_service","hubs":["YSSY","YMML"],"operator_status":"active"},
+  {"icao":"AFR","iata":"AF","name":"Air France","radiotelephony":"AIRFRANS","country":"FR","region":"Europe","business_model":"full_service","hubs":["LFPG"],"operator_status":"active"},
+  {"icao":"LDA","iata":"LW","name":"Lauda Europe","radiotelephony":"LAUDA EUROPE","country":"MT","region":"Europe","business_model":"low_cost_subsidiary","hubs":["LMML"],"operator_status":"active"},
+  {"icao":"TGW","iata":"TR","name":"Scoot","radiotelephony":"SCOOTER","country":"SG","region":"Southeast Asia","business_model":"low_cost_subsidiary","hubs":["WSSS"],"operator_status":"active"}
 ]

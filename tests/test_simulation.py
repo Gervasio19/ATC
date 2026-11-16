@@ -48,7 +48,7 @@ class SimulationTests(unittest.TestCase):
         sim.issue_altitude(plane.callsign, 6000)
         sim.issue_speed(plane.callsign, 220)
         sim.tick(10)
-        self.assertEqual(plane.altitude, 8670)
+        self.assertAlmostEqual(plane.altitude, 8716.66666666666)
         self.assertAlmostEqual(plane.speed, 238)
 
     def test_traffic_can_be_added_and_selected(self):
@@ -148,6 +148,47 @@ class SimulationTests(unittest.TestCase):
             load_session(restored, path)
         loaded = restored.get(plane.callsign)
         self.assertEqual((loaded.sector_owner, loaded.handoff_to), ("WEST", "CENTRAL"))
+
+    def test_scheduled_and_density_based_traffic_arrive_over_time(self):
+        sim = Simulation()
+        initial_count = len(sim.aircraft)
+        sim.tick(119)
+        self.assertIsNone(sim.get("HVN902"))
+        sim.tick(1)
+        scheduled = sim.get("HVN902")
+        self.assertIsNotNone(scheduled)
+        self.assertEqual(scheduled.airline_icao, "HVN")
+        self.assertEqual(len(sim.aircraft), initial_count + 1)
+        sim.tick(60)
+        self.assertEqual(len(sim.aircraft), initial_count + 2)
+        self.assertTrue(any(a.callsign.startswith(("HVN", "VJC", "THA", "SIA"))
+                            and a.registration.startswith("SIM") for a in sim.aircraft))
+
+    def test_save_load_resumes_schedule_without_duplicate_flight(self):
+        sim = Simulation(game_mode_id="arrdep")
+        sim.tick(120)
+        self.assertIsNotNone(sim.get("HVN902"))
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "schedule.atc"
+            save_session(sim, path)
+            restored = Simulation()
+            load_session(restored, path)
+        self.assertEqual(restored.schedule_index, sim.schedule_index)
+        restored.tick(240)
+        self.assertEqual(sum(1 for a in restored.aircraft if a.callsign == "HVN902"), 1)
+
+    def test_save_load_restores_the_selected_scope_traffic_schedule(self):
+        sim = Simulation(game_mode_id="fir", seed=57)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "fir-schedule.atc"
+            save_session(sim, path)
+            restored = Simulation(seed=1, game_mode_id="airport")
+            load_session(restored, path)
+        self.assertEqual(restored.seed, 57)
+        self.assertEqual(restored.game_mode_id, "fir")
+        restored.tick(240)
+        self.assertIsNotNone(restored.get("SIA921"))
+        self.assertIsNone(restored.get("HVN902"))
 
     def test_taxi_clearance_moves_aircraft_to_hold_short_then_takeoff_uses_runway(self):
         sim = Simulation(game_mode_id="airport")

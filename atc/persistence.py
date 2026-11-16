@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 10
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
 
@@ -55,7 +55,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise SaveFormatError(f"Could not read session: {error}") from error
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, SCHEMA_VERSION):
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] not in (1, 2, 3, 4, 5, 6, 7, 8, 9, SCHEMA_VERSION):
         raise SaveFormatError("Unsupported or invalid save version.")
     save_version = payload["schema_version"]
     state = payload.get("simulation")
@@ -86,6 +86,22 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
                 row["sector_owner"] = ((simulation._sector_for(row.get("x", 0), row.get("y", 0)) or "CENTRAL")
                                         if state.get("game_mode_id") == "fir" else "")
                 row["handoff_to"] = None
+    if save_version < 9:
+        old_callsigns = {row.get("callsign") for row in state.get("aircraft", []) if isinstance(row, dict)}
+        mode_for_schedule = state.get("game_mode_id", "arrdep")
+        schedule = simulation.traffic_schedule.get(mode_for_schedule, [])
+        schedule_index = 0
+        while schedule_index < len(schedule) and schedule[schedule_index]["callsign"] in old_callsigns:
+            schedule_index += 1
+        old_elapsed = state.get("elapsed_seconds", 0)
+        state["schedule_index"] = schedule_index
+        state["next_supplemental_seconds"] = (old_elapsed if type(old_elapsed) is int and old_elapsed >= 0 else 0) + 180
+        state["supplemental_index"] = 0
+    if save_version < 10:
+        state.setdefault("seed", simulation.seed)
+        for row in state.get("aircraft", []) if isinstance(state.get("aircraft"), list) else []:
+            if isinstance(row, dict):
+                row.setdefault("aircraft_variant_id", "")
     if save_version == 1:
         # Version 1 did not persist structured navigation state. Reconstruct known
         # fixes from its route label and retain vector control until re-engaged.
@@ -104,6 +120,18 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     game_mode_id = state.get("game_mode_id")
     if not isinstance(game_mode_id, str) or game_mode_id not in simulation.game_modes:
         raise SaveFormatError("Unknown saved operational scope.")
+    if type(elapsed) is not int or not 0 <= elapsed <= 10_000_000:
+        raise SaveFormatError("Invalid simulation clock value.")
+    seed = state.get("seed")
+    if type(seed) is not int or not -(2**63) <= seed < 2**63:
+        raise SaveFormatError("Invalid session seed.")
+    schedule_index = state.get("schedule_index")
+    next_supplemental_seconds = state.get("next_supplemental_seconds")
+    supplemental_index = state.get("supplemental_index")
+    if (type(schedule_index) is not int or not 0 <= schedule_index <= len(simulation.traffic_schedule[game_mode_id])
+            or type(next_supplemental_seconds) is not int or next_supplemental_seconds < elapsed
+            or type(supplemental_index) is not int or not 0 <= supplemental_index <= 100000):
+        raise SaveFormatError("Invalid traffic-generation state.")
     difficulty = state.get("difficulty")
     settings = state.get("settings")
     if difficulty not in (*simulation.DIFFICULTY_PRESETS, "Custom") or not isinstance(settings, dict):
@@ -226,10 +254,13 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         optional_strings = ("airline_icao", "radiotelephony", "registration")
         if any(not isinstance(row.get(key, ""), str) for key in optional_strings):
             raise SaveFormatError("Invalid airline identity.")
+        variant_id = row.get("aircraft_variant_id", "")
+        if not isinstance(variant_id, str) or variant_id and variant_id not in simulation.aircraft_variants:
+            raise SaveFormatError("Invalid aircraft variant identity.")
         restored.append(Aircraft(
             callsign=callsign, airline=row["airline"], aircraft_type=row["aircraft_type"], origin=row["origin"],
             destination=row["destination"], x=float(row["x"]), y=float(row["y"]), heading=float(row["heading"]),
-            speed=float(row["speed"]), altitude=int(row["altitude"]), assigned_altitude=int(row["assigned_altitude"]),
+            speed=float(row["speed"]), altitude=float(row["altitude"]), assigned_altitude=int(row["assigned_altitude"]),
             assigned_heading=float(row["assigned_heading"]), phase=row["phase"], arrival=row["arrival"], route=row["route"],
             airline_icao=row.get("airline_icao", ""), radiotelephony=row.get("radiotelephony", ""),
             registration=row.get("registration", ""), assigned_speed=assigned_speed,
@@ -238,6 +269,7 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
             movement_domain=movement_domain, surface_destination_phase=surface_destination_phase,
             landing_cleared=landing_cleared, surface_runway=surface_runway,
             sector_owner=sector_owner, handoff_to=handoff_to,
+            aircraft_variant_id=variant_id,
         ))
 
     if any(item["callsign"] not in callsigns for item in pending_readbacks):
@@ -247,7 +279,9 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
 
     # Commit state only after the whole payload has passed validation.
     simulation.elapsed_seconds = elapsed
+    simulation.seed = seed
     simulation._restore_game_mode(game_mode_id)
+    simulation.scheduled_flights = simulation.traffic_schedule[game_mode_id]
     simulation.set_difficulty(difficulty, horizontal_nm=float(horizontal_nm), vertical_ft=vertical_ft,
                               horizon_min=float(horizon_min))
     simulation.speed_multiplier = speed_multiplier
@@ -257,5 +291,8 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
     simulation.runway_occupied_by = runway_occupied_by
     simulation.communication_log = [dict(item) for item in communication_log]
     simulation.pending_readbacks = [dict(item) for item in pending_readbacks]
+    simulation.schedule_index = schedule_index
+    simulation.next_supplemental_seconds = next_supplemental_seconds
+    simulation.supplemental_index = supplemental_index
     view = payload.get("view", {})
     return view if isinstance(view, dict) else {}
