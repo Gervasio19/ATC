@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import math
 import random
 
-from atc.aviation_data import check_compatibility, destination_point, great_circle_nm, initial_bearing_deg
+from atc.aviation_data import destination_point, great_circle_nm, initial_bearing_deg, normalize_surface
 from atc.config import load_data
 
 EARTH_RADIUS_NM = 3440.065
@@ -158,7 +158,7 @@ class TrafficModel:
                     self.overflights.append(option)
 
     # ------------------------------------------------------------------ aircraft eligibility
-    def airport_accepts(self, variant: dict, code: str) -> bool:
+    def airport_accepts(self, variant: dict, code: str, distance_nm: float | None = None) -> bool:
         airport = self.airport(code)
         if airport is None:
             return False
@@ -169,7 +169,7 @@ class TrafficModel:
                 return False
             return any((runway.get("length_ft") or 0) >= variant["minimum_runway_length_ft"]
                        for runway in airport.get("runways", []))
-        return check_compatibility(variant, airport)[0]
+        return runway_screen(variant, airport, distance_nm)
 
     def fleet(self, option: RouteOption) -> list[dict]:
         """Eligible fleet rows for a route with their selection weight (count x stage suitability)."""
@@ -190,7 +190,8 @@ class TrafficModel:
             suitability = 1.0 if option.allowed_variants is not None else stage_suitability(variant, option.distance_nm)
             if suitability <= 0:
                 continue
-            if not self.airport_accepts(variant, option.origin) or not self.airport_accepts(variant, option.destination):
+            if (not self.airport_accepts(variant, option.origin, option.distance_nm)
+                    or not self.airport_accepts(variant, option.destination, option.distance_nm)):
                 continue
             candidates.append({"variant": variant, "weight": row["count"] * suitability, "row": row})
         self._fleet_cache[key] = candidates
@@ -208,8 +209,31 @@ class TrafficModel:
                    for option in options]
         option = rng.choices(options, weights=weights, k=1)[0]
         fleet = self.fleet(option)
-        variant = rng.choices(fleet, weights=[item["weight"] for item in fleet], k=1)[0]["variant"]
+        # Airlines with both passenger aircraft and freighters fly more of the freighters at night.
+        fleet_weights = [item["weight"] * (self.rules["cargo_factor"] if item["variant"]["category"] == "cargo"
+                                           and not option.cargo else 1.0) for item in fleet]
+        variant = rng.choices(fleet, weights=fleet_weights, k=1)[0]["variant"]
         return option, variant
+
+
+def runway_screen(variant: dict, airport: dict, distance_nm: float | None = None) -> bool:
+    """Approximate runway suitability for a sector of a given length.
+
+    The profile's minimum runway length is a heavy-weight planning estimate. Short sectors are flown
+    well below maximum weight, so the requirement is relaxed for them (gameplay heuristic). Width is
+    accepted within 20 ft of the estimate because surveyed widths of 45 m runways are often recorded
+    a few feet under the nominal figure.
+    """
+    factor = 1.0 if distance_nm is None else 0.85 if distance_nm < 800 else 0.92 if distance_nm < 1500 else 1.0
+    surfaces = set(variant.get("allowed_surfaces", ["ASP", "CON", "PEM"]))
+    for runway in airport.get("runways", []):
+        if not runway.get("length_ft") or not runway.get("width_ft"):
+            continue
+        if (runway["length_ft"] >= variant["minimum_runway_length_ft"] * factor
+                and runway["width_ft"] >= variant["minimum_runway_width_ft"] - 20
+                and normalize_surface(runway.get("surface")) in surfaces):
+            return True
+    return False
 
 
 def crossing_chord(lat1: float, lon1: float, lat2: float, lon2: float, lat0: float, lon0: float,

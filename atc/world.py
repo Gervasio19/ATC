@@ -138,7 +138,7 @@ def build_world(database: AirportDatabase, hub: dict) -> World:
         for label, distance in (("FAF", 6.0), ("IF", 12.0)):
             add(f"{label}_{end}", sign * ux * (half + distance), sign * uy * (half + distance))
     for index in range(STAND_COUNT):
-        along = (index - (STAND_COUNT - 1) / 2) * 0.42
+        along = (index - (STAND_COUNT - 1) / 2) * 0.55
         stand = f"S{index + 1}"
         add(stand, ux * along + px * 1.25, uy * along + py * 1.25)
         add(f"TWS{index + 1}", ux * along + px * 0.6, uy * along + py * 0.6)

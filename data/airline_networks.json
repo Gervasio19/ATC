@@ -308,6 +308,612 @@
   "ZSPD"
  ],
  "a380_note": "Estimated list of airports with regular A380 handling; used to gate very large aircraft.",
+ "excluded_pairs": [
+  {
+   "operator": "VJC",
+   "pair": [
+    "VVTS",
+    "YSSY"
+   ],
+   "distance_nm": 3697,
+   "reason": "range"
+  },
+  {
+   "operator": "SIA",
+   "pair": [
+    "WSSS",
+    "KEWR"
+   ],
+   "distance_nm": 8281,
+   "reason": "range"
+  },
+  {
+   "operator": "SIA",
+   "pair": [
+    "WSSS",
+    "KJFK"
+   ],
+   "distance_nm": 8283,
+   "reason": "range"
+  },
+  {
+   "operator": "SIA",
+   "pair": [
+    "WSSS",
+    "KLAX"
+   ],
+   "distance_nm": 7614,
+   "reason": "range"
+  },
+  {
+   "operator": "PAL",
+   "pair": [
+    "RPLL",
+    "KJFK"
+   ],
+   "distance_nm": 7395,
+   "reason": "range"
+  },
+  {
+   "operator": "UAE",
+   "pair": [
+    "OMDB",
+    "EGPH"
+   ],
+   "distance_nm": 3120,
+   "reason": "runway"
+  },
+  {
+   "operator": "SVA",
+   "pair": [
+    "OEJN",
+    "KLAX"
+   ],
+   "distance_nm": 7230,
+   "reason": "range"
+  },
+  {
+   "operator": "THY",
+   "pair": [
+    "LTFM",
+    "YMML"
+   ],
+   "distance_nm": 7906,
+   "reason": "range"
+  },
+  {
+   "operator": "THY",
+   "pair": [
+    "LTFM",
+    "YSSY"
+   ],
+   "distance_nm": 8085,
+   "reason": "range"
+  },
+  {
+   "operator": "UAL",
+   "pair": [
+    "KEWR",
+    "FAOR"
+   ],
+   "distance_nm": 6946,
+   "reason": "range"
+  },
+  {
+   "operator": "UAL",
+   "pair": [
+    "KSFO",
+    "VOBL"
+   ],
+   "distance_nm": 7553,
+   "reason": "range"
+  },
+  {
+   "operator": "UAL",
+   "pair": [
+    "KSFO",
+    "WSSS"
+   ],
+   "distance_nm": 7333,
+   "reason": "range"
+  },
+  {
+   "operator": "UAL",
+   "pair": [
+    "KIAH",
+    "YSSY"
+   ],
+   "distance_nm": 7471,
+   "reason": "range"
+  },
+  {
+   "operator": "AAL",
+   "pair": [
+    "KDFW",
+    "YBBN"
+   ],
+   "distance_nm": 7216,
+   "reason": "range"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YSSY",
+    "KDFW"
+   ],
+   "distance_nm": 7456,
+   "reason": "range"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YSSY",
+    "NZQN"
+   ],
+   "distance_nm": 1047,
+   "reason": "runway"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YSSY",
+    "NZWN"
+   ],
+   "distance_nm": 1203,
+   "reason": "runway"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YMML",
+    "KDFW"
+   ],
+   "distance_nm": 7816,
+   "reason": "range"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YMML",
+    "NZQN"
+   ],
+   "distance_nm": 1159,
+   "reason": "runway"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YMML",
+    "NZWN"
+   ],
+   "distance_nm": 1399,
+   "reason": "runway"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YPPH",
+    "EGLL"
+   ],
+   "distance_nm": 7834,
+   "reason": "range"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YPPH",
+    "LFPG"
+   ],
+   "distance_nm": 7706,
+   "reason": "range"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "YPPH",
+    "LIRF"
+   ],
+   "distance_nm": 7215,
+   "reason": "runway"
+  },
+  {
+   "operator": "QFA",
+   "pair": [
+    "NZAA",
+    "KJFK"
+   ],
+   "distance_nm": 7676,
+   "reason": "range"
+  },
+  {
+   "operator": "JST",
+   "pair": [
+    "YSSY",
+    "NZQN"
+   ],
+   "distance_nm": 1047,
+   "reason": "runway"
+  },
+  {
+   "operator": "JST",
+   "pair": [
+    "YMML",
+    "NZQN"
+   ],
+   "distance_nm": 1159,
+   "reason": "runway"
+  },
+  {
+   "operator": "ANZ",
+   "pair": [
+    "NZAA",
+    "KJFK"
+   ],
+   "distance_nm": 7676,
+   "reason": "range"
+  },
+  {
+   "operator": "ANZ",
+   "pair": [
+    "NZAA",
+    "KORD"
+   ],
+   "distance_nm": 7119,
+   "reason": "range"
+  },
+  {
+   "operator": "TAM",
+   "pair": [
+    "SBGR",
+    "SBRJ"
+   ],
+   "distance_nm": 185,
+   "reason": "runway"
+  },
+  {
+   "operator": "TAM",
+   "pair": [
+    "SBSP",
+    "SBRJ"
+   ],
+   "distance_nm": 197,
+   "reason": "runway"
+  },
+  {
+   "operator": "GLO",
+   "pair": [
+    "SBGR",
+    "KMCO"
+   ],
+   "distance_nm": 3709,
+   "reason": "range"
+  },
+  {
+   "operator": "GLO",
+   "pair": [
+    "SBGR",
+    "KMIA"
+   ],
+   "distance_nm": 3549,
+   "reason": "range"
+  },
+  {
+   "operator": "GLO",
+   "pair": [
+    "SBGR",
+    "MMUN"
+   ],
+   "distance_nm": 3565,
+   "reason": "range"
+  },
+  {
+   "operator": "GLO",
+   "pair": [
+    "SBGR",
+    "SBRJ"
+   ],
+   "distance_nm": 185,
+   "reason": "runway"
+  },
+  {
+   "operator": "GLO",
+   "pair": [
+    "SBSP",
+    "SBRJ"
+   ],
+   "distance_nm": 197,
+   "reason": "runway"
+  },
+  {
+   "operator": "FDX",
+   "pair": [
+    "KMEM",
+    "EGSS"
+   ],
+   "distance_nm": 3798,
+   "reason": "runway"
+  },
+  {
+   "operator": "FDX",
+   "pair": [
+    "KMEM",
+    "OMDB"
+   ],
+   "distance_nm": 6686,
+   "reason": "range"
+  },
+  {
+   "operator": "FDX",
+   "pair": [
+    "PANC",
+    "WSSS"
+   ],
+   "distance_nm": 5791,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "KSDF",
+    "OMDB"
+   ],
+   "distance_nm": 6415,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "PANC",
+    "RCTP"
+   ],
+   "distance_nm": 4060,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "PANC",
+    "VHHH"
+   ],
+   "distance_nm": 4408,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "PANC",
+    "ZGSZ"
+   ],
+   "distance_nm": 4394,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "ZGSZ",
+    "YSSY"
+   ],
+   "distance_nm": 4012,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "EDDK",
+    "VHHH"
+   ],
+   "distance_nm": 4969,
+   "reason": "range"
+  },
+  {
+   "operator": "UPS",
+   "pair": [
+    "EDDK",
+    "ZGSZ"
+   ],
+   "distance_nm": 4950,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "FAOR"
+   ],
+   "distance_nm": 4699,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "KIAH"
+   ],
+   "distance_nm": 4469,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "KLAX"
+   ],
+   "distance_nm": 4990,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "KMIA"
+   ],
+   "distance_nm": 4111,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "KSEA"
+   ],
+   "distance_nm": 4397,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "MMMX"
+   ],
+   "distance_nm": 5085,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "PANC"
+   ],
+   "distance_nm": 4056,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "RCTP"
+   ],
+   "distance_nm": 5146,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "RKSI"
+   ],
+   "distance_nm": 4695,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "SBKP"
+   ],
+   "distance_nm": 5203,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "SEQM"
+   ],
+   "distance_nm": 5198,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "SKBO"
+   ],
+   "distance_nm": 4814,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "VHHH"
+   ],
+   "distance_nm": 5035,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "VTBS"
+   ],
+   "distance_nm": 4954,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "VVNB"
+   ],
+   "distance_nm": 4798,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "VVTS"
+   ],
+   "distance_nm": 5308,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "WMKK"
+   ],
+   "distance_nm": 5491,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "WSSS"
+   ],
+   "distance_nm": 5644,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "ZHCC"
+   ],
+   "distance_nm": 4463,
+   "reason": "range"
+  },
+  {
+   "operator": "CLX",
+   "pair": [
+    "ELLX",
+    "ZSPD"
+   ],
+   "distance_nm": 4870,
+   "reason": "range"
+  },
+  {
+   "operator": "GTI",
+   "pair": [
+    "VHHH",
+    "EHAM"
+   ],
+   "distance_nm": 5008,
+   "reason": "range"
+  },
+  {
+   "operator": "GTI",
+   "pair": [
+    "EDDF",
+    "VHHH"
+   ],
+   "distance_nm": 4943,
+   "reason": "range"
+  }
+ ],
+ "excluded_note": "Pairs authored in the estimated network but left out because no aircraft in the operator's modelled fleet passes the range (distance x 1.1) or runway screen. Typical causes: ultra-long-range sub-variants and payload-limited freighter legs that are not modelled, and short-runway airports needing special performance approval.",
  "networks": {
   "HVN": {
    "VVTS": [
@@ -394,8 +1000,7 @@
     "WADD",
     "WMKK",
     "WSSS",
-    "YMML",
-    "YSSY"
+    "YMML"
    ],
    "VVNB": [
     "RCTP",
@@ -423,9 +1028,6 @@
     "EKCH",
     "FACT",
     "FAOR",
-    "KEWR",
-    "KJFK",
-    "KLAX",
     "KSEA",
     "KSFO",
     "LEBL",
@@ -680,7 +1282,6 @@
    "RPLL": [
     "CYVR",
     "CYYZ",
-    "KJFK",
     "KLAX",
     "KSFO",
     "OERK",
@@ -1043,7 +1644,6 @@
     "VCBI",
     "VDPP",
     "VGHS",
-    "VHHH",
     "VIDP",
     "VLVT",
     "VNKT",
@@ -1251,7 +1851,6 @@
     "EGCC",
     "EGKK",
     "EGLL",
-    "EGPH",
     "EGSS",
     "EHAM",
     "EIDW",
@@ -1544,7 +2143,6 @@
     "HKJK",
     "KIAD",
     "KJFK",
-    "KLAX",
     "LEBL",
     "LEMD",
     "LFPG",
@@ -1696,8 +2294,6 @@
     "WIII",
     "WMKK",
     "WSSS",
-    "YMML",
-    "YSSY",
     "ZBAA",
     "ZGGG",
     "ZSPD"
@@ -2437,7 +3033,6 @@
     "EKCH",
     "ESSA",
     "FACT",
-    "FAOR",
     "KATL",
     "KAUS",
     "KBNA",
@@ -2557,8 +3152,6 @@
     "RKSI",
     "RPLL",
     "VHHH",
-    "VOBL",
-    "WSSS",
     "YBBN",
     "YMML",
     "YSSY",
@@ -2590,8 +3183,7 @@
     "SCEL",
     "SEQM",
     "SKBO",
-    "SPJC",
-    "YSSY"
+    "SPJC"
    ],
    "KDEN": [
     "EDDF",
@@ -2660,7 +3252,6 @@
     "SCEL",
     "SKBO",
     "SPJC",
-    "YBBN",
     "ZSPD"
    ],
    "KMIA": [
@@ -2979,14 +3570,11 @@
    "YSSY": [
     "CYVR",
     "FAOR",
-    "KDFW",
     "KLAX",
     "KSFO",
     "NFFN",
     "NZAA",
     "NZCH",
-    "NZQN",
-    "NZWN",
     "PHNL",
     "RJTT",
     "RKSI",
@@ -3007,12 +3595,9 @@
     "YSCB"
    ],
    "YMML": [
-    "KDFW",
     "KLAX",
     "NZAA",
     "NZCH",
-    "NZQN",
-    "NZWN",
     "RJAA",
     "VHHH",
     "VIDP",
@@ -3025,10 +3610,7 @@
     "YSCB"
    ],
    "YPPH": [
-    "EGLL",
     "FAOR",
-    "LFPG",
-    "LIRF",
     "NZAA",
     "WSSS",
     "YBBN",
@@ -3047,14 +3629,11 @@
    "WSSS": [
     "EGLL"
    ],
-   "NZAA": [
-    "KJFK"
-   ]
+   "NZAA": []
   },
   "JST": {
    "YSSY": [
     "NZAA",
-    "NZQN",
     "PHNL",
     "RKSI",
     "VTSP",
@@ -3069,7 +3648,6 @@
    "YMML": [
     "NZAA",
     "NZCH",
-    "NZQN",
     "RJAA",
     "VTBS",
     "VTSP",
@@ -3093,9 +3671,7 @@
    "NZAA": [
     "CYVR",
     "KIAH",
-    "KJFK",
     "KLAX",
-    "KORD",
     "KSFO",
     "NFFN",
     "NZCH",
@@ -3319,7 +3895,6 @@
     "SBGL",
     "SBPA",
     "SBRF",
-    "SBRJ",
     "SBSV",
     "SCEL",
     "SKBO",
@@ -3334,15 +3909,11 @@
     "SBGL",
     "SBPA",
     "SBRF",
-    "SBRJ",
     "SBSV"
    ]
   },
   "GLO": {
    "SBGR": [
-    "KMCO",
-    "KMIA",
-    "MMUN",
     "SABE",
     "SAEZ",
     "SBBR",
@@ -3352,7 +3923,6 @@
     "SBGL",
     "SBPA",
     "SBRF",
-    "SBRJ",
     "SBSV",
     "SCEL",
     "SKBO",
@@ -3364,7 +3934,6 @@
     "SBCT",
     "SBPA",
     "SBRF",
-    "SBRJ",
     "SBSV"
    ],
    "SBGL": [
@@ -3437,7 +4006,6 @@
    "KMEM": [
     "CYYZ",
     "EDDK",
-    "EGSS",
     "KATL",
     "KAUS",
     "KBNA",
@@ -3463,7 +4031,6 @@
     "KSLC",
     "LFPG",
     "MMMX",
-    "OMDB",
     "PANC"
    ],
    "PANC": [
@@ -3472,7 +4039,6 @@
     "RJBB",
     "RKSI",
     "VHHH",
-    "WSSS",
     "ZGGG",
     "ZSPD"
    ],
@@ -3483,7 +4049,6 @@
     "RJBB",
     "RKSI",
     "RPLL",
-    "VHHH",
     "VTBS",
     "VVNB",
     "VVTS",
@@ -3533,16 +4098,12 @@
     "KRDU",
     "KSEA",
     "KSLC",
-    "OMDB",
     "PANC"
    ],
    "PANC": [
-    "RCTP",
     "RJAA",
     "RJBB",
     "RKSI",
-    "VHHH",
-    "ZGSZ",
     "ZSPD"
    ],
    "ZGSZ": [
@@ -3552,12 +4113,10 @@
     "RJBB",
     "RKSI",
     "VABB",
-    "VHHH",
     "VIDP",
     "VTBS",
     "WMKK",
-    "WSSS",
-    "YSSY"
+    "WSSS"
    ],
    "EDDK": [
     "EGNX",
@@ -3568,42 +4127,20 @@
     "LFPG",
     "LTFM",
     "OMDB",
-    "VHHH",
-    "VIDP",
-    "ZGSZ"
+    "VIDP"
    ]
   },
   "CLX": {
    "ELLX": [
     "EGSS",
-    "FAOR",
     "HKJK",
     "KATL",
-    "KIAH",
     "KJFK",
-    "KLAX",
-    "KMIA",
     "KORD",
-    "KSEA",
-    "MMMX",
     "OBBI",
     "OKKK",
     "OMDB",
-    "PANC",
-    "RCTP",
-    "RKSI",
-    "SBKP",
-    "SEQM",
-    "SKBO",
-    "VABB",
-    "VHHH",
-    "VTBS",
-    "VVNB",
-    "VVTS",
-    "WMKK",
-    "WSSS",
-    "ZHCC",
-    "ZSPD"
+    "VABB"
    ]
   },
   "GTI": {
@@ -3629,15 +4166,13 @@
     "SPJC"
    ],
    "VHHH": [
-    "EHAM",
     "OMDB"
    ],
    "EDDF": [
     "KATL",
     "KJFK",
     "KORD",
-    "OMDB",
-    "VHHH"
+    "OMDB"
    ]
   }
  }

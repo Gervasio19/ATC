@@ -1,5 +1,5 @@
 #define AppName "ATC Simulator"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "ATC Simulator"
 #define AppExeName "ATC-Simulator.exe"
 #define BuildDir "..\dist\ATC-Simulator"
@@ -18,12 +18,12 @@ ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
 SetupIconFile=..\assets\atc-simulator.ico
 UninstallDisplayIcon={app}\{#AppExeName}
-OutputDir=..\dist\installer
+OutputDir=..
 OutputBaseFilename=ATC-Simulator-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion=0.2.0.0
 VersionInfoProductVersion={#AppVersion}
 VersionInfoProductName={#AppName}
 VersionInfoDescription=ATC Simulator Windows Installer

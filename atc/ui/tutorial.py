@@ -154,4 +154,5 @@ class TutorialCoach(QFrame):
     def reposition(self) -> None:
         radar = self.workstation.radar
         origin = radar.mapTo(self.workstation, radar.rect().topLeft())
-        self.move(origin.x() + max(8, (radar.width() - self.width()) // 2), origin.y() + 48)
+        self.move(origin.x() + max(8, radar.width() - self.width() - 14),
+                  origin.y() + max(8, radar.height() - self.height() - 34))

@@ -79,6 +79,8 @@ def stylesheet(name: str) -> str:
     QFrame#coach {{ background: {c['panel_alt']}; border: 2px solid {c['accent']}; border-radius: 10px; }}
     QFrame#card QLabel, QFrame#bar QLabel, QFrame#coach QLabel, QFrame#card QCheckBox, QFrame#card QRadioButton
         {{ background: transparent; }}
+    QWidget#plain {{ background: transparent; }}
+    QWidget#plain QLabel, QWidget#plain QCheckBox {{ background: transparent; }}
     QLabel#caption {{ color: {c['muted']}; font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
     QLabel#muted {{ color: {c['muted']}; }}
     QLabel#title {{ font-size: 30px; font-weight: 800; letter-spacing: 1px; color: {c['text']}; background: transparent; }}
@@ -101,6 +103,9 @@ def stylesheet(name: str) -> str:
     QPushButton#primary:disabled {{ background: {c['panel_alt']}; color: {c['muted']}; border-color: {c['border']}; }}
     QPushButton#danger {{ color: {c['danger']}; border-color: {c['danger']}; }}
     QPushButton#menu {{ text-align: left; padding: 12px 18px; font-size: 15px; font-weight: 600; }}
+    QPushButton#menuprimary {{ text-align: left; padding: 12px 18px; font-size: 15px; font-weight: 700;
+                  background: {c['accent']}; color: {c['accent_text']}; border-color: {c['accent']}; }}
+    QPushButton#menuprimary:hover {{ background: {c['text']}; }}
     QPushButton#option {{ text-align: left; padding: 10px 12px; }}
     QPushButton#option:checked {{ border: 2px solid {c['accent']}; background: {c['hover']}; }}
     QPushButton#strip {{ text-align: left; font-family: '{MONO}'; font-size: 12px; padding: 6px 8px; border-radius: 4px; }}

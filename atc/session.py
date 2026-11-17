@@ -177,6 +177,13 @@ class PositionSession(Simulation):
                 self._system("Session time complete. Open the debrief to review your shift.", "system")
                 break
 
+    def _profile_for(self, plane: Aircraft) -> dict:
+        """Aircraft descend faster in the upper airspace than the low-level planning figure."""
+        profile = super()._profile_for(plane)
+        if plane.altitude > 12000:
+            profile = {**profile, "descent_ft_min": profile["descent_ft_min"] * 1.5}
+        return profile
+
     def _move(self, plane: Aircraft) -> None:
         if plane.movement_domain == "SURFACE":
             if plane.phase == "TAKEOFF ROLL":
@@ -314,6 +321,11 @@ class PositionSession(Simulation):
     def _distance(self, plane: Aircraft) -> float:
         return math.hypot(plane.x, plane.y)
 
+    @staticmethod
+    def _outbound(plane: Aircraft) -> bool:
+        vx, vy = plane.velocity()
+        return plane.x * vx + plane.y * vy > 0
+
     def _coordinate(self) -> None:
         radius = self.area_radius
         for plane in list(self.aircraft):
@@ -357,6 +369,8 @@ class PositionSession(Simulation):
                     self._transfer(plane, plane.unit_to, kind="handoffs", missed=not self.rules["auto_transfer"])
                 elif self.rules["auto_transfer"] and distance <= TMA_RADIUS_NM + 2:
                     self._transfer(plane, plane.unit_to, kind="handoffs")
+            elif not self._outbound(plane):
+                continue        # still flying into the area from its entry point
             elif distance >= radius + 4:
                 self._transfer(plane, plane.unit_to, kind="handoffs", missed=not self.rules["auto_transfer"])
             elif self.rules["auto_transfer"] and distance >= radius - 8:
@@ -391,7 +405,9 @@ class PositionSession(Simulation):
                 if plane.altitude > plane.exit_altitude + 2000:
                     return "reached the terminal boundary too high"
             elif plane.exit_fix.startswith("X") and plane.exit_fix[1:].isdigit():
-                if angle_difference(bearing_to(0, 0, plane.x, plane.y), float(plane.exit_fix[1:])) > 15:
+                ux, uy = unit(float(plane.exit_fix[1:]))
+                radius = self.world.enroute_radius_nm
+                if math.hypot(plane.x - ux * radius, plane.y - uy * radius) > 30:
                     return f"left the area away from its exit point {plane.exit_fix}"
         return ""
 
@@ -464,7 +480,8 @@ class PositionSession(Simulation):
                     self._request(plane, "VECTORS", "request approach clearance.")
             elif self.position == "enroute" and plane.flow == "ARR":
                 to_boundary = distance - TMA_RADIUS_NM
-                needed = max(0.0, (plane.altitude - plane.exit_altitude) / 1000.0) * 3.2 + 8
+                rate = self._profile_for(plane)["descent_ft_min"]
+                needed = max(0.0, plane.altitude - plane.exit_altitude) / rate * plane.speed / 60.0 + 15
                 if plane.assigned_altitude > plane.exit_altitude + 2000 and 0 < to_boundary <= needed:
                     self._request(plane, f"ALT:{plane.exit_altitude}", "request descent.")
         if (self.position == "enroute" and self.rules["pilot_requests"] and now % 30 == 0
@@ -617,9 +634,10 @@ class PositionSession(Simulation):
         weights = self._kind_weights()
         if not weights:
             raise RuntimeError(f"No eligible route data for {self.config.airport}.")
-        if kind is None:
+        automatic = kind is None
+        if automatic:
             kind = rng.choices(list(weights), weights=list(weights.values()), k=1)[0]
-        if self.position == "tower" and prefill is None:
+        if self.position == "tower" and prefill is None and automatic:
             # One runway: keep arrivals apart and only add a departure when a stand is free.
             if kind == "arrival" and self.elapsed_seconds - self.last_arrival_spawn < self.rules["arrival_spacing_s"]:
                 kind = "departure"
@@ -627,7 +645,7 @@ class PositionSession(Simulation):
                 kind = "arrival"
                 if self.elapsed_seconds - self.last_arrival_spawn < self.rules["arrival_spacing_s"]:
                     return None
-        if self.position == "approach" and kind == "departure" and prefill is None:
+        if self.position == "approach" and kind == "departure" and prefill is None and automatic:
             if self.elapsed_seconds - self.last_departure_spawn < 80:
                 kind = "arrival"
         choice = self.traffic.choose(rng, kind)
@@ -687,7 +705,7 @@ class PositionSession(Simulation):
 
     def _spawn_tower_arrival(self, rng, option, variant, prefill) -> Aircraft | None:
         runway = self.active_runways[0]
-        distance = 11.0 if prefill is None else 5.0 + prefill * 9.0
+        distance = 9.5 if prefill is None else 4.0 + prefill * 6.0
         for other in self.aircraft:
             if other.established and other.approach_runway == runway:
                 along, _ = self.world.final_geometry(runway, other.x, other.y)
@@ -1053,7 +1071,7 @@ class PositionSession(Simulation):
         elif plane.flow == "ARR":
             if distance > TMA_RADIUS_NM + 22:
                 raise ValueError(f"{callsign} is too far from the terminal boundary to hand to Approach.")
-        elif distance < self.area_radius - 35:
+        elif distance < self.area_radius - 35 or not self._outbound(plane):
             raise ValueError(f"{callsign} is too far from the boundary to hand off.")
         self._transfer(plane, plane.unit_to, kind="handoffs", manual=True)
         return f"{plane.spoken_callsign}, contact {plane.unit_to}, good day."

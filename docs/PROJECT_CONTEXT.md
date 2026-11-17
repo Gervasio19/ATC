@@ -1,5 +1,19 @@
 # Project Context
 
+## Current state (version 0.2.0, 2026-11-17)
+
+- The application starts on a main menu. A session is configured in the setup screen (game mode, operational position, airport or sector, difficulty, traffic density, weather, time of day, length, seed, advanced overrides) and then played in a position-specific workstation.
+- Three operational positions are playable on 15 hubs: Airport/Tower, Approach/Departure and En-route/FIR. Each has its own radar scope, traffic generation, aircraft ownership, command set, transfers, objectives and scoring. A session cannot change position; a new session is started from the menu.
+- `atc/simulation.py` remains the Qt-free core (motion, clearances, conflict prediction, readbacks, legacy authored VVTS scenarios). `atc/session.py` adds `PositionSession` on top of it; `atc/config.py` resolves setup choices into rules from `data/gameplay_profiles.json`.
+- Content: 72 aircraft variants, 55 airlines, 395 fleet rows and estimated route networks. Six airlines have cited fleet data; the rest are labelled estimates. `tools/author_estimated_content.py` is the editable source of the estimated layer.
+- Audio: generated alert tones and text-to-speech pilot transmissions through `atc/audio.py`. The spoken audio is synthetic.
+- Settings (theme, display, audio, last setup, tutorial state) and the autosave are stored in `%APPDATA%\ATC Simulator`.
+- Save schema 13; schemas 1–12 (legacy scenarios) still load and open in the new workstation.
+- Release: PyInstaller onedir + Inno Setup; the installer is written to `ATC-Simulator-Setup.exe` in the project's main folder (ignored by Git), not under `dist`.
+- Product decisions taken with the Product Owner on 2026-11-16: playable hubs include VVTS and VVNB plus other world hubs, each with Tower, Approach/Departure and its FIR area; estimated fleets and routes are acceptable when labelled; radio audio uses the built-in Windows voices plus tones.
+
+The sections below record earlier increments.
+
 ## Confirmed product requirements
 
 - PC game with a Windows `.exe` release target.

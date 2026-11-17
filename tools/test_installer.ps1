@@ -27,11 +27,21 @@ try {
             throw "External user data changed during $Step."
         }
     }
+    # Installed-copy self-test: menu, three positions and the audio stack from the installed files.
+    $SelfTestReport = Join-Path $TestRoot "self-test.json"
+    $env:ATC_SIMULATOR_HOME = Join-Path $TestRoot "Profile"
+    $SelfTest = Start-Process -FilePath (Join-Path $InstallDir "ATC-Simulator.exe") -ArgumentList @("--self-test", "`"$SelfTestReport`"") -PassThru -Wait
+    if (-not (Test-Path -LiteralPath $SelfTestReport)) { throw "Installed application produced no self-test report (exit $($SelfTest.ExitCode))." }
+    $Report = Get-Content -LiteralPath $SelfTestReport -Raw | ConvertFrom-Json
+    if (-not $Report.ok) { throw "Installed application self-test failed: $($Report.error)" }
+    Write-Host ("Installed self-test ok: tones loaded {0}, tone playback started {1}, voice {2}, speech started {3}" -f $Report.tone_files_loaded.Count, $Report.tone_playback_started, $Report.audio.voice, $Report.speech_started)
+
     $App = Start-Process -FilePath (Join-Path $InstallDir "ATC-Simulator.exe") -PassThru -WindowStyle Hidden
     Start-Sleep -Seconds 5
     if ($App.HasExited) { throw "Installed application exited during the 5-second launch check ($($App.ExitCode))." }
     Stop-Process -Id $App.Id -Force
 
+    Remove-Item Env:\ATC_SIMULATOR_HOME -ErrorAction SilentlyContinue
     $Uninstaller = Join-Path $InstallDir "unins000.exe"
     if (-not (Test-Path -LiteralPath $Uninstaller -PathType Leaf)) { throw "Uninstaller was not installed." }
     $Removal = Start-Process -FilePath $Uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru -Wait -WindowStyle Hidden

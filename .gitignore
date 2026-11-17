@@ -5,3 +5,4 @@ build/
 dist/
 *.spec
 .pytest_cache/
+ATC-Simulator-Setup.exe

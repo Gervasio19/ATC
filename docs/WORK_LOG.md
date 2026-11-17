@@ -1,5 +1,23 @@
 # Work Log
 
+## 2026-11-17 — Installer location moved to the project's main folder
+
+- `build_release.ps1` now compiles the installer directly to `ATC-Simulator-Setup.exe` in the project's main folder and removes any `dist\installer` copy; `-OutputDirectory` still selects another location. `installer/ATC-Simulator.iss` uses the same default. The file is listed in `.gitignore`.
+- This replaces the `E:\ATC` destination described in the entry below.
+
+## 2026-11-17 — Version 0.2.0: UI redesign, operational positions, audio, content expansion
+
+- Replaced the single-screen prototype UI with a menu-driven application: main menu, session setup, settings, help, about and a position-specific workstation (`atc/ui/` package). Added a 12-step guided tutorial and 12 in-game help topics.
+- Added `SessionConfig` and `PositionSession`: game mode, difficulty, density, weather, time of day, duration and advanced overrides are resolved into simulation rules; Tower, Approach/Departure and En-route have their own traffic, ownership, commands, transfers, objectives and scoring on 15 hubs built from OurAirports runway data.
+- Rewrote the radar with three complete themes, de-cluttered data blocks, conflict rendering, panning and cursor-anchored zoom in whole-NM steps (`RANGE 40 NM · 100%`).
+- Added the audio system: generated alert tones, text-to-speech pilot transmissions, priority queueing and audio settings. Added a reviewable communications panel with "reply needed" highlighting.
+- Expanded content to 72 aircraft variants, 55 airlines, 395 fleet rows (363 labelled estimates) and estimated route networks with 2,899 pairs; added `tools/author_estimated_content.py` as their editable source. 67 authored pairs are excluded and recorded because no modelled aircraft passes range or runway screening.
+- Fixes found by the new tests: runway surface spellings such as `ASPH` were rejected by the compatibility screen (Delhi had no usable runway); altitude clearances read "80 thousand feet"; en-route aircraft offered just outside the boundary were transferred out immediately; airlines with both passenger and freighter aircraft ignored the night cargo factor; two implausibly short cargo/passenger pairs near Hong Kong were removed.
+- Save schema 13 persists the session configuration, statistics and per-aircraft control state; schemas 1–12 still load. Autosave on leaving a session provides *Continue* on the main menu.
+- Release pipeline: `build_release.ps1` now writes the installer to `E:\ATC\ATC-Simulator-Setup.exe` (`-OutputDirectory` to change), fails clearly when the destination is unavailable, runs a packaged `--self-test` and verifies the copied file by hash.
+- Validation: 130 tests / 1,045 subtests pass (`unittest` and `pytest`). Release build passed; installer 44,999,493 bytes at `E:\ATC\ATC-Simulator-Setup.exe`. Packaged self-test: main menu shown, three positions started, 10 tone files loaded, tone playback and speech started. Installer smoke test passed silent install, upgrade, installed-copy self-test, launch and uninstall with an external save preserved.
+- Not verified: nobody listened to the audio or played a session by hand; the interactive installer wizard and shortcuts were not inspected. See `docs/reports/2026-11-17-ui-content-audio-positions.md`.
+
 ## 2026-11-16 — Route-level fleet constraints and traffic diversity
 
 - Re-reviewed the route catalog and removed two VietJet HAN–DAD records whose cited source only supported SGN–DAD. Replaced them with documented VietJet SGN–SIN/SIN–SGN services and added Emirates OMDB–VVTS/VVTS–OMDB service.

@@ -270,7 +270,7 @@ NETWORKS = {
                     "ZSHC ZLXY VIDP VABB OMDB OERK LTFM EGLL EGKK EDDF EDDM LFPG EHAM LSZH LOWW LIRF LIMC LEMD LEBL "
                     "ESSA EKCH EPWA LHBP LGAV KJFK KIAD KLAX KSFO CYVR CYUL YSSY YMML NZAA FAOR VYYY"},
     "CSN": {
-        "ZGGG": "VVTS VVNB VVDN WSSS VTBS VTSP WMKK WMKP WIII WADD RPLL VHHH RCTP RKSI RJTT RJAA RJBB ZBAD ZSPD ZSSS "
+        "ZGGG": "VVTS VVNB VVDN WSSS VTBS VTSP WMKK WMKP WIII WADD RPLL RCTP RKSI RJTT RJAA RJBB ZBAD ZSPD ZSSS "
                 "ZPPP ZSHC ZLXY ZHHH VIDP VGHS VNKT VCBI VRMM OMDB OERK OTHH LTFM EGLL EDDF LFPG EHAM LIRF KJFK KLAX "
                 "KSFO CYVR CYYZ YSSY YMML YBBN YPPH YPAD NZAA NZCH HKJK VDPP VLVT VYYY",
         "ZGSZ": "VVTS VVNB WSSS VTBS WMKK ZBAD",
@@ -462,14 +462,14 @@ NETWORKS = {
         "KMEM": "KATL KJFK KEWR KBOS KIAD KMIA KMCO KORD KDFW KIAH KDEN KLAX KSFO KSEA KPHX KMSP KDTW KCLT KBNA KRDU "
                 "KMSY KAUS KSLC PANC CYYZ MMMX EGSS LFPG EDDK OMDB",
         "PANC": "RJAA RJBB RKSI ZSPD ZGGG VHHH RCTP WSSS",
-        "ZGGG": "VVTS VVNB WSSS VTBS WMKK WIII RPLL VHHH RCTP RKSI RJAA RJBB YSSY OMDB",
+        "ZGGG": "VVTS VVNB WSSS VTBS WMKK WIII RPLL RCTP RKSI RJAA RJBB YSSY OMDB",
         "LFPG": "EGSS EDDK EDDF LEMD LIMC OMDB", "OMDB": "VABB VIDP WSSS EDDK",
     },
     "UPS": {
         "KSDF": "KATL KJFK KEWR KBOS KPHL KMIA KMCO KORD KDFW KIAH KDEN KLAX KSEA KPHX KMSP KDTW KCLT KBNA KRDU KMSY "
                 "KAUS KSLC PANC CYYZ EDDK OMDB",
         "PANC": "RJAA RJBB RKSI ZSPD ZGSZ VHHH RCTP",
-        "ZGSZ": "WSSS VTBS WMKK VHHH RCTP RKSI RJAA RJBB OMDB VIDP VABB YSSY",
+        "ZGSZ": "WSSS VTBS WMKK RCTP RKSI RJAA RJBB OMDB VIDP VABB YSSY",
         "EDDK": "KPHL KEWR OMDB VHHH ZGSZ EGNX LFPG LEMD EPWA LTFM VIDP",
     },
     "CLX": {"ELLX": "VVNB VVTS WSSS VTBS WMKK VHHH RCTP RKSI ZSPD ZHCC OMDB OBBI OKKK KJFK KATL KORD KIAH KLAX KMIA "
@@ -515,6 +515,50 @@ HUBS = [
     ("FAOR", "Johannesburg", "Johannesburg", "Johannesburg", "Johannesburg FIR (FAJA)", 150),
     ("SBGR", "Sao Paulo", "Guarulhos", "Sao Paulo", "Sao Paulo en-route area", 150),
 ]
+
+
+def screen_networks(variants: dict, assignments: list[dict]) -> tuple[dict, list[dict]]:
+    """Keep only pairs that at least one aircraft of the operator's fleet can plausibly fly."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from atc.aviation_data import AirportDatabase, great_circle_nm
+    from atc.traffic import RANGE_MARGIN, runway_screen
+
+    database = AirportDatabase()
+    airports: dict[str, dict | None] = {}
+
+    def airport(code: str):
+        if code not in airports:
+            airports[code] = database.lookup(code)
+        return airports[code]
+
+    fleets: dict[str, list[dict]] = {}
+    for row in assignments:
+        if row["eligible_for_generation"] and row.get("count"):
+            fleets.setdefault(row["airline_icao"], []).append(variants[row["variant_id"]])
+    networks: dict[str, dict[str, list[str]]] = {}
+    excluded: list[dict] = []
+    for airline, bases in NETWORKS.items():
+        networks[airline] = {}
+        for base, text in bases.items():
+            kept = []
+            origin = airport(base)
+            assert origin is not None, base
+            for code in sorted(set(text.split()) - {base}):
+                destination = airport(code)
+                assert destination is not None, code
+                distance = great_circle_nm(origin["latitude"], origin["longitude"],
+                                           destination["latitude"], destination["longitude"])
+                in_range = [v for v in fleets.get(airline, []) if v["range_nm"] >= distance * RANGE_MARGIN]
+                capable = [v for v in in_range if v["category"] != "very_large"
+                           and runway_screen(v, origin, distance) and runway_screen(v, destination, distance)]
+                if capable:
+                    kept.append(code)
+                else:
+                    excluded.append({"operator": airline, "pair": [base, code], "distance_nm": round(distance),
+                                     "reason": "runway" if in_range else "range"})
+            networks[airline][base] = kept
+    return networks, excluded
 
 
 def main() -> None:
@@ -578,8 +622,7 @@ def main() -> None:
     fleet_path.write_text(f"{header},\n  \"assignments\": [\n{body}\n  ]\n}}\n", encoding="utf-8")
 
     # networks
-    networks = {airline: {base: sorted(set(dests.split()) - {base}) for base, dests in bases.items()}
-                for airline, bases in NETWORKS.items()}
+    networks, excluded = screen_networks(existing, fleets["assignments"])
     payload = {
         "schema_version": 1,
         "data_status": EST,
@@ -591,6 +634,11 @@ def main() -> None:
         "trunk_weights": [{"pair": list(pair), "weight": weight} for pair, weight in sorted(TRUNK_WEIGHTS.items())],
         "a380_capable_airports": A380_CAPABLE,
         "a380_note": "Estimated list of airports with regular A380 handling; used to gate very large aircraft.",
+        "excluded_pairs": excluded,
+        "excluded_note": ("Pairs authored in the estimated network but left out because no aircraft in the operator's "
+                          "modelled fleet passes the range (distance x 1.1) or runway screen. Typical causes: "
+                          "ultra-long-range sub-variants and payload-limited freighter legs that are not modelled, "
+                          "and short-runway airports needing special performance approval."),
         "networks": networks,
     }
     text = json.dumps(payload, ensure_ascii=False, indent=1)

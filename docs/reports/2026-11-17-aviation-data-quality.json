@@ -1,0 +1,1075 @@
+{
+  "generated_at": "2026-11-17",
+  "position_sessions": {
+    "network_operators": 54,
+    "network_pairs": 2899,
+    "excluded_pairs": 67,
+    "excluded_by_reason": {
+      "range": 54,
+      "runway": 13
+    },
+    "data_status": "estimated_public_knowledge",
+    "hubs": {
+      "VVTS": {
+        "tower": {
+          "route_options": {
+            "arrival": 71,
+            "departure": 71,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 11,
+          "top_airlines": {
+            "HVN": 17,
+            "VJC": 12,
+            "IGO": 1,
+            "CPA": 1,
+            "KAL": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 71,
+            "departure": 71,
+            "overflight": 0
+          },
+          "flights_sampled": 55,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 10,
+          "top_airlines": {
+            "VJC": 24,
+            "HVN": 20,
+            "CPA": 2,
+            "CSN": 2,
+            "EVA": 1
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 71,
+            "departure": 71,
+            "overflight": 90
+          },
+          "flights_sampled": 62,
+          "distinct_sessions": 3,
+          "airlines": 17,
+          "variants": 16,
+          "top_airlines": {
+            "VJC": 13,
+            "HVN": 12,
+            "MAS": 7,
+            "TGW": 7,
+            "CPA": 4
+          }
+        }
+      },
+      "VVNB": {
+        "tower": {
+          "route_options": {
+            "arrival": 68,
+            "departure": 68,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 8,
+          "top_airlines": {
+            "HVN": 14,
+            "VJC": 10,
+            "MAS": 3,
+            "IGO": 3,
+            "CPA": 2
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 68,
+            "departure": 68,
+            "overflight": 0
+          },
+          "flights_sampled": 57,
+          "distinct_sessions": 3,
+          "airlines": 13,
+          "variants": 12,
+          "top_airlines": {
+            "HVN": 24,
+            "VJC": 8,
+            "PAL": 5,
+            "CSN": 5,
+            "IGO": 3
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 68,
+            "departure": 68,
+            "overflight": 68
+          },
+          "flights_sampled": 67,
+          "distinct_sessions": 3,
+          "airlines": 18,
+          "variants": 14,
+          "top_airlines": {
+            "HVN": 20,
+            "CPA": 10,
+            "VJC": 9,
+            "CSN": 5,
+            "THA": 4
+          }
+        }
+      },
+      "WSSS": {
+        "tower": {
+          "route_options": {
+            "arrival": 127,
+            "departure": 127,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 10,
+          "variants": 13,
+          "top_airlines": {
+            "SIA": 15,
+            "TGW": 13,
+            "VJC": 2,
+            "IGO": 2,
+            "MAS": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 127,
+            "departure": 127,
+            "overflight": 0
+          },
+          "flights_sampled": 52,
+          "distinct_sessions": 3,
+          "airlines": 16,
+          "variants": 16,
+          "top_airlines": {
+            "SIA": 18,
+            "TGW": 14,
+            "HVN": 4,
+            "CSN": 3,
+            "THA": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 127,
+            "departure": 127,
+            "overflight": 16
+          },
+          "flights_sampled": 63,
+          "distinct_sessions": 3,
+          "airlines": 16,
+          "variants": 14,
+          "top_airlines": {
+            "SIA": 17,
+            "THA": 13,
+            "GIA": 6,
+            "TGW": 6,
+            "JST": 4
+          }
+        }
+      },
+      "VTBS": {
+        "tower": {
+          "route_options": {
+            "arrival": 94,
+            "departure": 94,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 16,
+          "variants": 16,
+          "top_airlines": {
+            "THA": 13,
+            "SVA": 3,
+            "UAL": 3,
+            "FDX": 3,
+            "UPS": 2
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 94,
+            "departure": 94,
+            "overflight": 0
+          },
+          "flights_sampled": 55,
+          "distinct_sessions": 3,
+          "airlines": 17,
+          "variants": 16,
+          "top_airlines": {
+            "THA": 30,
+            "CSN": 4,
+            "UAL": 4,
+            "HVN": 2,
+            "TGW": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 94,
+            "departure": 94,
+            "overflight": 24
+          },
+          "flights_sampled": 65,
+          "distinct_sessions": 3,
+          "airlines": 19,
+          "variants": 18,
+          "top_airlines": {
+            "THA": 23,
+            "UAE": 8,
+            "CSN": 4,
+            "IGO": 4,
+            "TGW": 4
+          }
+        }
+      },
+      "VHHH": {
+        "tower": {
+          "route_options": {
+            "arrival": 111,
+            "departure": 111,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 15,
+          "top_airlines": {
+            "CPA": 26,
+            "UAL": 2,
+            "MAS": 2,
+            "QFA": 1,
+            "QTR": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 111,
+            "departure": 111,
+            "overflight": 0
+          },
+          "flights_sampled": 55,
+          "distinct_sessions": 3,
+          "airlines": 17,
+          "variants": 19,
+          "top_airlines": {
+            "CPA": 30,
+            "UAE": 4,
+            "UAL": 3,
+            "CCA": 2,
+            "SIA": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 111,
+            "departure": 111,
+            "overflight": 64
+          },
+          "flights_sampled": 66,
+          "distinct_sessions": 3,
+          "airlines": 16,
+          "variants": 18,
+          "top_airlines": {
+            "CPA": 23,
+            "THA": 7,
+            "KAL": 5,
+            "JAL": 5,
+            "VJC": 4
+          }
+        }
+      },
+      "RJTT": {
+        "tower": {
+          "route_options": {
+            "arrival": 96,
+            "departure": 96,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 7,
+          "variants": 11,
+          "top_airlines": {
+            "ANA": 22,
+            "JAL": 7,
+            "AFR": 3,
+            "CSN": 2,
+            "CCA": 2
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 96,
+            "departure": 96,
+            "overflight": 0
+          },
+          "flights_sampled": 55,
+          "distinct_sessions": 3,
+          "airlines": 10,
+          "variants": 15,
+          "top_airlines": {
+            "JAL": 21,
+            "ANA": 21,
+            "CCA": 4,
+            "UAL": 2,
+            "AAL": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 96,
+            "departure": 96,
+            "overflight": 12
+          },
+          "flights_sampled": 64,
+          "distinct_sessions": 3,
+          "airlines": 13,
+          "variants": 16,
+          "top_airlines": {
+            "ANA": 18,
+            "JAL": 18,
+            "ACA": 6,
+            "UAL": 5,
+            "SIA": 4
+          }
+        }
+      },
+      "VIDP": {
+        "tower": {
+          "route_options": {
+            "arrival": 101,
+            "departure": 101,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 13,
+          "top_airlines": {
+            "AIC": 18,
+            "IGO": 9,
+            "ACA": 2,
+            "SVA": 2,
+            "FDX": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 101,
+            "departure": 101,
+            "overflight": 0
+          },
+          "flights_sampled": 56,
+          "distinct_sessions": 3,
+          "airlines": 9,
+          "variants": 12,
+          "top_airlines": {
+            "AIC": 27,
+            "IGO": 22,
+            "QTR": 1,
+            "FDX": 1,
+            "UAL": 1
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 101,
+            "departure": 101,
+            "overflight": 80
+          },
+          "flights_sampled": 67,
+          "distinct_sessions": 3,
+          "airlines": 20,
+          "variants": 15,
+          "top_airlines": {
+            "AIC": 21,
+            "IGO": 9,
+            "CSN": 6,
+            "TGW": 4,
+            "SIA": 3
+          }
+        }
+      },
+      "OMDB": {
+        "tower": {
+          "route_options": {
+            "arrival": 140,
+            "departure": 140,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 9,
+          "variants": 11,
+          "top_airlines": {
+            "UAE": 28,
+            "FDX": 2,
+            "BAW": 2,
+            "AFR": 1,
+            "AIC": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 140,
+            "departure": 140,
+            "overflight": 0
+          },
+          "flights_sampled": 56,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 12,
+          "top_airlines": {
+            "UAE": 39,
+            "FDX": 4,
+            "IGO": 3,
+            "SWR": 2,
+            "AFR": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 140,
+            "departure": 140,
+            "overflight": 116
+          },
+          "flights_sampled": 67,
+          "distinct_sessions": 3,
+          "airlines": 13,
+          "variants": 16,
+          "top_airlines": {
+            "UAE": 27,
+            "QTR": 21,
+            "SVA": 5,
+            "IGO": 4,
+            "AIC": 2
+          }
+        }
+      },
+      "EGLL": {
+        "tower": {
+          "route_options": {
+            "arrival": 143,
+            "departure": 143,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 13,
+          "variants": 13,
+          "top_airlines": {
+            "BAW": 24,
+            "AAL": 3,
+            "ETH": 1,
+            "ACA": 1,
+            "SWR": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 143,
+            "departure": 143,
+            "overflight": 0
+          },
+          "flights_sampled": 55,
+          "distinct_sessions": 3,
+          "airlines": 13,
+          "variants": 14,
+          "top_airlines": {
+            "BAW": 36,
+            "SWR": 3,
+            "AAL": 3,
+            "TAM": 2,
+            "UAL": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 143,
+            "departure": 143,
+            "overflight": 226
+          },
+          "flights_sampled": 67,
+          "distinct_sessions": 3,
+          "airlines": 14,
+          "variants": 20,
+          "top_airlines": {
+            "BAW": 24,
+            "UAL": 8,
+            "RYR": 7,
+            "SWR": 6,
+            "THY": 4
+          }
+        }
+      },
+      "EDDF": {
+        "tower": {
+          "route_options": {
+            "arrival": 126,
+            "departure": 126,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 7,
+          "variants": 19,
+          "top_airlines": {
+            "DLH": 26,
+            "UAL": 3,
+            "AFR": 2,
+            "FDX": 2,
+            "QTR": 2
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 126,
+            "departure": 126,
+            "overflight": 0
+          },
+          "flights_sampled": 56,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 16,
+          "top_airlines": {
+            "DLH": 43,
+            "UAL": 2,
+            "KLM": 2,
+            "THY": 2,
+            "ETD": 1
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 126,
+            "departure": 126,
+            "overflight": 242
+          },
+          "flights_sampled": 64,
+          "distinct_sessions": 3,
+          "airlines": 18,
+          "variants": 19,
+          "top_airlines": {
+            "DLH": 27,
+            "KLM": 5,
+            "BAW": 4,
+            "AFR": 4,
+            "RYR": 3
+          }
+        }
+      },
+      "KJFK": {
+        "tower": {
+          "route_options": {
+            "arrival": 144,
+            "departure": 144,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 6,
+          "variants": 16,
+          "top_airlines": {
+            "DAL": 15,
+            "JBU": 11,
+            "AAL": 9,
+            "DLH": 1,
+            "GTI": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 144,
+            "departure": 144,
+            "overflight": 0
+          },
+          "flights_sampled": 54,
+          "distinct_sessions": 3,
+          "airlines": 9,
+          "variants": 22,
+          "top_airlines": {
+            "DAL": 21,
+            "JBU": 14,
+            "AAL": 13,
+            "TAM": 1,
+            "AIC": 1
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 144,
+            "departure": 144,
+            "overflight": 78
+          },
+          "flights_sampled": 64,
+          "distinct_sessions": 3,
+          "airlines": 12,
+          "variants": 23,
+          "top_airlines": {
+            "DAL": 23,
+            "AAL": 16,
+            "JBU": 11,
+            "KLM": 3,
+            "AFR": 2
+          }
+        }
+      },
+      "KATL": {
+        "tower": {
+          "route_options": {
+            "arrival": 129,
+            "departure": 129,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 6,
+          "variants": 15,
+          "top_airlines": {
+            "DAL": 19,
+            "SWA": 9,
+            "AAL": 4,
+            "SKW": 3,
+            "UAL": 2
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 129,
+            "departure": 129,
+            "overflight": 0
+          },
+          "flights_sampled": 55,
+          "distinct_sessions": 3,
+          "airlines": 9,
+          "variants": 19,
+          "top_airlines": {
+            "DAL": 32,
+            "SWA": 8,
+            "SKW": 5,
+            "AAL": 3,
+            "UPS": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 129,
+            "departure": 129,
+            "overflight": 48
+          },
+          "flights_sampled": 66,
+          "distinct_sessions": 3,
+          "airlines": 16,
+          "variants": 30,
+          "top_airlines": {
+            "DAL": 17,
+            "UAL": 11,
+            "SWA": 7,
+            "UPS": 5,
+            "SKW": 4
+          }
+        }
+      },
+      "YSSY": {
+        "tower": {
+          "route_options": {
+            "arrival": 66,
+            "departure": 66,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 8,
+          "variants": 10,
+          "top_airlines": {
+            "JST": 16,
+            "QFA": 15,
+            "ANZ": 2,
+            "MAS": 1,
+            "BAW": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 66,
+            "departure": 66,
+            "overflight": 0
+          },
+          "flights_sampled": 56,
+          "distinct_sessions": 3,
+          "airlines": 15,
+          "variants": 14,
+          "top_airlines": {
+            "QFA": 28,
+            "JST": 11,
+            "GIA": 3,
+            "ANZ": 3,
+            "UAL": 1
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 66,
+            "departure": 66,
+            "overflight": 16
+          },
+          "flights_sampled": 65,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 12,
+          "top_airlines": {
+            "QFA": 27,
+            "JST": 22,
+            "UAL": 4,
+            "UAE": 3,
+            "ANZ": 2
+          }
+        }
+      },
+      "FAOR": {
+        "tower": {
+          "route_options": {
+            "arrival": 36,
+            "departure": 36,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 12,
+          "variants": 9,
+          "top_airlines": {
+            "SAA": 24,
+            "QTR": 3,
+            "SVA": 2,
+            "DAL": 1,
+            "KLM": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 36,
+            "departure": 36,
+            "overflight": 0
+          },
+          "flights_sampled": 57,
+          "distinct_sessions": 3,
+          "airlines": 10,
+          "variants": 14,
+          "top_airlines": {
+            "SAA": 38,
+            "KQA": 5,
+            "QFA": 3,
+            "CPA": 2,
+            "DLH": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 36,
+            "departure": 36,
+            "overflight": 0
+          },
+          "flights_sampled": 65,
+          "distinct_sessions": 3,
+          "airlines": 14,
+          "variants": 12,
+          "top_airlines": {
+            "SAA": 42,
+            "DLH": 4,
+            "UAE": 4,
+            "TAM": 3,
+            "ETD": 2
+          }
+        }
+      },
+      "SBGR": {
+        "tower": {
+          "route_options": {
+            "arrival": 73,
+            "departure": 73,
+            "overflight": 0
+          },
+          "flights_sampled": 38,
+          "distinct_sessions": 3,
+          "airlines": 9,
+          "variants": 15,
+          "top_airlines": {
+            "GLO": 13,
+            "TAM": 11,
+            "AZU": 7,
+            "SWR": 2,
+            "DAL": 1
+          }
+        },
+        "approach": {
+          "route_options": {
+            "arrival": 73,
+            "departure": 73,
+            "overflight": 0
+          },
+          "flights_sampled": 53,
+          "distinct_sessions": 3,
+          "airlines": 9,
+          "variants": 16,
+          "top_airlines": {
+            "GLO": 20,
+            "TAM": 19,
+            "AZU": 6,
+            "AVA": 2,
+            "SAA": 2
+          }
+        },
+        "enroute": {
+          "route_options": {
+            "arrival": 73,
+            "departure": 73,
+            "overflight": 4
+          },
+          "flights_sampled": 65,
+          "distinct_sessions": 3,
+          "airlines": 11,
+          "variants": 17,
+          "top_airlines": {
+            "TAM": 22,
+            "SWR": 12,
+            "GLO": 12,
+            "AZU": 5,
+            "UAL": 3
+          }
+        }
+      }
+    },
+    "airlines_generated": 53,
+    "variants_generated": 50,
+    "seeds_per_position": 3
+  },
+  "aircraft": {
+    "variant_count": 72,
+    "manufacturers": 13,
+    "families": 31,
+    "categories": {
+      "business_jet": 3,
+      "cargo": 11,
+      "general_aviation": 1,
+      "narrowbody": 19,
+      "regional_jet": 10,
+      "regional_turboprop": 1,
+      "turboprop": 6,
+      "very_large": 1,
+      "widebody": 20
+    },
+    "performance_values_status": "estimated gameplay planning values; not dispatch data"
+  },
+  "airlines": {
+    "operator_count": 55,
+    "countries": 35,
+    "operators_by_country": {
+      "AE": 2,
+      "AU": 2,
+      "BR": 3,
+      "CA": 1,
+      "CH": 1,
+      "CN": 2,
+      "CO": 1,
+      "DE": 1,
+      "EG": 1,
+      "ET": 1,
+      "FR": 1,
+      "GB": 2,
+      "HK": 1,
+      "HU": 1,
+      "ID": 1,
+      "IE": 1,
+      "IN": 2,
+      "JP": 2,
+      "KE": 1,
+      "KR": 1,
+      "LU": 1,
+      "MT": 1,
+      "MY": 2,
+      "NL": 1,
+      "NZ": 1,
+      "PH": 2,
+      "QA": 1,
+      "SA": 1,
+      "SG": 2,
+      "TH": 1,
+      "TR": 1,
+      "TW": 1,
+      "US": 9,
+      "VN": 2,
+      "ZA": 1
+    },
+    "fleet_assignment_count": 395,
+    "generation_eligible_count": 391,
+    "generation_eligible_operators": 54,
+    "eligible_variants_by_operator": {
+      "AAL": 10,
+      "ACA": 9,
+      "AFR": 9,
+      "AIC": 9,
+      "ANA": 10,
+      "ANZ": 7,
+      "AVA": 4,
+      "AXM": 3,
+      "AZU": 7,
+      "BAW": 12,
+      "CCA": 15,
+      "CEB": 5,
+      "CLX": 2,
+      "CPA": 8,
+      "CSN": 16,
+      "DAL": 17,
+      "DLH": 13,
+      "ETD": 8,
+      "ETH": 11,
+      "EVA": 6,
+      "EZY": 4,
+      "FDX": 5,
+      "GIA": 5,
+      "GLO": 3,
+      "GTI": 4,
+      "HVN": 6,
+      "IGO": 5,
+      "JAL": 7,
+      "JBU": 4,
+      "JST": 4,
+      "KAL": 14,
+      "KLM": 9,
+      "KQA": 3,
+      "MAS": 6,
+      "MSR": 7,
+      "PAL": 5,
+      "QFA": 5,
+      "QTR": 12,
+      "RYR": 2,
+      "SAA": 3,
+      "SIA": 5,
+      "SKW": 3,
+      "SVA": 7,
+      "SWA": 3,
+      "SWR": 9,
+      "TAM": 7,
+      "TGW": 6,
+      "THA": 8,
+      "THY": 15,
+      "UAE": 4,
+      "UAL": 18,
+      "UPS": 6,
+      "VJC": 3,
+      "WZZ": 3
+    },
+    "estimated_assignment_count": 363,
+    "verified_or_reported_assignment_share": 0.071,
+    "invalid_eligible_assignments": [],
+    "generated_frequency": {
+      "HVN": 165,
+      "SIA": 74,
+      "THA": 152,
+      "UAE": 156,
+      "VJC": 253
+    }
+  },
+  "airports": {
+    "count": 86368,
+    "countries": 247,
+    "open_runways": 47359,
+    "top_20_country_counts": {
+      "US": 32709,
+      "BR": 8128,
+      "JP": 3748,
+      "CA": 3369,
+      "AU": 2795,
+      "MX": 2696,
+      "RU": 1849,
+      "FR": 1789,
+      "GB": 1612,
+      "DE": 1435,
+      "KR": 1427,
+      "IT": 1158,
+      "AR": 1009,
+      "VE": 899,
+      "PH": 856,
+      "CN": 789,
+      "CO": 738,
+      "ID": 731,
+      "ZA": 693,
+      "IN": 661
+    },
+    "type_distribution": {
+      "small_airport": 42798,
+      "heliport": 23289,
+      "closed": 13663,
+      "medium_airport": 4107,
+      "seaplane_base": 1274,
+      "large_airport": 1175,
+      "balloonport": 62
+    },
+    "source": "https://ourairports.com/data/",
+    "license": "Public domain (OurAirports)",
+    "quality": "community-contributed; not guaranteed accurate or fit for operational use"
+  },
+  "routes": {
+    "published_route_records": 14,
+    "operators": 5,
+    "airport_pairs": 5,
+    "eligible_route_records": 14,
+    "invalid_routes": []
+  },
+  "traffic_generation": {
+    "seeds_tested": 100,
+    "contacts_generated": 800,
+    "distinct_first_contact_compositions": 24,
+    "distinct_session_compositions": 100,
+    "repeated_session_compositions": 0,
+    "aircraft_family_frequency": {
+      "737 MAX": 10,
+      "777": 11,
+      "787": 43,
+      "A320": 520,
+      "A350": 216
+    },
+    "aircraft_variant_frequency": {
+      "A320-200": 191,
+      "A320neo": 3,
+      "A321-200": 178,
+      "A321neo": 148,
+      "A350-900": 216,
+      "B737-8": 10,
+      "B777-300ER": 11,
+      "B787-10": 28,
+      "B787-9": 15
+    },
+    "flight_category_frequency": {
+      "narrowbody": 530,
+      "widebody": 270
+    },
+    "airport_pair_frequency": {
+      "OMDB-VVTS": 156,
+      "VTBS-VVTS": 152,
+      "VVDN-VVTS": 164,
+      "VVNB-VVTS": 90,
+      "VVTS-WSSS": 238
+    },
+    "country_pair_frequency": {
+      "AE-VN": 156,
+      "SG-VN": 238,
+      "TH-VN": 152,
+      "VN": 254
+    },
+    "invalid_generated_contacts": 0,
+    "generation_rule": "Route choice is weighted by published daily frequency when available (unknown frequency defaults to neutral weight 1); aircraft variants are weighted by dated eligible fleet counts after route-range and airport-runway screening."
+  }
+}

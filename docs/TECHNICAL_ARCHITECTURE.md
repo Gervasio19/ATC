@@ -1,5 +1,55 @@
 # Technical Architecture
 
+## Architecture as of version 0.2.0
+
+### Layers
+
+| Layer | Modules | Notes |
+| --- | --- | --- |
+| Content | `data/*.json`, `data/aviation.sqlite3` | Airlines, aircraft, fleets, routes, networks, hubs, gameplay profiles. No code. |
+| Domain core | `atc/simulation.py`, `navigation.py`, `traffic_management.py`, `aviation_data.py` | Qt-free. Fixed one-second step, clearances, conflict prediction, readbacks, legacy scenarios. |
+| Session | `atc/config.py`, `world.py`, `traffic.py`, `session.py` | Qt-free. Setup choices to rules, hub geometry, route-network traffic, position logic and scoring. |
+| Services | `atc/persistence.py`, `settings.py`, `audio.py`, `viewmath.py` | Save/load, player settings, audio director (Qt-free) and Qt audio backend, zoom/contrast maths. |
+| Interface | `atc/ui/` | `main_window`, `pages` (menu, setup, settings, help, about), `workstation`, `radar`, `tutorial`, `theme`, `help_content`, `widgets`. |
+
+The interface calls validated commands on the simulation and reads state back; the simulation never imports Qt. Simulation-to-interface notifications are plain dictionaries drained with `drain_events()`.
+
+### Session configuration
+
+`SessionConfig` holds position, airport, mode, difficulty, density, seed, weather, time of day, duration and advanced overrides. `SessionConfig.rules()` merges the mode, difficulty, density and time-of-day entries of `data/gameplay_profiles.json` with the overrides into one dictionary (`auto_accept_handoff`, `auto_transfer`, separation, look-ahead, traffic target and rate, request/error/emergency rates and so on). `PositionSession` reads only that dictionary, so a rule can be tuned in data without code changes. The setup screen displays the same resolved values.
+
+### Positions
+
+`PositionSession(Simulation)` overrides airport loading, the tick loop and traffic generation, and adds commands. A position is described by a profile in `gameplay_profiles.json` (label, radar range, responsibilities, objectives) plus spawn builders named `_spawn_<position>_<kind>` and branches in `_coordinate` (offers and transfers), `commands_for`, `altitude_options` and `summary`. Adding a position such as Ground or Delivery means adding a profile, its spawn builders and its coordination rules.
+
+Aircraft carry a `control` state: `PENDING` (offered, not yet on frequency), `OWNED` or `RELEASED`. Commands are refused unless the aircraft is `OWNED`. The interface asks `commands_for(plane)` which controls to show.
+
+- Tower: surface phases `PARKED → TAXIING → HOLD SHORT → LINED UP → TAKEOFF ROLL`, then airborne and released at 2,500 ft; arrivals `APPROACH → FINAL → ROLLOUT → VACATED → TAXIING → AT GATE`. One aircraft may occupy the runway.
+- Approach: arrivals offered at 46 NM, forced onto frequency at 37 NM with a penalty; ILS capture when within 1 NM of the centreline, 2.5–24 NM out, within 60° of the course and not more than 2,500 ft above the 318 ft/NM path; released to Tower inside 8 NM. Departures must leave near their exit gate at or above 9,000 ft.
+- En-route: area radius from `hubs.json`; overflights follow the great-circle chord between two network airports where it crosses the area; arrivals are released to Approach at the 40 NM ring; outbound transfers only happen while the aircraft is flying away from the hub.
+
+### World geometry
+
+`build_world` projects the hub with an azimuthal-equidistant projection in NM. The longest runway with surveyed ends gives the runway direction and length. Stands, taxi routes, hold-short and exit points, eight compass gates, FAF/IF markers and the terminal ring are constructed around it and are schematic.
+
+### Traffic generation
+
+`TrafficModel` merges `airline_networks.json` (estimated) with `airline_routes.json` (sourced; takes precedence, including variant restrictions, frequency and service dates). For the hub it builds arrival and departure options and, for En-route, overflight options from pairs whose great circle passes within 85% of the area radius with both airports at least 60 NM outside it. Route choice is weighted by sourced frequency, a trunk-weight table or a distance heuristic, times a passenger or cargo time-of-day factor. Aircraft choice is weighted by fleet count × stage-length suitability among variants that pass range (distance × 1.1), runway screening at both ends (`runway_screen`, relaxed for short sectors), the A380 airport list and date validity. Each flight uses its own generator seeded from the session seed, position, airport and a running index, so sessions are reproducible and saves need no generator state.
+
+### Audio
+
+`AudioDirector.submit(event, now)` maps an event category to a tone, volume group and priority. Tones wait in a priority queue of at most 12; tones of priority 60 or more are never dropped. Speech is queued separately and played one transmission at a time after pending tones; routine speech older than 25 seconds is skipped while the transcript keeps it. `set_condition("loss", active)` repeats the alert every 5 seconds while separation stays lost. `QtAudioBackend` plays WAV files generated at first run into `%APPDATA%\ATC Simulator\audio` with `QSoundEffect` and speaks with `QTextToSpeech`; `NullBackend` is used in tests and when no device exists.
+
+### Persistence
+
+Save schema 13. `open_session(path)` reads the file, builds a `PositionSession` from the saved configuration (or a legacy `Simulation`), and calls `load_session`, which validates everything before changing live state. Session extras (score, statistics, conflict history, timers) are validated by `PositionSession.validate_session_state`.
+
+### Tests and release
+
+Tests live in `tests/`: `test_simulation`, `test_aviation_data`, `test_traffic_management` (pre-existing), `test_content`, `test_session`, `test_audio`, `test_ui` (Qt offscreen). `build_release.ps1` runs them, packages with PyInstaller, runs the frozen `--self-test`, and compiles the installer straight into the project's main folder (`-OutputDirectory` to change).
+
+The sections below describe earlier increments; statements there about the VVTS-only scope refer to the legacy scenarios.
+
 ## Current prototype
 
 The desktop client uses PySide6 widgets and a custom `QPainter` radar view. `atc/simulation.py` contains aircraft state, a deterministic sample scenario, fixed-step motion, clearances, and closest-point conflict prediction. `atc/ui.py` presents state and translates button actions to simulation commands. The renderer does not own aircraft state and the model does not import Qt.

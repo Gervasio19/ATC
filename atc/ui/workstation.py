@@ -351,7 +351,7 @@ class Workstation(QWidget):
         data = profiles()
         if sim.is_position_session:
             config = sim.config
-            self.sub_label.setText(f"{sim.profile['label']} · {sim.world.name}")
+            self.sub_label.setText(f"{sim.profile['label']} · {sim.world.icao} {sim.world.city}")
             self.mode_chip.setText(data["modes"][config.mode]["label"])
             self.difficulty_chip.setText(f"{data['difficulties'][config.difficulty]['label']} · "
                                          f"{data['densities'][config.density]['label']} traffic")
@@ -785,7 +785,7 @@ class Workstation(QWidget):
         self.log_view.setHtml(f"<table width='100%' cellspacing='0'>{''.join(rows)}</table>")
         if at_bottom:
             bar.setValue(bar.maximum())
-        self.comms_caption.setText(f"COMMUNICATIONS · {len(open_entries)} WAITING" if open_entries else "COMMUNICATIONS")
+        self.comms_caption.setText(f"COMMS · {len(open_entries)} WAITING" if open_entries else "COMMUNICATIONS")
 
     # ------------------------------------------------------------------ dialogs
     def _dialog(self, title: str, body: str, buttons: list[tuple[str, str]]) -> str:

@@ -1,5 +1,28 @@
 # Development Roadmap
 
+## Version 0.2.0 — menu, positions, audio and content (done 2026-11-17)
+
+- [x] Main menu, session setup, settings, help, about, tutorial; position-specific workstation.
+- [x] Session configuration resolved into simulation rules (mode, difficulty, density, advanced overrides).
+- [x] Tower, Approach/Departure and En-route sessions on 15 hubs with their own traffic, commands, transfers and scoring.
+- [x] Three radar themes, pan, cursor-anchored integer zoom, conflict rendering, label de-cluttering.
+- [x] Alert tones, text-to-speech pilot transmissions, audio priority queue and settings; communications panel.
+- [x] 72 aircraft variants, 55 airlines, labelled estimated fleets and route networks; network-based traffic generation.
+- [x] Installer output to the project's main folder (not `dist`), packaged self-test, installer smoke test.
+
+## Next
+
+- [ ] Hands-on play-testing and balancing of spawn rates, penalties and approach capture tolerance for each position.
+- [ ] Replace estimated fleets and networks with sourced data, starting with the hub carriers.
+- [ ] Parallel runways and real taxi layouts at the busiest hubs; ground conflict detection.
+- [ ] Holding, SID/STAR routes and speed restrictions for Approach; real sector shapes for En-route.
+- [ ] Separate Ground and Delivery positions using the existing position-profile structure.
+- [ ] Tower local pattern traffic and runway crossings (needs more than one runway).
+- [ ] Higher-quality radio audio with a radio filter; optional speech for the controller's transmissions.
+- [ ] Listen-through audio verification and an interactive installer check on a clean Windows machine.
+
+The sections below describe earlier increments and are kept for history.
+
 ## Aviation data and distribution foundation — current increment
 
 - [x] Import global airport/runway reference data with provenance and hashes.

@@ -469,6 +469,8 @@ class RadarView(QWidget):
         elif plane.request or plane.pending_error:
             head += " *"
         if plane.movement_domain == "SURFACE":
+            if plane.callsign != self.selected and plane.phase in ("PARKED", "AT GATE"):
+                return [head]
             return [head, f"{plane.aircraft_type} {plane.phase}"]
         level = f"{plane.altitude / 100:03.0f}"
         assigned = plane.assigned_altitude

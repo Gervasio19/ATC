@@ -1,55 +1,92 @@
 # ATC Simulator
 
-A Windows PC air traffic control simulator in active development. Current playable slices cover VVTS tower/surface operations, VVTS ARR/DEP, and a regional Ho Chi Minh FIR radar scenario. Supplemental traffic uses seed-reproducible, weighted airline fleets and published route connections.
+A Windows air traffic control game. Work **Tower**, **Approach/Departure** or **En-route** at 15 world hubs, with traffic drawn from 55 airlines, 72 aircraft variants and airline route networks. Version 0.2.0.
+
+## What you get
+
+- **Main menu and session setup**: game mode (Arcade, Standard, Realistic), operational position, airport or sector, difficulty (Easy to Expert), traffic density (Low to Very High), weather, time of day, session length, seed, and optional advanced rule overrides. A summary panel shows the actual rules each choice produces.
+- **Three positions with different jobs**
+  - *Tower*: taxi, line-up, take-off and landing clearances on one runway, go-arounds, runway occupancy.
+  - *Approach/Departure*: accept arrivals, vector and sequence them onto the ILS, climb departures to their exit gate.
+  - *En-route*: accept aircraft from adjacent sectors, resolve conflicts at cruise levels, descend arrivals to the terminal boundary, hand off before the area boundary.
+- **15 hubs**: Ho Chi Minh City, Hanoi, Singapore, Bangkok, Hong Kong, Tokyo Haneda, Delhi, Dubai, London Heathrow, Frankfurt, New York JFK, Atlanta, Sydney, Johannesburg, São Paulo Guarulhos.
+- **Radar**: three complete themes (Black, Ocean Blue, Green), de-cluttered data blocks, conflict and separation-loss display, pan, cursor-anchored zoom in whole-NM steps.
+- **Audio**: a distinct generated tone per event class, pilot transmissions spoken with the computer's text-to-speech voices, priority queueing, volume groups, per-alert switches. Spoken audio is synthetic speech, not recorded radio.
+- **Communications panel**: full transcript, "reply needed" highlighting and filter, click a callsign to select the aircraft.
+- **Help and tutorial**: in-game help pages and a skippable guided tutorial that can be repeated from the menu.
+- **Scoring and debrief**, save/load, autosave with *Continue* on the main menu.
 
 ## Run from source
 
-Requires Python 3.11+ and PySide6 6.8+.
+Requires Python 3.11+ and PySide6 6.8+ (developed on Python 3.13, PySide6 6.11).
 
 ```powershell
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-## Build a Windows executable
+## Controls
 
-For a quick development build, run:
+| Action | Input |
+| --- | --- |
+| Select aircraft | Click it on the radar or in the traffic list |
+| Zoom | Mouse wheel (centred on the cursor), `+` / `-` |
+| Pan | Drag with the left or right button |
+| Reset view | Double-click empty radar, middle-click, or `Home` |
+| Centre on an aircraft | Double-click it |
+| Pause | `Space` |
+| Next aircraft needing attention | `Tab` |
+| Heading / level / speed field | `H` / `A` / `S`, then `Enter` |
+| Mute | `M` |
+| Help | `F1` |
+| Save session | `Ctrl+S` |
+
+In-game **Help** explains each position, the radar symbols, the sounds and the scoring.
+
+## Tests
 
 ```powershell
-.\build_windows.ps1
+$env:QT_QPA_PLATFORM = "offscreen"
+python -m unittest discover -s tests      # or: python -m pytest -q
 ```
 
-For a release installer, install Inno Setup 7 and run:
+130 tests cover simulation regression, aviation data validity, traffic generation across seeds and hubs, the three positions, save/load, audio queueing, and the user interface (menu navigation, setup, settings persistence, themes, zoom display, help and tutorial).
+
+## Build the Windows installer
 
 ```powershell
-.\build_release.ps1
+.\build_windows.ps1                       # development build: dist\ATC-Simulator\ATC-Simulator.exe
+.\build_release.ps1                       # tests, package, packaged self-test, installer
 ```
 
-The release workflow validates Python and dependencies, runs automated tests, packages the onedir application, compiles `dist/installer/ATC-Simulator-Setup.exe`, verifies outputs, and records a timestamped log under `build/logs`. To use a nonstandard compiler location, pass `-InnoCompiler C:\path\ISCC.exe`. The onedir folder at `dist/ATC-Simulator` is also self-contained and can be used for development smoke checks.
+The release script writes the installer to **`ATC-Simulator-Setup.exe` in the project's main folder**. `dist\` only holds the intermediate application folder, never the installer. To write it elsewhere use `-OutputDirectory D:\Releases`; if that location is unavailable the script stops with a clear message. The installer is a build output and is ignored by Git. Other options: `-InnoCompiler C:\path\ISCC.exe`, `-SkipTests`.
 
-## Prototype controls
+The script verifies the file was produced by that build and prints its size and hash. `tools\test_installer.ps1 -SetupExe .\ATC-Simulator-Setup.exe` performs a silent install, upgrade, self-test of the installed copy, launch and uninstall in a temporary folder.
 
-- Use the **Control position** selector to start the distinct VVTS tower, VVTS approach or Ho Chi Minh FIR traffic scenario.
-- Click an aircraft target or flight strip to select it.
-- Use the heading, altitude and speed controls to issue clearances.
-- Select **Follow Flight Plan** for waypoint navigation, or select a fix and issue **Direct To**; a heading clearance switches the aircraft to vector navigation.
-- In **Single Airport**, select a surface target to taxi via a route to hold-short, issue takeoff clearance, or clear an established inbound aircraft to land and taxi in.
-- Scroll over the radar to change range.
-- Pause/resume the simulation or add a sample traffic contact.
-- Use **Session → Save session…** (`Ctrl+S`) and **Load session…** (`Ctrl+O`) to resume an operation.
-- Choose Arcade, Standard, Realistic or Custom in the left control rail. Custom can independently set horizontal separation, vertical separation and conflict look-ahead; these are alerting settings, not real-world separation guidance.
-- ATC clearances appear in the radio log; the selected AI pilot reads the clearance back after a short simulated radio delay.
-- In Entire FIR, synthetic WEST/CENTRAL/EAST sector boundaries assign tracks to an owning sector and offer a handoff when a track crosses; select that track and accept the transfer in Sector Coordination.
-- ARR/DEP shows a live estimated arrival order and ETA. It applies coarse wake spacing and widens the suggested interval in reduced visibility; these are prototype advisories, not regulatory separation minima.
+`ATC-Simulator.exe --self-test report.json` starts the application without interaction, runs the three positions, plays one tone and one spoken phrase, and records what the audio stack reported. It cannot tell whether sound was actually audible.
 
-The game bundles OurAirports airport/runway records and selected airline fleet and route references. Supplemental flights are generated only from source-eligible fleet assignments and published routes that pass approximate runway and range screening; schedules and flight numbers remain simulated. Aircraft performance values are estimates. Detailed taxiways, gates, procedures and official local airport/FIR geometry are not included. See [data provenance and licensing](docs/DATA_SOURCES.md) and the generated [coverage report](docs/reports/2026-11-16-aviation-data-quality.json).
+The installer is per-user, lets the user choose the folder, adds a Start Menu shortcut and an optional desktop shortcut, upgrades in place and includes an uninstaller. Settings and the autosave live in `%APPDATA%\ATC Simulator` and are not removed by upgrade or uninstall.
 
-## Current limits
+## Data and realism
 
-This remains an evolving playable slice, not a complete ATC simulator. Current weighted fleet generation is limited to three operators and four airport pairs, despite broader fleet/airline and global airport reference tables. Compatibility checks use estimated performance and runway records only; they do not model detailed gate/stand or taxiway limits, real-time weather performance, traffic curfews, or airport capacities. The flight strips may show illustrative scenario entries with no verified fleet variant. Routes, flight numbers/times, registrations, positions, sector boundaries and waypoint coordinates in authored scenarios are illustrative. The global airport database is community-contributed, has incomplete infrastructure fields and is not operationally authoritative. Single Airport, ARR/DEP and FIR remain early scope slices. Do not use this prototype for real-world aviation decisions.
+| Content | Status |
+| --- | --- |
+| Airports and runways | OurAirports open data (public domain) |
+| Aircraft profiles (72 variants) | Estimated planning values for gameplay |
+| Fleets of 6 airlines | Cited, dated operator documents |
+| Fleets of 48 airlines | **Estimates** from general public knowledge, labelled `estimated_public_knowledge` |
+| Route networks | Mostly labelled estimates; 14 route records from operator sources |
+| Flight numbers, times, taxi layouts, fixes, sector shapes | Generated for the game |
 
-## Windows installer
+See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Nothing here is suitable for real flight planning or air traffic control.
 
-The release installer defaults to a selectable per-user install location, adds a Start Menu shortcut, and offers an optional desktop shortcut. Re-running the same AppId setup upgrades the application in place. User sessions are saved through a file picker, outside the installation directory, so upgrade/uninstall does not target them. The installer is built with Inno Setup 7; packaged installation/upgrade/uninstall smoke tests are available in `tools/test_installer.ps1`.
+## Known limits
 
-See [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) and [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
+- One runway is modelled per airport (the longest with surveyed ends). The taxi layout is a schematic with six stands, not the real airport plan.
+- Arrival gates, exit points, the 40 NM terminal ring and the circular en-route area are synthetic; FIR names are labels for the region, not real boundaries.
+- No ground vehicles, no taxi conflict detection, no SID/STAR procedures, no holding patterns.
+- Tower has no local pattern traffic. Runway crossings do not occur because only one runway is modelled.
+- The player's own transmissions are not spoken, and there is no voice recognition.
+- The legacy authored VVTS scenarios remain loadable from older save files but are no longer offered in the menu.
+
+More detail: [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md), [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), [docs/reports/2026-11-17-ui-content-audio-positions.md](docs/reports/2026-11-17-ui-content-audio-positions.md).

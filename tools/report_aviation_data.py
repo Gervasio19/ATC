@@ -14,7 +14,51 @@ from atc.aviation_data import AirportDatabase, check_compatibility, great_circle
 from atc.simulation import Simulation  # noqa: E402
 
 
-def create_report(seed_count: int = 100) -> dict:
+def session_report(seeds: int = 3) -> dict:
+    """Sample position sessions on every playable hub: route options and observed traffic mix."""
+    from atc.config import SessionConfig, hubs
+    from atc.session import PositionSession
+
+    networks = json.loads((ROOT / "data/airline_networks.json").read_text(encoding="utf-8"))
+    result = {"network_operators": len(networks["networks"]),
+              "network_pairs": sum(len(dests) for bases in networks["networks"].values() for dests in bases.values()),
+              "excluded_pairs": len(networks["excluded_pairs"]),
+              "excluded_by_reason": dict(Counter(row["reason"] for row in networks["excluded_pairs"])),
+              "data_status": networks["data_status"], "hubs": {}}
+    airlines_seen, variants_seen = Counter(), Counter()
+    for hub in hubs():
+        row = {}
+        for position in ("tower", "approach", "enroute"):
+            flights, compositions = {}, set()
+            options = None
+            for seed in range(seeds):
+                sim = PositionSession(SessionConfig(position=position, airport=hub["icao"], mode="arcade",
+                                                    density="high", seed=seed))
+                options = {"arrival": len(sim.traffic.arrivals), "departure": len(sim.traffic.departures),
+                           "overflight": len(sim.traffic.overflights)}
+                seen = {}
+                for _ in range(6):
+                    sim.tick(150)
+                    for plane in sim.aircraft:
+                        seen[plane.callsign] = plane
+                compositions.add(tuple(sorted(seen)))
+                for plane in seen.values():
+                    flights[(seed, plane.callsign)] = plane
+                    airlines_seen[plane.airline_icao] += 1
+                    variants_seen[plane.aircraft_variant_id] += 1
+            row[position] = {"route_options": options, "flights_sampled": len(flights),
+                             "distinct_sessions": len(compositions),
+                             "airlines": len({plane.airline_icao for plane in flights.values()}),
+                             "variants": len({plane.aircraft_variant_id for plane in flights.values()}),
+                             "top_airlines": dict(Counter(plane.airline_icao for plane in flights.values()).most_common(5))}
+        result["hubs"][hub["icao"]] = row
+    result["airlines_generated"] = len(airlines_seen)
+    result["variants_generated"] = len(variants_seen)
+    result["seeds_per_position"] = seeds
+    return result
+
+
+def create_report(seed_count: int = 100, include_sessions: bool = False) -> dict:
     aircraft_data = json.loads((ROOT / "data/aircraft_profiles.json").read_text(encoding="utf-8"))
     airline_data = json.loads((ROOT / "data/airlines.json").read_text(encoding="utf-8"))
     fleet_data = json.loads((ROOT / "data/airline_fleets.json").read_text(encoding="utf-8"))
@@ -84,8 +128,10 @@ def create_report(seed_count: int = 100) -> dict:
                 invalid_generated += 1
         sessions[tuple(sorted(signature))] += 1
     distinct_first_contacts = len({session[0] for session in sessions}) if sessions else 0
+    position_sessions = session_report() if include_sessions else None
     return {
         "generated_at": date.today().isoformat(),
+        **({"position_sessions": position_sessions} if position_sessions else {}),
         "aircraft": {
             "variant_count": len(variants),
             "manufacturers": len({row["manufacturer"] for row in variants.values()}),
@@ -102,6 +148,7 @@ def create_report(seed_count: int = 100) -> dict:
             "generation_eligible_operators": len({row["airline_icao"] for row in eligible}),
             "eligible_variants_by_operator": dict(sorted((operator, len({row["variant_id"] for row in eligible if row["airline_icao"] == operator}))
                                                           for operator in {row["airline_icao"] for row in eligible})),
+            "estimated_assignment_count": sum(row.get("source_status") == "estimated_public_knowledge" for row in assignments),
             "verified_or_reported_assignment_share": round(sum(row.get("source_status", "").startswith("verified") for row in assignments) / max(1, len(assignments)), 3),
             "invalid_eligible_assignments": invalid,
             "generated_frequency": dict(sorted(airline_counts.items())),
@@ -130,7 +177,13 @@ def create_report(seed_count: int = 100) -> dict:
 
 
 if __name__ == "__main__":
-    report = create_report()
+    report = create_report(include_sessions=True)
     output = ROOT / "docs/reports" / f"{date.today().isoformat()}-aviation-data-quality.json"
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    sessions = report["position_sessions"]
+    print(json.dumps({"written": str(output), "aircraft": report["aircraft"]["variant_count"],
+                      "airlines": report["airlines"]["operator_count"],
+                      "generation_eligible_operators": report["airlines"]["generation_eligible_operators"],
+                      "network_pairs": sessions["network_pairs"], "excluded_pairs": sessions["excluded_pairs"],
+                      "airlines_generated": sessions["airlines_generated"],
+                      "variants_generated": sessions["variants_generated"]}, indent=2))

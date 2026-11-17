@@ -69,7 +69,7 @@
     "tower": {
       "label": "Airport / Tower",
       "legacy_mode": "airport",
-      "radar_range_nm": 12,
+      "radar_range_nm": 10,
       "summary": "Run the runway: taxi, line-up, take-off and landing clearances at one airport.",
       "responsibilities": ["Taxi clearances to and from the runway", "Line-up and take-off clearances", "Landing clearances and go-arounds", "Keeping the runway free for the next movement"],
       "not_responsible": ["Vectoring and sequencing arrivals (Approach does this)", "En-route traffic"],
