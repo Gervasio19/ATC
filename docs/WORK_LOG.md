@@ -1,15 +1,63 @@
 # Work Log
 
+## 2026-11-19 — Realism phase, increment 2: airport layout importer and validation (no gameplay change)
+
+Scope agreed with the Product Owner: importer and validator only, run against all playable hubs, with a validation report for review before any rendering or gameplay integration. The game does not read the new files yet. Kept separate from increment 1 (committed on branch `realism-phase` as its own commit).
+
+### Built
+
+- `atc/airportdata/` (Qt-free): `overpass` (fetch + cache with query hash and OSM data timestamp), `build` (OSM → node graph with topology repair; every inference goes through one recording function and is flagged approximate), `export` (junction-to-junction graph, polyline geometry, no merging across approximate/mapped boundaries), `validate` (critical / warnings / missing details; per-comparison reference source), `references` (official reference files preferred, OurAirports secondary), `schema` (schema 1, content-hash `layout_version`, structural and referential checks), `geo`.
+- Tools: `import_osm_airport.py` (any ICAO codes or `--hubs`), `validate_airports.py` (re-validates shipped files, writes the dated report, JSON and plots, including a zoomed plot for every located critical finding), `plot_airport_layout.py` (review plots, not the game renderer).
+- Data: `data/airports/<ICAO>.json`, `README.md` and the full ODbL 1.0 text. About page credits OSM/ODbL. `docs/AIRPORT_DATA.md` documents rules, thresholds, statuses and format; `docs/DATA_SOURCES.md` adds the source and a licensing compliance checklist with open questions (not legally reviewed).
+
+### Defects found while checking real airports, all fixed and covered by tests
+
+- Overpass returns tagged nodes and then untagged skeleton copies; the parser let the copy overwrite the tags, so every mapped holding point, gate and stand node lost its tags (VVTS: 17 mapped holds read as 0).
+- Edge splits left stale spatial-index entries; later stands and holds on the same taxiway were silently skipped (VVTS operational stands 88 → 99 after the fix).
+- A walk from one runway counted a hold that belongs to the neighbouring parallel runway. Holds now serve only the runway whose centreline they are nearest to.
+- Rapid exits mapped as lead-off lines that fork on the runway pavement had no place for a hold (VTBS six, WSSS one false critical). Forks inside the pavement now continue to every outward branch.
+- Links between two runways inside their intersection area (RJTT 04/22 × 16R/34L) were reported as unprotected; now classified `runway_link`.
+- Undesignated runway pieces were discarded, shortening runways (VIDP 11R/29L 2,326 m instead of 4,430 m). Pieces on a designated runway's axis that continue it are merged (OSM geometry only, recorded as approximate).
+- A reference that contradicts itself (OurAirports stated length vs its own end coordinates; VIDP, OMDB) is flagged `reference_inconsistent`; the length check accepts agreement with either figure and says which, the position checks still decide.
+- Connectivity checks counted only runways that passed geometry, so a geometry failure also produced a misleading "0 operational stands"; connectivity now runs on every runway present in both sources.
+- The builder iterated a set of strings, so `layout_version` changed between processes (Python hash seed). Fixed; a test builds a five-runway fixture under eight seeds and fails without the fix.
+- Runway designators (magnetic) were compared with true headings at 15°; São Paulo's ~21° variation produced four false mismatch warnings. Only mismatches above 30° are now reported.
+- Taxiway ways drawn on top of a runway centreline (KJFK, EDDF, YSSY ×25) were reported as "ends 1.4 m from the runway"; the warning now says they overlap the runway and are left unconnected because their role is ambiguous.
+
+### Results (report `docs/reports/2026-11-19-airport-validation.md`)
+
+| Airport | Status | Tower | Reason for critical failure |
+| --- | --- | --- | --- |
+| VVTS, VVNB, WSSS, RJTT, VIDP, EGLL, EDDF, YSSY, FAOR, SBGR | approximate | allowed | — |
+| VTBS | critical failure | disabled | OSM still tags runway 02L/20R as under construction; the reference lists it open. |
+| VHHH | critical failure | disabled | OSM 07C/25C is 4,221 m and 07L/25R 3,971 m (runways are 3,800 m): pieces carried over from the 2022 redesignation / displaced-threshold segments. Needs the Hong Kong AIP. |
+| OMDB | critical failure | disabled | OSM lengths agree with the reference's stated lengths (within 0.3 %), but the reference's own end coordinates are about 850 m too close together; positions cannot be settled without an official reference. |
+| KJFK | critical failure | disabled | 04L/22R end 22R is 223 m from the reference, which is itself inconsistent (a displaced threshold is likely). |
+| KATL | critical failure | disabled | 09L/27R end 27R is 151.9 m from the reference (tolerance 150 m); all other checks pass. The tolerance was not loosened. |
+
+None is `verified` (no official reference). Data: 15 files, 9.4 MB; 4,361 stands mapped, 4,270 operational; 2,325 holding points mapped, 212 synthesised.
+
+### Tests and checks
+
+- `python -m pytest -q tests`: 169 passed, 1,075 subtests. The 28 new airport-data tests use synthetic OSM fixtures and cover every inference rule, each critical code, the reference-source records, versioning, hash-seed independence and all shipped files.
+- The review plot of every airport was inspected; for VVTS, VVNB, WSSS, VTBS and RJTT, each critical finding was also checked on a zoomed plot before deciding whether it came from the data or the code.
+
+### Not done / limits
+
+No official reference transcribed (FAA NASR download and index refused automated requests: 503/403); see the report for per-airport results and `docs/AIRPORT_DATA.md` "Open items".
+
 ## 2026-11-19 — Realism phase, increment 1: communications panel and heading vectors
 
 Phase plan (agreed with the Product Owner 2026-11-19): (1) comms panel, (2) heading vectors, (3) airport layout model + OSM importer + validation, (4) multi-runway hybrid configuration, (5) real FIR boundaries and neighbour handoffs, (6) persistence and verification. Decisions: OSM (ODbL) and VATSpy (CC BY-SA 4.0) are candidate sources, with a licensing compliance review before public release; en-route play is a ~200 NM sector of the real FIR with real neighbour handoffs where the real boundary is inside it and labelled approximate internal sectors elsewhere; runway crossings need explicit clearance in Realistic and are automatic in Arcade/Standard; airports whose critical geometry or connectivity cannot be validated get no Tower play until fixed.
 
-**Communications panel**
+### Communications panel
+
 - Root cause: the stored log and the row order were already chronological (oldest first). The panel rebuilt its whole document with `QTextBrowser.setHtml` on every refresh; that resets the scroll position to the top and the old code only restored it when the reader was already at the bottom. A reader scrolled to 402 px was thrown back to 0 (oldest messages) on the next transmission, and every tick re-rendered the whole transcript.
 - Fix (UI layer, `atc/ui/comms.py`): `CommsLog` mirrors `communication_log` one row per entry, matched by object identity (no save-format change). New entries are appended at the bottom, aged-out entries removed from the top, and only rows whose state changes are restyled. The view follows new messages only while the reader is at the bottom; otherwise the top visible row is anchored, so additions, removals and the filter don't move the reader, and a "↓ N new messages" button appears. New rows are marked NEW for 8 s (or until read); "reply needed" rows keep their highlight. All 100 retained entries are shown (previously the last 60).
 - Defect found during verification: rows removed on a session switch were only scheduled with `deleteLater` and stayed painted over the new transcript. They are now hidden immediately; the session-switch test now checks the painted widgets, not only the row list.
 
-**Heading vectors**
+### Heading vectors
+
 - Root cause: the radar drew only the one-minute track leader; the heading field had no connection to the radar.
 - The selected aircraft shows its instructed heading as a dash-dot line with an arrowhead and an `HDG nnn L/R` label. While the heading field is being edited, a dotted `PREVIEW` line shows the prepared heading and updates on every change. Issuing turns the preview into the assigned vector; Escape cancels the preview (a second Escape deselects). Changing aircraft never carries a preview over, and programmatic syncs of the field never create one. Works in Approach/Departure and En-route; Tower has no vectors.
 - Length = distance flown in N minutes at ground speed (Settings: 1–5 min, default 2), clamped to 70 px minimum and 40 % of the radar's short side, so it is legible at every zoom (`viewmath.heading_vector`, Qt-free). Optional setting: show vectors for all turning aircraft (off by default to avoid clutter).
@@ -17,7 +65,8 @@ Phase plan (agreed with the Product Owner 2026-11-19): (1) comms panel, (2) head
 - Fixed an inconsistency found while adding the L/R label: for an exact 180° change the phrase said "turn right" while the aircraft turned left. Dynamics, phraseology and the radar now share `navigation.turn_delta` / `turn_direction`.
 - New theme key `vector` in all three radar themes; help topics updated.
 
-**Validation**
+### Validation
+
 - `python -m pytest -q tests`: 141 passed, 1,045 subtests (was 130). New tests cover chronological append-only rows, follow-at-bottom, reader anchoring with the new-messages button, trimming from the top, filter and markers, session switch, vector direction for every 15°, zoom clamping, turn-direction agreement, the preview → assigned lifecycle in Approach and En-route, Tower exclusion and misread readbacks.
 - Offscreen workstation screenshots (with system fonts) checked by eye for Approach (VVTS) and En-route: the preview, assigned vector, route line and track leader are distinguishable; the aircraft visibly turns into the vector; the comms transcript reads oldest→newest with the open request at the bottom.
 - Not verified: a hand-played session in the interactive window; mouse-wheel scrolling of the comms panel by a person.

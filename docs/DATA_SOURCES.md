@@ -20,6 +20,7 @@ Subsidiaries and partners are kept distinct: Scoot and Jetstar are their own car
 | Dataset | Source / license | Current coverage | Status and limits |
 |---|---|---:|---|
 | `data/aviation.sqlite3` | [OurAirports open data](https://ourairports.com/data/), public domain; imported 2026-11-16 | 86,368 airports, 47,359 open runways, 247 countries | Community-contributed; OurAirports disclaims accuracy/fitness. Airport and runway records only; no worldwide taxiway, stand, gate, procedure or capacity coverage. Hashes are in SQLite metadata. |
+| `data/airports/<ICAO>.json` | [OpenStreetMap](https://www.openstreetmap.org/copyright) via the Overpass API, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); licence text in `data/airports/LICENSE-ODbL-1.0.txt` | Imported 2026-11-19 for the playable hubs (see the validation report) | Community-mapped. Each file records the OSM data timestamp, query and hash, and the OSM id of every element. Elements the importer inferred are flagged `approximate`; runway geometry is validated against OurAirports (secondary) until official references are transcribed. Not yet used by the game. Details: `docs/AIRPORT_DATA.md`. |
 | `data/aircraft_profiles.json` | [Boeing airport planning manuals](https://www.boeing.com/commercial/airports/plan-manuals), [Airbus key documents](https://www.airbus.com/en/key-documents), including the [A320 airport planning characteristics manual](https://www.aircraft.airbus.com/sites/g/files/jlcbta126/files/2024-06/AC_A320_0624.pdf) | 72 variant-level profiles, 13 manufacturers, 31 families | Type designators are operational identifiers; performance, runway, dimension and range fields are explicitly `estimated` gameplay planning values. Not takeoff performance calculations. Some ICAO designators are shared by several commercial variants. |
 | `data/airlines.json` | Operator and callsign references reviewed against airline sources and ICAO designator use | 55 operators | Includes parent/subsidiary identities separately where represented (Scoot, Lauda Europe). Airline list is broader than generator eligibility. |
 | `data/airline_fleets.json` | Dated airline reports/pages listed on each assignment | 395 assignments: 28 cited, 363 estimated, 4 not eligible | Quantities are source-date snapshots. Uncertain subtype/group allocations and operators without usable quantity evidence are excluded from weighted generation, not guessed. Assignment-specific source and status fields are retained. |
@@ -44,6 +45,33 @@ Subsidiaries and partners are kept distinct: Scoot and Jetstar are their own car
 `python tools/import_ourairports.py airports.csv runways.csv data/aviation.sqlite3` replaces the embedded airport database and writes source hashes and provenance metadata. Do not bundle raw aviation CSVs without reviewing their current terms. The importer retains airport identifiers, coordinates, elevation, municipality/type and runway dimensions/surface/closure/ends. Missing taxiways, apron geometry, terminal stands, gates, navigation procedures and operational restrictions remain missing rather than fabricated.
 
 `python tools/report_aviation_data.py` writes `docs/reports/2026-11-16-aviation-data-quality.json`, checks operator/airport/fleet/route compatibility, and samples 100 seeds. The report includes composition frequencies and repeated session signatures. The simulator applies explicit `valid_from`/`valid_to` and route service effective dates against the simulation calendar. Fleet `as_of` values remain snapshots, not inferred validity ranges; historical fleet accuracy is therefore incomplete. Compatibility is an approximate screening based on runway length, width, surface, airport pairs and estimated range. It does not compute weight-, temperature-, elevation-, wind- or configuration-dependent aircraft performance and is not operational guidance.
+
+## Airport surface layouts (OpenStreetMap)
+
+- Source: OpenStreetMap aeroway features (runways, taxiways, taxilanes, holding positions, parking positions, gates, aprons, terminals), fetched per airport from the Overpass API. Fetch date and the Overpass `timestamp_osm_base` (the OSM data state) are stored in each file's `provenance`, with the exact query and its SHA-256.
+- Version: OSM has no releases; the data state is identified by `osm_base`. The layout itself is identified by `layout_version` (content hash).
+- Derived, not copied: the files restructure OSM into a routable graph and add inferred elements. Every inferred element is listed in the file's `inferred` array with its OSM source ways and is flagged `approximate`.
+- Validation reference: OurAirports snapshot 2026-11-16 (secondary). Preferred official references (State AIP AD 2.12/2.13, aerodrome charts, FAA NASR) are supported by `data/airport_references/` but none has been transcribed yet. Every comparison records its source.
+- Quality: community data; completeness varies by airport (stand numbers, holding-point designators and taxiway names are often missing). The validation report lists every gap. Not for operational use.
+
+## Licensing compliance checklist (review before any public release)
+
+Status: **not reviewed by a lawyer.** The items below record how each obligation is currently met and which questions are open. Separating files into their own folder does not by itself settle ODbL share-alike questions.
+
+ODbL 1.0 (OpenStreetMap-derived layouts in `data/airports/`):
+
+| Clause | Obligation | Current handling | Open question |
+| --- | --- | --- | --- |
+| 4.2 | Licence (or its URI) with the Derivative Database and in relevant documentation; keep notices intact | Full text in `data/airports/LICENSE-ODbL-1.0.txt`; `licence` block in every file; `data/airports/README.md`; this document | — |
+| 4.3 | Notice on any publicly used Produced Work (the rendered airport map) | About page credits OSM and ODbL | The in-game Tower display should also show "© OpenStreetMap contributors" near the map when layouts are rendered (OSMF attribution guidelines); add with the rendering increment. |
+| 4.4 | Derivative Database only under ODbL (or compatible); no incompatible contents added | Layout files declared ODbL 1.0. Added contents: OurAirports reference point and comparison values (public domain), importer-generated elements | Official AIP values (often Crown copyright or similar) must not be copied into these files without checking compatibility; store differences only, or keep the values outside the layout files. Decide before transcribing official references. |
+| 4.5 | Collective Database / Produced Work limits | Layouts are separate files; the game reads them to draw maps and route aircraft (Produced Work, 4.5b) | Any future file that merges layouts with other data (for example runway configurations written into the same database) becomes a Derivative Database under ODbL. Keep merged data outside or license it ODbL. Whether the game's saved sessions count as Produced Works or Derivative Databases has not been assessed. |
+| 4.6 | Offer the Derivative Database (or the alteration method) in machine-readable form, free over the internet | Shipped as plain JSON in the onedir installation; the method is the importer source (MIT) in the repository | If the repository is not public, the installer is the only distribution channel; a public download location for the layout files (or the importer) should be provided with the release. A packaging change that hides files (for example a single-file executable) would break 4.6a. |
+| — | Overpass API usage policy | Data is fetched once per import and cached; the game never contacts Overpass | — |
+
+CC BY-SA 4.0 (VATSpy FIR boundaries, planned for the FIR increment): not yet imported. Attribution, licence link, indication of changes and share-alike for adapted material will be recorded here when it is.
+
+Other: airline names and callsigns identify simulated flights only (see About). OurAirports is public domain. MIT covers the project's own code, not the datasets.
 
 ## Redistribution and use
 

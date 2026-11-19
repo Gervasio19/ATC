@@ -701,6 +701,11 @@ Inno Setup. Source code is released under the MIT licence.</p>
 <h3>Data</h3>
 <ul>
 <li><b>Airports and runways</b>: OurAirports open data (public domain).</li>
+<li><b>Airport surface layouts</b> (runways, taxiways, holding points, stands, aprons, terminals; folder
+<code>data/airports</code>): contains information from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>,
+© OpenStreetMap contributors, which is made available here under the
+<a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL) 1.0</a>. The derived layout
+files are offered under the same licence; elements the importer inferred are marked as approximate.</li>
 <li><b>Aircraft profiles</b>: estimated planning values for gameplay, not certified performance data.</li>
 <li><b>Airline fleets</b>: cited operator documents for six airlines; all other fleets are labelled estimates
 from general public knowledge (about 2025).</li>

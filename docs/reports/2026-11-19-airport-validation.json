@@ -1,0 +1,6425 @@
+{
+ "date": "2026-11-19",
+ "builder_version": "1.0.0",
+ "validator_version": "1.0.0",
+ "airports": {
+  "EDDF": {
+   "layout_version": "EDDF-20261119-2110cfd3c9cd",
+   "osm_base": "2026-11-19T10:42:02Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:02+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 107 m (unnamed; 0 stands) is not connected to the main network.",
+     "length_m": 107,
+     "stands": 0,
+     "names": [],
+     "touches_runway": false
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "16 of 444 stands have no plausible connection to the taxi network ({'inside_terminal': 2, 'unconnected': 14}); excluded from operations.",
+     "count": 16,
+     "stands": [
+      "C5",
+      "A13",
+      "STAND-w968893284",
+      "STAND-w968893287",
+      "STAND-w968893288",
+      "STAND-w968893289",
+      "STAND-w968893290",
+      "STAND-w968893291",
+      "STAND-w968893292",
+      "STAND-w968893293",
+      "STAND-w968893294",
+      "STAND-w968893295",
+      "STAND-w968893296",
+      "STAND-w1081862934",
+      "STAND-w1081862935",
+      "STAND-w1081862936"
+     ]
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway R7 is mapped along the centreline of runway 07R/25L (overlapping it, 1.4 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n6147273859 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n6147273868 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "stand_inside_terminal",
+     "message": "Stand C5 lies inside a terminal outline; excluded."
+    },
+    {
+     "code": "stand_inside_terminal",
+     "message": "Stand A13 lies inside a terminal outline; excluded."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 4 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "116 of 444 stands have no stand number in OSM (synthetic ids used).",
+     "count": 116
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "12% of taxiway length has no taxiway designator.",
+     "fraction": 0.119
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "179 mapped holding points have no designator.",
+     "count": 179
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 58,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 22,
+    "runway_link_inferred": 2,
+    "hold_snapped": 0,
+    "hold_synthesised": 16,
+    "stand_link_inferred": 250,
+    "stand_apron_link": 10,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 358,
+   "inventory": {
+    "runways": [
+     "07C/25C",
+     "07L/25R",
+     "07R/25L",
+     "18/36"
+    ],
+    "operational_runways": [
+     "07R/25L",
+     "07C/25C",
+     "18/36",
+     "07L/25R"
+    ],
+    "runway_end_capabilities": {
+     "07R": {
+      "runway": "07R/25L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 17,
+      "full_length_entry_m": 86,
+      "runways_crossed_to_entry": []
+     },
+     "25L": {
+      "runway": "07R/25L",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 15,
+      "full_length_entry_m": 85,
+      "runways_crossed_to_entry": []
+     },
+     "07C": {
+      "runway": "07C/25C",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 25,
+      "full_length_entry_m": 28,
+      "runways_crossed_to_entry": []
+     },
+     "25C": {
+      "runway": "07C/25C",
+      "departure": true,
+      "arrival": true,
+      "entries": 7,
+      "exits": 20,
+      "full_length_entry_m": 44,
+      "runways_crossed_to_entry": []
+     },
+     "18": {
+      "runway": "18/36",
+      "departure": true,
+      "arrival": true,
+      "entries": 8,
+      "exits": 2,
+      "full_length_entry_m": 13,
+      "runways_crossed_to_entry": []
+     },
+     "36": {
+      "runway": "18/36",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 12,
+      "full_length_entry_m": 66,
+      "runways_crossed_to_entry": []
+     },
+     "07L": {
+      "runway": "07L/25R",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 5,
+      "full_length_entry_m": 129,
+      "runways_crossed_to_entry": []
+     },
+     "25R": {
+      "runway": "07L/25R",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 5,
+      "full_length_entry_m": 153,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 24,
+    "runway_access_branches": {
+     "protected": 91,
+     "synthesised": 12
+    },
+    "runway_intersections": [],
+    "taxi_edges": 2235,
+    "taxi_length_m": 115804,
+    "holding_points": {
+     "mapped": 358,
+     "snapped": 0,
+     "synthesised": 16
+    },
+    "stands": {
+     "total": 444,
+     "operational": 428,
+     "mapped_lead_in": 168,
+     "inferred_link": 250,
+     "apron_link": 10,
+     "unconnected": 16
+    },
+    "gates": 121,
+    "terminals": 20,
+    "aprons": 35
+   },
+   "runway_comparisons": [
+    {
+     "runway": "07R/25L",
+     "check": "end 07R position",
+     "value": [
+      50.0275454,
+      8.5341842
+     ],
+     "reference": [
+      50.02750015258789,
+      8.534170150756836
+     ],
+     "delta": 5.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "end 25L position",
+     "value": [
+      50.0400544,
+      8.5865355
+     ],
+     "reference": [
+      50.04010009765625,
+      8.586529731750488
+     ],
+     "delta": 5.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "true heading 07R",
+     "value": 69.6,
+     "reference": 69.46,
+     "delta": 0.14,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "length",
+     "value": 3990.0,
+     "reference": 3999.9,
+     "delta": 0.25,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "end 07C position",
+     "value": [
+      50.0326125,
+      8.5346331
+     ],
+     "reference": [
+      50.03260040283203,
+      8.534629821777344
+     ],
+     "delta": 1.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "end 25C position",
+     "value": [
+      50.0451254,
+      8.5869854
+     ],
+     "reference": [
+      50.045101165771484,
+      8.586979866027832
+     ],
+     "delta": 2.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "true heading 07C",
+     "value": 69.59,
+     "reference": 69.61,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "length",
+     "value": 3990.2,
+     "reference": 3999.9,
+     "delta": 0.24,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "18/36",
+     "check": "end 18 position",
+     "value": [
+      50.0341605,
+      8.5259368
+     ],
+     "reference": [
+      50.034154,
+      8.525944
+     ],
+     "delta": 0.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "18/36",
+     "check": "end 36 position",
+     "value": [
+      49.9984866,
+      8.5263057
+     ],
+     "reference": [
+      49.998493,
+      8.526297
+     ],
+     "delta": 0.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "18/36",
+     "check": "true heading 18",
+     "value": 179.62,
+     "reference": 179.64,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "18/36",
+     "check": "length",
+     "value": 3966.8,
+     "reference": 3999.9,
+     "delta": 0.83,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "end 07L position",
+     "value": [
+      50.0370487,
+      8.4970691
+     ],
+     "reference": [
+      50.03710174560547,
+      8.497079849243164
+     ],
+     "delta": 5.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "end 25R position",
+     "value": [
+      50.045821,
+      8.5337095
+     ],
+     "reference": [
+      50.045799255371094,
+      8.533720016479492
+     ],
+     "delta": 2.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "true heading 07L",
+     "value": 69.56,
+     "reference": 69.72,
+     "delta": 0.16,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "length",
+     "value": 2793.3,
+     "reference": 2799.9,
+     "delta": 0.24,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "EGLL": {
+   "layout_version": "EGLL-20261119-278376ce6c75",
+   "osm_base": "2026-11-19T10:41:00Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:03+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "stands_not_connected",
+     "message": "23 of 372 stands have no plausible connection to the taxi network ({'unconnected': 23}); excluded from operations.",
+     "count": 23,
+     "stands": [
+      "CRP#1",
+      "406#1",
+      "407#1",
+      "408#1",
+      "409#1",
+      "410R#1",
+      "410#1",
+      "420#1",
+      "410L#1",
+      "419#1",
+      "411#1",
+      "417#1",
+      "416#1",
+      "415#1",
+      "TB1A#1",
+      "247L#1",
+      "247#1",
+      "247R#1",
+      "248#1",
+      "258L#1",
+      "246L#1",
+      "246R#1",
+      "STAND-w626510117"
+     ]
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 2 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "27 of 372 stands have no stand number in OSM (synthetic ids used).",
+     "count": 27
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "10% of taxiway length has no taxiway designator.",
+     "fraction": 0.101
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "181 mapped holding points have no designator.",
+     "count": 181
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 37,
+    "inferred_runway_crossing": 4,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 0,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 13,
+    "stand_link_inferred": 8,
+    "stand_apron_link": 42,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 2
+   },
+   "approximation_total": 106,
+   "inventory": {
+    "runways": [
+     "09L/27R",
+     "09R/27L"
+    ],
+    "operational_runways": [
+     "09L/27R",
+     "09R/27L"
+    ],
+    "runway_end_capabilities": {
+     "09L": {
+      "runway": "09L/27R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 14,
+      "full_length_entry_m": 0,
+      "runways_crossed_to_entry": []
+     },
+     "27R": {
+      "runway": "09L/27R",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 12,
+      "full_length_entry_m": 86,
+      "runways_crossed_to_entry": []
+     },
+     "09R": {
+      "runway": "09R/27L",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 20,
+      "full_length_entry_m": 0,
+      "runways_crossed_to_entry": []
+     },
+     "27L": {
+      "runway": "09R/27L",
+      "departure": true,
+      "arrival": true,
+      "entries": 9,
+      "exits": 16,
+      "full_length_entry_m": 22,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 8,
+    "runway_access_branches": {
+     "protected": 46,
+     "synthesised": 11
+    },
+    "runway_intersections": [],
+    "taxi_edges": 1501,
+    "taxi_length_m": 68643,
+    "holding_points": {
+     "mapped": 288,
+     "snapped": 0,
+     "synthesised": 13
+    },
+    "stands": {
+     "total": 372,
+     "operational": 349,
+     "mapped_lead_in": 299,
+     "inferred_link": 8,
+     "apron_link": 42,
+     "unconnected": 23
+    },
+    "gates": 147,
+    "terminals": 13,
+    "aprons": 39
+   },
+   "runway_comparisons": [
+    {
+     "runway": "09L/27R",
+     "check": "end 09L position",
+     "value": [
+      51.4774783,
+      -0.4894255
+     ],
+     "reference": [
+      51.47749,
+      -0.489439
+     ],
+     "delta": 1.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09L/27R",
+     "check": "end 27R position",
+     "value": [
+      51.4776791,
+      -0.4332975
+     ],
+     "reference": [
+      51.477681,
+      -0.433227
+     ],
+     "delta": 4.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09L/27R",
+     "check": "true heading 09L",
+     "value": 89.67,
+     "reference": 89.69,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09L/27R",
+     "check": "length",
+     "value": 3887.8,
+     "reference": 3901.1,
+     "delta": 0.34,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "end 09R position",
+     "value": [
+      51.4647721,
+      -0.4867392
+     ],
+     "reference": [
+      51.46478,
+      -0.486808
+     ],
+     "delta": 4.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "end 27L position",
+     "value": [
+      51.4649463,
+      -0.4340796
+     ],
+     "reference": [
+      51.464957,
+      -0.434048
+     ],
+     "delta": 2.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "true heading 09R",
+     "value": 89.7,
+     "reference": 89.69,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "length",
+     "value": 3647.5,
+     "reference": 3657.9,
+     "delta": 0.28,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "FAOR": {
+   "layout_version": "FAOR-20261119-04213b798017",
+   "osm_base": "2026-11-19T10:53:09Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:03+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 3164 m (03R/21L, 7, 8, 9, E; 3 stands, touches a runway) is not connected to the main network.",
+     "length_m": 3164,
+     "stands": 3,
+     "names": [
+      "03R/21L",
+      "7",
+      "8",
+      "9",
+      "E"
+     ],
+     "touches_runway": true
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 24 m ((CLOSED); 0 stands) is not connected to the main network.",
+     "length_m": 24,
+     "stands": 0,
+     "names": [
+      "(CLOSED)"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 51 m ((CLOSED); 0 stands) is not connected to the main network.",
+     "length_m": 51,
+     "stands": 0,
+     "names": [
+      "(CLOSED)"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 436 m (unnamed; 0 stands) is not connected to the main network.",
+     "length_m": 436,
+     "stands": 0,
+     "names": [],
+     "touches_runway": false
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "2 of 214 stands have no plausible connection to the taxi network ({'unconnected': 2}); excluded from operations.",
+     "count": 2,
+     "stands": [
+      "STAND-w1245721002",
+      "STAND-w1245721003"
+     ]
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 2 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "14 of 214 stands have no stand number in OSM (synthetic ids used).",
+     "count": 14
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "27% of taxiway length has no taxiway designator.",
+     "fraction": 0.272
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "97 mapped holding points have no designator.",
+     "count": 97
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 3,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 3,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 10,
+    "stand_link_inferred": 31,
+    "stand_apron_link": 0,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 47,
+   "inventory": {
+    "runways": [
+     "03L/21R",
+     "03R/21L"
+    ],
+    "operational_runways": [
+     "03L/21R",
+     "03R/21L"
+    ],
+    "runway_end_capabilities": {
+     "03L": {
+      "runway": "03L/21R",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 14,
+      "full_length_entry_m": 18,
+      "runways_crossed_to_entry": []
+     },
+     "21R": {
+      "runway": "03L/21R",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 16,
+      "full_length_entry_m": 63,
+      "runways_crossed_to_entry": []
+     },
+     "03R": {
+      "runway": "03R/21L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 4,
+      "full_length_entry_m": 98,
+      "runways_crossed_to_entry": [
+       "03L/21R"
+      ]
+     },
+     "21L": {
+      "runway": "03R/21L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 6,
+      "full_length_entry_m": 61,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 5,
+    "runway_access_branches": {
+     "protected": 28,
+     "synthesised": 9,
+     "dead_end": 2
+    },
+    "runway_intersections": [],
+    "taxi_edges": 845,
+    "taxi_length_m": 50338,
+    "holding_points": {
+     "mapped": 97,
+     "snapped": 0,
+     "synthesised": 10
+    },
+    "stands": {
+     "total": 214,
+     "operational": 209,
+     "mapped_lead_in": 181,
+     "inferred_link": 31,
+     "apron_link": 0,
+     "unconnected": 2
+    },
+    "gates": 40,
+    "terminals": 2,
+    "aprons": 28
+   },
+   "runway_comparisons": [
+    {
+     "runway": "03L/21R",
+     "check": "end 03L position",
+     "value": [
+      -26.1464361,
+      28.2343324
+     ],
+     "reference": [
+      -26.146299362182617,
+      28.23430061340332
+     ],
+     "delta": 15.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03L/21R",
+     "check": "end 21R position",
+     "value": [
+      -26.1079752,
+      28.2462405
+     ],
+     "reference": [
+      -26.107999801635742,
+      28.246299743652344
+     ],
+     "delta": 6.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03L/21R",
+     "check": "true heading 03L",
+     "value": 15.53,
+     "reference": 15.71,
+     "delta": 0.18,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03L/21R",
+     "check": "length",
+     "value": 4438.8,
+     "reference": 4418.1,
+     "delta": 0.47,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03R/21L",
+     "check": "end 03R position",
+     "value": [
+      -26.1646989,
+      28.2481368
+     ],
+     "reference": [
+      -26.16469955444336,
+      28.248199462890625
+     ],
+     "delta": 6.3,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03R/21L",
+     "check": "end 21L position",
+     "value": [
+      -26.1351764,
+      28.2572764
+     ],
+     "reference": [
+      -26.13520050048828,
+      28.257299423217773
+     ],
+     "delta": 3.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03R/21L",
+     "check": "true heading 03R",
+     "value": 15.53,
+     "reference": 15.48,
+     "delta": 0.05,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "03R/21L",
+     "check": "length",
+     "value": 3407.2,
+     "reference": 3400.0,
+     "delta": 0.21,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "KATL": {
+   "layout_version": "KATL-20261119-9a83eee51c82",
+   "osm_base": "2026-11-19T10:43:02Z",
+   "status": "critical_failure",
+   "tower_playable": false,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:05+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [
+    {
+     "code": "runway_geometry",
+     "message": "Runway 09L/27R does not match the reference (OurAirports): end 27R position out of tolerance.",
+     "runway": "09L/27R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ],
+   "warnings": [
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129739085 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932877 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932878 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932879 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932880 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932881 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932882 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932883 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932884 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932885 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932886 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932887 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932889 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932890 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932891 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13129932892 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13131444067 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n13131444068 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 5 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "41 of 576 stands have no stand number in OSM (synthetic ids used).",
+     "count": 41
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "23% of taxiway length has no taxiway designator.",
+     "fraction": 0.227
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "297 mapped holding points have no designator.",
+     "count": 297
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 1,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 1,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 2,
+    "stand_link_inferred": 317,
+    "stand_apron_link": 192,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 513,
+   "inventory": {
+    "runways": [
+     "08L/26R",
+     "08R/26L",
+     "09L/27R",
+     "09R/27L",
+     "10/28"
+    ],
+    "operational_runways": [
+     "08R/26L",
+     "08L/26R",
+     "09R/27L",
+     "10/28"
+    ],
+    "runway_end_capabilities": {
+     "09L": {
+      "runway": "09L/27R",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 13,
+      "full_length_entry_m": 16,
+      "runways_crossed_to_entry": []
+     },
+     "27R": {
+      "runway": "09L/27R",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 14,
+      "full_length_entry_m": 66,
+      "runways_crossed_to_entry": []
+     },
+     "08R": {
+      "runway": "08R/26L",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 10,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": []
+     },
+     "26L": {
+      "runway": "08R/26L",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 12,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": [
+       "08L/26R"
+      ]
+     },
+     "08L": {
+      "runway": "08L/26R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 12,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": [
+       "08R/26L"
+      ]
+     },
+     "26R": {
+      "runway": "08L/26R",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 10,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": []
+     },
+     "09R": {
+      "runway": "09R/27L",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 12,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": [
+       "09L/27R"
+      ]
+     },
+     "27L": {
+      "runway": "09R/27L",
+      "departure": true,
+      "arrival": true,
+      "entries": 6,
+      "exits": 8,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": []
+     },
+     "10": {
+      "runway": "10/28",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 5,
+      "full_length_entry_m": 59,
+      "runways_crossed_to_entry": []
+     },
+     "28": {
+      "runway": "10/28",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 5,
+      "full_length_entry_m": 55,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 30,
+    "runway_access_branches": {
+     "protected": 107,
+     "synthesised": 2
+    },
+    "runway_intersections": [],
+    "taxi_edges": 1818,
+    "taxi_length_m": 93242,
+    "holding_points": {
+     "mapped": 297,
+     "snapped": 0,
+     "synthesised": 2
+    },
+    "stands": {
+     "total": 576,
+     "operational": 576,
+     "mapped_lead_in": 67,
+     "inferred_link": 317,
+     "apron_link": 192,
+     "unconnected": 0
+    },
+    "gates": 201,
+    "terminals": 23,
+    "aprons": 15
+   },
+   "runway_comparisons": [
+    {
+     "runway": "09L/27R",
+     "check": "end 09L position",
+     "value": [
+      33.634711,
+      -84.4479795
+     ],
+     "reference": [
+      33.63470078,
+      -84.44799805
+     ],
+     "delta": 2.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09L/27R",
+     "check": "end 27R position",
+     "value": [
+      33.6347098,
+      -84.4072565
+     ],
+     "reference": [
+      33.63470078,
+      -84.4088974
+     ],
+     "delta": 151.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09L/27R",
+     "check": "true heading 09L",
+     "value": 90.0,
+     "reference": 90.0,
+     "delta": 0.0,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09L/27R",
+     "check": "length",
+     "value": 3770.0,
+     "reference": 3776.5,
+     "delta": 0.17,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08R/26L",
+     "check": "end 08R position",
+     "value": [
+      33.6467936,
+      -84.4383683
+     ],
+     "reference": [
+      33.64680099,
+      -84.43840027
+     ],
+     "delta": 3.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08R/26L",
+     "check": "end 26L position",
+     "value": [
+      33.6468016,
+      -84.4055153
+     ],
+     "reference": [
+      33.64680099,
+      -84.40550232
+     ],
+     "delta": 1.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08R/26L",
+     "check": "true heading 08R",
+     "value": 89.98,
+     "reference": 90.0,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08R/26L",
+     "check": "length",
+     "value": 3041.4,
+     "reference": 3047.7,
+     "delta": 0.21,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08L/26R",
+     "check": "end 08L position",
+     "value": [
+      33.6495406,
+      -84.4390323
+     ],
+     "reference": [
+      33.64950180053711,
+      -84.43900299072266
+     ],
+     "delta": 5.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08L/26R",
+     "check": "end 26R position",
+     "value": [
+      33.6495486,
+      -84.4094603
+     ],
+     "reference": [
+      33.64950180053711,
+      -84.40950012207031
+     ],
+     "delta": 6.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08L/26R",
+     "check": "true heading 08L",
+     "value": 89.98,
+     "reference": 90.0,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "08L/26R",
+     "check": "length",
+     "value": 2737.7,
+     "reference": 2743.2,
+     "delta": 0.2,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "end 09R position",
+     "value": [
+      33.6318132,
+      -84.4479678
+     ],
+     "reference": [
+      33.63180161,
+      -84.44799805
+     ],
+     "delta": 3.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "end 27L position",
+     "value": [
+      33.6318255,
+      -84.4184051
+     ],
+     "reference": [
+      33.63180161,
+      -84.41840363
+     ],
+     "delta": 2.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "true heading 09R",
+     "value": 89.97,
+     "reference": 90.0,
+     "delta": 0.03,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09R/27L",
+     "check": "length",
+     "value": 2736.8,
+     "reference": 2743.2,
+     "delta": 0.23,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "end 10 position",
+     "value": [
+      33.6202798,
+      -84.4478221
+     ],
+     "reference": [
+      33.62030029296875,
+      -84.4478988647461
+     ],
+     "delta": 7.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "end 28 position",
+     "value": [
+      33.6202844,
+      -84.4183223
+     ],
+     "reference": [
+      33.62030029296875,
+      -84.41829681396484
+     ],
+     "delta": 2.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "true heading 10",
+     "value": 89.99,
+     "reference": 90.0,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "length",
+     "value": 2731.0,
+     "reference": 2743.2,
+     "delta": 0.44,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "KJFK": {
+   "layout_version": "KJFK-20261119-15313ad73a4e",
+   "osm_base": "2026-11-19T10:42:02Z",
+   "status": "critical_failure",
+   "tower_playable": false,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:05+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [
+    {
+     "code": "runway_geometry",
+     "message": "Runway 04L/22R does not match the reference (OurAirports): end 22R position out of tolerance. The reference contradicts itself (stated length versus its own end coordinates), so this cannot be settled without an official reference.",
+     "runway": "04L/22R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ],
+   "warnings": [
+    {
+     "code": "reference_inconsistent",
+     "message": "Runway 04L/22R: reference states 3682 m but its own end coordinates are 3462 m apart; layout compared with the stated length, which it is closer to (OurAirports).",
+     "runway": "04L/22R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w162539732 is mapped along the centreline of runway 13L/31R (overlapping it, 1.4 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w1380633254 is mapped along the centreline of runway 13L/31R (overlapping it, 1.6 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354727181 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354727182 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354731740 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354731741 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354731743 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354731744 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_line_off_network",
+     "message": "Holding-position line w1354731753 (no ref) crosses no taxiway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n1743764123 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n8025526865 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n8025529439 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9328526607 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9328838863 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9328929825 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9328929826 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9328929827 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9328929828 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9329012429 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9329012430 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 4 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "37 of 380 stands have no stand number in OSM (synthetic ids used).",
+     "count": 37
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "197 mapped holding points have no designator.",
+     "count": 197
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 2,
+    "inferred_runway_crossing": 1,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 1,
+    "runway_link_inferred": 9,
+    "hold_snapped": 0,
+    "hold_synthesised": 8,
+    "stand_link_inferred": 136,
+    "stand_apron_link": 38,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 195,
+   "inventory": {
+    "runways": [
+     "04L/22R",
+     "04R/22L",
+     "13L/31R",
+     "13R/31L"
+    ],
+    "operational_runways": [
+     "13R/31L",
+     "13L/31R",
+     "04R/22L"
+    ],
+    "runway_end_capabilities": {
+     "13R": {
+      "runway": "13R/31L",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 18,
+      "full_length_entry_m": 58,
+      "runways_crossed_to_entry": []
+     },
+     "31L": {
+      "runway": "13R/31L",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 11,
+      "full_length_entry_m": 16,
+      "runways_crossed_to_entry": [
+       "04L/22R"
+      ]
+     },
+     "04L": {
+      "runway": "04L/22R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 19,
+      "full_length_entry_m": 55,
+      "runways_crossed_to_entry": [
+       "13R/31L"
+      ]
+     },
+     "22R": {
+      "runway": "04L/22R",
+      "departure": true,
+      "arrival": true,
+      "entries": 6,
+      "exits": 13,
+      "full_length_entry_m": 15,
+      "runways_crossed_to_entry": [
+       "13L/31R"
+      ]
+     },
+     "13L": {
+      "runway": "13L/31R",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 14,
+      "full_length_entry_m": 70,
+      "runways_crossed_to_entry": []
+     },
+     "31R": {
+      "runway": "13L/31R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 16,
+      "full_length_entry_m": 129,
+      "runways_crossed_to_entry": [
+       "04L/22R"
+      ]
+     },
+     "04R": {
+      "runway": "04R/22L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 4,
+      "full_length_entry_m": 40,
+      "runways_crossed_to_entry": [
+       "04L/22R",
+       "13R/31L"
+      ]
+     },
+     "22L": {
+      "runway": "04R/22L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 4,
+      "full_length_entry_m": 110,
+      "runways_crossed_to_entry": [
+       "04L/22R",
+       "13L/31R"
+      ]
+     }
+    },
+    "runway_crossings": 22,
+    "runway_access_branches": {
+     "protected": 89,
+     "synthesised": 7
+    },
+    "runway_intersections": [
+     [
+      "04L/22R",
+      "13L/31R"
+     ],
+     [
+      "04L/22R",
+      "13R/31L"
+     ]
+    ],
+    "taxi_edges": 1101,
+    "taxi_length_m": 77033,
+    "holding_points": {
+     "mapped": 216,
+     "snapped": 0,
+     "synthesised": 8
+    },
+    "stands": {
+     "total": 380,
+     "operational": 380,
+     "mapped_lead_in": 206,
+     "inferred_link": 136,
+     "apron_link": 38,
+     "unconnected": 0
+    },
+    "gates": 136,
+    "terminals": 9,
+    "aprons": 19
+   },
+   "runway_comparisons": [
+    {
+     "runway": "13R/31L",
+     "check": "end 13R position",
+     "value": [
+      40.6483674,
+      -73.816711
+     ],
+     "reference": [
+      40.648399,
+      -73.816704
+     ],
+     "delta": 3.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "13R/31L",
+     "check": "end 31L position",
+     "value": [
+      40.6280016,
+      -73.7717843
+     ],
+     "reference": [
+      40.627899,
+      -73.771599
+     ],
+     "delta": 19.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "13R/31L",
+     "check": "true heading 13R",
+     "value": 120.85,
+     "reference": 120.92,
+     "delta": 0.07,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "13R/31L",
+     "check": "length",
+     "value": 4415.7,
+     "reference": 4423.0,
+     "delta": 0.16,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04L/22R",
+     "check": "end 04L position",
+     "value": [
+      40.6220346,
+      -73.7855848
+     ],
+     "reference": [
+      40.622002,
+      -73.785599
+     ],
+     "delta": 3.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04L/22R",
+     "check": "end 22R position",
+     "value": [
+      40.6505148,
+      -73.7633228
+     ],
+     "reference": [
+      40.6488,
+      -73.764702
+     ],
+     "delta": 223.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04L/22R",
+     "check": "true heading 04L",
+     "value": 30.67,
+     "reference": 30.61,
+     "delta": 0.06,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04L/22R",
+     "check": "length",
+     "value": 3682.0,
+     "reference": 3681.7,
+     "delta": 0.01,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     },
+     "note": "reference states 3682 m but its own end coordinates are 3462 m apart; layout compared with the stated length, which it is closer to"
+    },
+    {
+     "runway": "13L/31R",
+     "check": "end 13L position",
+     "value": [
+      40.6577735,
+      -73.7902373
+     ],
+     "reference": [
+      40.657799,
+      -73.790199
+     ],
+     "delta": 4.3,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "13L/31R",
+     "check": "end 31R position",
+     "value": [
+      40.6437308,
+      -73.7592669
+     ],
+     "reference": [
+      40.6437,
+      -73.7593
+     ],
+     "delta": 4.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "13L/31R",
+     "check": "true heading 13L",
+     "value": 120.86,
+     "reference": 121.02,
+     "delta": 0.16,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "13L/31R",
+     "check": "length",
+     "value": 3044.2,
+     "reference": 3048.0,
+     "delta": 0.12,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04R/22L",
+     "check": "end 04R position",
+     "value": [
+      40.6254357,
+      -73.7703494
+     ],
+     "reference": [
+      40.62540054321289,
+      -73.77030181884766
+     ],
+     "delta": 5.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04R/22L",
+     "check": "end 22L position",
+     "value": [
+      40.6452432,
+      -73.7548683
+     ],
+     "reference": [
+      40.645198822021484,
+      -73.75489807128906
+     ],
+     "delta": 5.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04R/22L",
+     "check": "true heading 04R",
+     "value": 30.67,
+     "reference": 30.56,
+     "delta": 0.11,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04R/22L",
+     "check": "length",
+     "value": 2560.7,
+     "reference": 2560.3,
+     "delta": 0.01,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "OMDB": {
+   "layout_version": "OMDB-20261119-a14eb6d74a53",
+   "osm_base": "2026-11-19T10:32:55Z",
+   "status": "critical_failure",
+   "tower_playable": false,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:06+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [
+    {
+     "code": "runway_geometry",
+     "message": "Runway 12R/30L does not match the reference (OurAirports): end 12R position out of tolerance. The reference contradicts itself (stated length versus its own end coordinates), so this cannot be settled without an official reference.",
+     "runway": "12R/30L",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "runway_geometry",
+     "message": "Runway 12L/30R does not match the reference (OurAirports): end 12L position, end 30R position out of tolerance. The reference contradicts itself (stated length versus its own end coordinates), so this cannot be settled without an official reference.",
+     "runway": "12L/30R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ],
+   "warnings": [
+    {
+     "code": "reference_inconsistent",
+     "message": "Runway 12R/30L: reference states 4447 m but its own end coordinates are 3599 m apart; layout compared with the stated length, which it is closer to (OurAirports).",
+     "runway": "12R/30L",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "reference_inconsistent",
+     "message": "Runway 12L/30R: reference states 4351 m but its own end coordinates are 3599 m apart; layout compared with the stated length, which it is closer to (OurAirports).",
+     "runway": "12L/30R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "3 of 296 stands have no plausible connection to the taxi network ({'unconnected': 3}); excluded from operations.",
+     "count": 3,
+     "stands": [
+      "D9#1",
+      "D8#1",
+      "G22#1"
+     ]
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 2 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "38 of 296 stands have no stand number in OSM (synthetic ids used).",
+     "count": 38
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "20% of taxiway length has no taxiway designator.",
+     "fraction": 0.195
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "235 mapped holding points have no designator.",
+     "count": 235
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 12,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 4,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 19,
+    "stand_link_inferred": 14,
+    "stand_apron_link": 24,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 73,
+   "inventory": {
+    "runways": [
+     "12L/30R",
+     "12R/30L"
+    ],
+    "operational_runways": [],
+    "runway_end_capabilities": {
+     "12R": {
+      "runway": "12R/30L",
+      "departure": true,
+      "arrival": true,
+      "entries": 6,
+      "exits": 23,
+      "full_length_entry_m": 14,
+      "runways_crossed_to_entry": []
+     },
+     "30L": {
+      "runway": "12R/30L",
+      "departure": true,
+      "arrival": true,
+      "entries": 6,
+      "exits": 25,
+      "full_length_entry_m": 0,
+      "runways_crossed_to_entry": []
+     },
+     "12L": {
+      "runway": "12L/30R",
+      "departure": true,
+      "arrival": true,
+      "entries": 9,
+      "exits": 21,
+      "full_length_entry_m": 12,
+      "runways_crossed_to_entry": []
+     },
+     "30R": {
+      "runway": "12L/30R",
+      "departure": true,
+      "arrival": true,
+      "entries": 11,
+      "exits": 19,
+      "full_length_entry_m": 12,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 63,
+    "runway_access_branches": {
+     "protected": 125,
+     "synthesised": 18
+    },
+    "runway_intersections": [],
+    "taxi_edges": 1583,
+    "taxi_length_m": 96003,
+    "holding_points": {
+     "mapped": 235,
+     "snapped": 0,
+     "synthesised": 19
+    },
+    "stands": {
+     "total": 296,
+     "operational": 293,
+     "mapped_lead_in": 255,
+     "inferred_link": 14,
+     "apron_link": 24,
+     "unconnected": 3
+    },
+    "gates": 111,
+    "terminals": 11,
+    "aprons": 219
+   },
+   "runway_comparisons": [
+    {
+     "runway": "12R/30L",
+     "check": "end 12R position",
+     "value": [
+      25.2561974,
+      55.3582935
+     ],
+     "reference": [
+      25.252836227416992,
+      55.364376068115234
+     ],
+     "delta": 716.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "12R/30L",
+     "check": "end 30L position",
+     "value": [
+      25.2353515,
+      55.3958753
+     ],
+     "reference": [
+      25.235919952392578,
+      55.39488220214844
+     ],
+     "delta": 118.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "12R/30L",
+     "check": "true heading 12R",
+     "value": 121.52,
+     "reference": 121.51,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "12R/30L",
+     "check": "length",
+     "value": 4433.8,
+     "reference": 4447.0,
+     "delta": 0.3,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     },
+     "note": "reference states 4447 m but its own end coordinates are 3599 m apart; layout compared with the stated length, which it is closer to"
+    },
+    {
+     "runway": "12L/30R",
+     "check": "end 12L position",
+     "value": [
+      25.2667249,
+      55.3466213
+     ],
+     "reference": [
+      25.26462745666504,
+      55.35042190551758
+     ],
+     "delta": 447.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "12L/30R",
+     "check": "end 30R position",
+     "value": [
+      25.2462962,
+      55.3834414
+     ],
+     "reference": [
+      25.247709274291992,
+      55.38093185424805
+     ],
+     "delta": 297.3,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "12L/30R",
+     "check": "true heading 12L",
+     "value": 121.53,
+     "reference": 121.51,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "12L/30R",
+     "check": "length",
+     "value": 4344.3,
+     "reference": 4351.0,
+     "delta": 0.15,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     },
+     "note": "reference states 4351 m but its own end coordinates are 3599 m apart; layout compared with the stated length, which it is closer to"
+    }
+   ]
+  },
+  "RJTT": {
+   "layout_version": "RJTT-20261119-0722bf09d477",
+   "osm_base": "2026-11-19T10:22:50Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:07+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "stands_not_connected",
+     "message": "4 of 389 stands have no plausible connection to the taxi network ({'unconnected': 4}); excluded from operations.",
+     "count": 4,
+     "stands": [
+      "906#1",
+      "73#1",
+      "72#1",
+      "RU6"
+     ]
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n6789858928 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 4 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "32 of 389 stands have no stand number in OSM (synthetic ids used).",
+     "count": 32
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "31% of taxiway length has no taxiway designator.",
+     "fraction": 0.312
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "11 mapped holding points have no designator.",
+     "count": 11
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 0,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 1,
+    "runway_link_inferred": 1,
+    "hold_snapped": 1,
+    "hold_synthesised": 12,
+    "stand_link_inferred": 62,
+    "stand_apron_link": 63,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 140,
+   "inventory": {
+    "runways": [
+     "04/22",
+     "05/23",
+     "16L/34R",
+     "16R/34L"
+    ],
+    "operational_runways": [
+     "16L/34R",
+     "16R/34L",
+     "04/22",
+     "05/23"
+    ],
+    "runway_end_capabilities": {
+     "16L": {
+      "runway": "16L/34R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 10,
+      "full_length_entry_m": 68,
+      "runways_crossed_to_entry": []
+     },
+     "34R": {
+      "runway": "16L/34R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 8,
+      "full_length_entry_m": 65,
+      "runways_crossed_to_entry": []
+     },
+     "16R": {
+      "runway": "16R/34L",
+      "departure": true,
+      "arrival": true,
+      "entries": 7,
+      "exits": 21,
+      "full_length_entry_m": 0,
+      "runways_crossed_to_entry": []
+     },
+     "34L": {
+      "runway": "16R/34L",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 28,
+      "full_length_entry_m": 57,
+      "runways_crossed_to_entry": []
+     },
+     "04": {
+      "runway": "04/22",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 20,
+      "full_length_entry_m": 62,
+      "runways_crossed_to_entry": []
+     },
+     "22": {
+      "runway": "04/22",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 17,
+      "full_length_entry_m": 61,
+      "runways_crossed_to_entry": []
+     },
+     "05": {
+      "runway": "05/23",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 4,
+      "full_length_entry_m": 19,
+      "runways_crossed_to_entry": []
+     },
+     "23": {
+      "runway": "05/23",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 8,
+      "full_length_entry_m": 6,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 31,
+    "runway_access_branches": {
+     "protected": 114,
+     "runway_link": 4,
+     "synthesised": 11,
+     "dead_end": 2
+    },
+    "runway_intersections": [
+     [
+      "04/22",
+      "16R/34L"
+     ]
+    ],
+    "taxi_edges": 1866,
+    "taxi_length_m": 106299,
+    "holding_points": {
+     "mapped": 102,
+     "snapped": 1,
+     "synthesised": 12
+    },
+    "stands": {
+     "total": 389,
+     "operational": 385,
+     "mapped_lead_in": 260,
+     "inferred_link": 62,
+     "apron_link": 63,
+     "unconnected": 4
+    },
+    "gates": 95,
+    "terminals": 10,
+    "aprons": 14
+   },
+   "runway_comparisons": [
+    {
+     "runway": "16L/34R",
+     "check": "end 16L position",
+     "value": [
+      35.5658659,
+      139.7865593
+     ],
+     "reference": [
+      35.565897,
+      139.78655
+     ],
+     "delta": 3.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "end 34R position",
+     "value": [
+      35.5397123,
+      139.8051189
+     ],
+     "reference": [
+      35.53969,
+      139.805142
+     ],
+     "delta": 3.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "true heading 16L",
+     "value": 150.0,
+     "reference": 150.01,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "length",
+     "value": 3358.1,
+     "reference": 3360.1,
+     "delta": 0.06,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "end 16R position",
+     "value": [
+      35.560327,
+      139.7688258
+     ],
+     "reference": [
+      35.560452,
+      139.768734
+     ],
+     "delta": 16.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "end 34L position",
+     "value": [
+      35.5366291,
+      139.7856418
+     ],
+     "reference": [
+      35.536591,
+      139.785672
+     ],
+     "delta": 5.0,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "true heading 16R",
+     "value": 150.0,
+     "reference": 149.99,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "length",
+     "value": 3042.7,
+     "reference": 3000.1,
+     "delta": 1.42,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04/22",
+     "check": "end 04 position",
+     "value": [
+      35.5490018,
+      139.761264
+     ],
+     "reference": [
+      35.549015,
+      139.761274
+     ],
+     "delta": 1.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04/22",
+     "check": "end 22 position",
+     "value": [
+      35.5674042,
+      139.7770627
+     ],
+     "reference": [
+      35.567459,
+      139.777114
+     ],
+     "delta": 7.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04/22",
+     "check": "true heading 04",
+     "value": 34.93,
+     "reference": 34.94,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "04/22",
+     "check": "length",
+     "value": 2496.0,
+     "reference": 2500.0,
+     "delta": 0.16,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "05/23",
+     "check": "end 05 position",
+     "value": [
+      35.523996,
+      139.8034708
+     ],
+     "reference": [
+      35.524001,
+      139.803469
+     ],
+     "delta": 0.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "05/23",
+     "check": "end 23 position",
+     "value": [
+      35.5405363,
+      139.82205
+     ],
+     "reference": [
+      35.540598,
+      139.822125
+     ],
+     "delta": 9.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "05/23",
+     "check": "true heading 05",
+     "value": 42.42,
+     "reference": 42.44,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "05/23",
+     "check": "length",
+     "value": 2491.6,
+     "reference": 2500.0,
+     "delta": 0.33,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "SBGR": {
+   "layout_version": "SBGR-20261119-2cfdf4f1d7d3",
+   "osm_base": "2026-11-19T10:54:13Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:07+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 61 m (114L; 1 stands) is not connected to the main network.",
+     "length_m": 61,
+     "stands": 1,
+     "names": [
+      "114L"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 63 m (114R; 1 stands) is not connected to the main network.",
+     "length_m": 63,
+     "stands": 1,
+     "names": [
+      "114R"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 69 m (115R; 1 stands) is not connected to the main network.",
+     "length_m": 69,
+     "stands": 1,
+     "names": [
+      "115R"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "4 of 215 stands have no plausible connection to the taxi network ({'unconnected': 4}); excluded from operations.",
+     "count": 4,
+     "stands": [
+      "908#1",
+      "909#1",
+      "911#1",
+      "910#1"
+     ]
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 2 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "12 of 215 stands have no stand number in OSM (synthetic ids used).",
+     "count": 12
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "27% of taxiway length has no taxiway designator.",
+     "fraction": 0.268
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "76 mapped holding points have no designator.",
+     "count": 76
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 1,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 3,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 2,
+    "stand_link_inferred": 204,
+    "stand_apron_link": 7,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 217,
+   "inventory": {
+    "runways": [
+     "10L/28R",
+     "10R/28L"
+    ],
+    "operational_runways": [
+     "10L/28R",
+     "10R/28L"
+    ],
+    "runway_end_capabilities": {
+     "10L": {
+      "runway": "10L/28R",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 15,
+      "full_length_entry_m": 12,
+      "runways_crossed_to_entry": []
+     },
+     "28R": {
+      "runway": "10L/28R",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 12,
+      "full_length_entry_m": 11,
+      "runways_crossed_to_entry": []
+     },
+     "10R": {
+      "runway": "10R/28L",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 7,
+      "full_length_entry_m": 102,
+      "runways_crossed_to_entry": [
+       "10L/28R"
+      ]
+     },
+     "28L": {
+      "runway": "10R/28L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 10,
+      "full_length_entry_m": 102,
+      "runways_crossed_to_entry": [
+       "10L/28R"
+      ]
+     }
+    },
+    "runway_crossings": 10,
+    "runway_access_branches": {
+     "protected": 40,
+     "synthesised": 2
+    },
+    "runway_intersections": [],
+    "taxi_edges": 953,
+    "taxi_length_m": 52070,
+    "holding_points": {
+     "mapped": 76,
+     "snapped": 0,
+     "synthesised": 2
+    },
+    "stands": {
+     "total": 215,
+     "operational": 208,
+     "mapped_lead_in": 0,
+     "inferred_link": 204,
+     "apron_link": 7,
+     "unconnected": 4
+    },
+    "gates": 171,
+    "terminals": 9,
+    "aprons": 21
+   },
+   "runway_comparisons": [
+    {
+     "runway": "10L/28R",
+     "check": "end 10L position",
+     "value": [
+      -23.4342929,
+      -46.4833654
+     ],
+     "reference": [
+      -23.434059,
+      -46.482548
+     ],
+     "delta": 87.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10L/28R",
+     "check": "end 28R position",
+     "value": [
+      -23.4248948,
+      -46.4486379
+     ],
+     "reference": [
+      -23.425043,
+      -46.449203
+     ],
+     "delta": 60.0,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10L/28R",
+     "check": "true heading 10L",
+     "value": 73.57,
+     "reference": 73.58,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10L/28R",
+     "check": "length",
+     "value": 3694.0,
+     "reference": 3700.0,
+     "delta": 0.16,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10R/28L",
+     "check": "end 10R position",
+     "value": [
+      -23.4387983,
+      -46.4870273
+     ],
+     "reference": [
+      -23.438801,
+      -46.487
+     ],
+     "delta": 2.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10R/28L",
+     "check": "end 28L position",
+     "value": [
+      -23.4311696,
+      -46.4588595
+     ],
+     "reference": [
+      -23.4312,
+      -46.4589
+     ],
+     "delta": 5.3,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10R/28L",
+     "check": "true heading 10R",
+     "value": 73.55,
+     "reference": 73.57,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10R/28L",
+     "check": "length",
+     "value": 2996.4,
+     "reference": 3000.1,
+     "delta": 0.12,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "VHHH": {
+   "layout_version": "VHHH-20261119-a054a8887826",
+   "osm_base": "2026-11-19T10:14:40Z",
+   "status": "critical_failure",
+   "tower_playable": false,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:08+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [
+    {
+     "code": "runway_geometry",
+     "message": "Runway 07C/25C does not match the reference (OurAirports): end 07C position, length out of tolerance.",
+     "runway": "07C/25C",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "runway_geometry",
+     "message": "Runway 07L/25R does not match the reference (OurAirports): end 25R position out of tolerance.",
+     "runway": "07L/25R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ],
+   "warnings": [],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 3 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "10 of 231 stands have no stand number in OSM (synthetic ids used).",
+     "count": 10
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "26% of taxiway length has no taxiway designator.",
+     "fraction": 0.263
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "54 mapped holding points have no designator.",
+     "count": 54
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 3,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 1,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 4,
+    "stand_link_inferred": 0,
+    "stand_apron_link": 0,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 8,
+   "inventory": {
+    "runways": [
+     "07C/25C",
+     "07L/25R",
+     "07R/25L"
+    ],
+    "operational_runways": [
+     "07R/25L"
+    ],
+    "runway_end_capabilities": {
+     "07R": {
+      "runway": "07R/25L",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 17,
+      "full_length_entry_m": 13,
+      "runways_crossed_to_entry": []
+     },
+     "25L": {
+      "runway": "07R/25L",
+      "departure": true,
+      "arrival": true,
+      "entries": 7,
+      "exits": 14,
+      "full_length_entry_m": 17,
+      "runways_crossed_to_entry": []
+     },
+     "07C": {
+      "runway": "07C/25C",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 16,
+      "full_length_entry_m": 62,
+      "runways_crossed_to_entry": []
+     },
+     "25C": {
+      "runway": "07C/25C",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 13,
+      "full_length_entry_m": 64,
+      "runways_crossed_to_entry": []
+     },
+     "07L": {
+      "runway": "07L/25R",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 9,
+      "full_length_entry_m": 61,
+      "runways_crossed_to_entry": []
+     },
+     "25R": {
+      "runway": "07L/25R",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 9,
+      "full_length_entry_m": 58,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 19,
+    "runway_access_branches": {
+     "protected": 76,
+     "synthesised": 4
+    },
+    "runway_intersections": [],
+    "taxi_edges": 1658,
+    "taxi_length_m": 116220,
+    "holding_points": {
+     "mapped": 70,
+     "snapped": 0,
+     "synthesised": 4
+    },
+    "stands": {
+     "total": 231,
+     "operational": 231,
+     "mapped_lead_in": 231,
+     "inferred_link": 0,
+     "apron_link": 0,
+     "unconnected": 0
+    },
+    "gates": 90,
+    "terminals": 2,
+    "aprons": 39
+   },
+   "runway_comparisons": [
+    {
+     "runway": "07R/25L",
+     "check": "end 07R position",
+     "value": [
+      22.2962344,
+      113.8979744
+     ],
+     "reference": [
+      22.2962,
+      113.898003
+     ],
+     "delta": 4.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "end 25L position",
+     "value": [
+      22.3074689,
+      113.9328156
+     ],
+     "reference": [
+      22.307431,
+      113.932819
+     ],
+     "delta": 4.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "true heading 07R",
+     "value": 70.78,
+     "reference": 70.78,
+     "delta": 0.0,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "length",
+     "value": 3795.6,
+     "reference": 3799.9,
+     "delta": 0.11,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "end 07C position",
+     "value": [
+      22.3095087,
+      113.8936028
+     ],
+     "reference": [
+      22.310400009155273,
+      113.89600372314453
+     ],
+     "delta": 266.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "end 25C position",
+     "value": [
+      22.3219943,
+      113.9323517
+     ],
+     "reference": [
+      22.32159996032715,
+      113.93099975585938
+     ],
+     "delta": 145.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "true heading 07C",
+     "value": 70.8,
+     "reference": 70.92,
+     "delta": 0.12,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07C/25C",
+     "check": "length",
+     "value": 4221.0,
+     "reference": 3799.9,
+     "delta": 11.08,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "end 07L position",
+     "value": [
+      22.3210705,
+      113.8806988
+     ],
+     "reference": [
+      22.321074,
+      113.880692
+     ],
+     "delta": 0.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "end 25R position",
+     "value": [
+      22.3328187,
+      113.91715
+     ],
+     "reference": [
+      22.332306,
+      113.915558
+     ],
+     "delta": 173.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": false,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "true heading 07L",
+     "value": 70.79,
+     "reference": 70.8,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "length",
+     "value": 3970.8,
+     "reference": 3799.9,
+     "delta": 4.5,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "VIDP": {
+   "layout_version": "VIDP-20261119-b1486bb33cfe",
+   "osm_base": "2026-11-19T10:22:50Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:08+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "reference_inconsistent",
+     "message": "Runway 11L/29R: reference states 4170 m but its own end coordinates are 4394 m apart; layout compared with the coordinate distance, which it is closer to (OurAirports).",
+     "runway": "11L/29R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 889 m (09/27, A3; 0 stands, touches a runway) is not connected to the main network.",
+     "length_m": 889,
+     "stands": 0,
+     "names": [
+      "09/27",
+      "A3"
+     ],
+     "touches_runway": true
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 4 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "18 of 124 stands have no stand number in OSM (synthetic ids used).",
+     "count": 18
+    },
+    {
+     "code": "gates_unlinked",
+     "message": "Only 1 of 29 mapped gates could be associated with a stand.",
+     "count": 28
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "31% of taxiway length has no taxiway designator.",
+     "fraction": 0.308
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "46 mapped holding points have no designator.",
+     "count": 46
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 0,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 2,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 28,
+    "stand_link_inferred": 96,
+    "stand_apron_link": 19,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 9
+   },
+   "approximation_total": 154,
+   "inventory": {
+    "runways": [
+     "09/27",
+     "10/28",
+     "11L/29R",
+     "11R/29L"
+    ],
+    "operational_runways": [
+     "11R/29L",
+     "11L/29R",
+     "10/28",
+     "09/27"
+    ],
+    "runway_end_capabilities": {
+     "11R": {
+      "runway": "11R/29L",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 7,
+      "full_length_entry_m": 16,
+      "runways_crossed_to_entry": [
+       "11L/29R"
+      ]
+     },
+     "29L": {
+      "runway": "11R/29L",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 8,
+      "full_length_entry_m": 23,
+      "runways_crossed_to_entry": [
+       "11L/29R"
+      ]
+     },
+     "11L": {
+      "runway": "11L/29R",
+      "departure": true,
+      "arrival": true,
+      "entries": 7,
+      "exits": 19,
+      "full_length_entry_m": 25,
+      "runways_crossed_to_entry": []
+     },
+     "29R": {
+      "runway": "11L/29R",
+      "departure": true,
+      "arrival": true,
+      "entries": 10,
+      "exits": 13,
+      "full_length_entry_m": 30,
+      "runways_crossed_to_entry": []
+     },
+     "10": {
+      "runway": "10/28",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 9,
+      "full_length_entry_m": 54,
+      "runways_crossed_to_entry": []
+     },
+     "28": {
+      "runway": "10/28",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 13,
+      "full_length_entry_m": 58,
+      "runways_crossed_to_entry": []
+     },
+     "09": {
+      "runway": "09/27",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 11,
+      "full_length_entry_m": 84,
+      "runways_crossed_to_entry": [
+       "10/28"
+      ]
+     },
+     "27": {
+      "runway": "09/27",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 8,
+      "full_length_entry_m": 57,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 19,
+    "runway_access_branches": {
+     "protected": 73,
+     "synthesised": 27
+    },
+    "runway_intersections": [],
+    "taxi_edges": 1231,
+    "taxi_length_m": 93922,
+    "holding_points": {
+     "mapped": 46,
+     "snapped": 0,
+     "synthesised": 28
+    },
+    "stands": {
+     "total": 124,
+     "operational": 124,
+     "mapped_lead_in": 9,
+     "inferred_link": 96,
+     "apron_link": 19,
+     "unconnected": 0
+    },
+    "gates": 29,
+    "terminals": 10,
+    "aprons": 45
+   },
+   "runway_comparisons": [
+    {
+     "runway": "11R/29L",
+     "check": "end 11R position",
+     "value": [
+      28.5471776,
+      77.065506
+     ],
+     "reference": [
+      28.547171,
+      77.065491
+     ],
+     "delta": 1.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11R/29L",
+     "check": "end 29L position",
+     "value": [
+      28.5377405,
+      77.1094816
+     ],
+     "reference": [
+      28.537729,
+      77.109528
+     ],
+     "delta": 4.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11R/29L",
+     "check": "true heading 11R",
+     "value": 103.73,
+     "reference": 103.72,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11R/29L",
+     "check": "length",
+     "value": 4421.4,
+     "reference": 4430.0,
+     "delta": 0.19,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "end 11L position",
+     "value": [
+      28.550145,
+      77.068052
+     ],
+     "reference": [
+      28.550125,
+      77.068176
+     ],
+     "delta": 12.3,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "end 29R position",
+     "value": [
+      28.5407654,
+      77.111861
+     ],
+     "reference": [
+      28.540747,
+      77.111877
+     ],
+     "delta": 2.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "true heading 11L",
+     "value": 103.7,
+     "reference": 103.73,
+     "delta": 0.03,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "length",
+     "value": 4404.0,
+     "reference": 4393.8,
+     "delta": 0.23,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     },
+     "note": "reference states 4170 m but its own end coordinates are 4394 m apart; layout compared with the coordinate distance, which it is closer to"
+    },
+    {
+     "runway": "10/28",
+     "check": "end 10 position",
+     "value": [
+      28.5672434,
+      77.0848508
+     ],
+     "reference": [
+      28.5672,
+      77.084801
+     ],
+     "delta": 6.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "end 28 position",
+     "value": [
+      28.5585512,
+      77.1225627
+     ],
+     "reference": [
+      28.5585,
+      77.122498
+     ],
+     "delta": 8.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "true heading 10",
+     "value": 104.7,
+     "reference": 104.72,
+     "delta": 0.02,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "10/28",
+     "check": "length",
+     "value": 3808.0,
+     "reference": 3813.0,
+     "delta": 0.13,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09/27",
+     "check": "end 09 position",
+     "value": [
+      28.5705565,
+      77.0881138
+     ],
+     "reference": [
+      28.570499,
+      77.087997
+     ],
+     "delta": 13.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09/27",
+     "check": "end 27 position",
+     "value": [
+      28.569907,
+      77.1168831
+     ],
+     "reference": [
+      28.569799,
+      77.116997
+     ],
+     "delta": 16.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09/27",
+     "check": "true heading 09",
+     "value": 91.47,
+     "reference": 91.57,
+     "delta": 0.1,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "09/27",
+     "check": "length",
+     "value": 2810.8,
+     "reference": 2816.0,
+     "delta": 0.19,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "VTBS": {
+   "layout_version": "VTBS-20261119-4189a8f2179c",
+   "osm_base": "2026-11-19T10:13:42Z",
+   "status": "critical_failure",
+   "tower_playable": false,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:08+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [
+    {
+     "code": "runway_missing",
+     "message": "Runway 02L/20R exists in the reference (OurAirports) but not in the OSM layout.",
+     "runway": "02L/20R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 686 m (F10; 0 stands) is not connected to the main network.",
+     "length_m": 686,
+     "stands": 0,
+     "names": [
+      "F10"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 211 m (F2; 0 stands) is not connected to the main network.",
+     "length_m": 211,
+     "stands": 0,
+     "names": [
+      "F2"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 114 m (unnamed; 0 stands) is not connected to the main network.",
+     "length_m": 114,
+     "stands": 0,
+     "names": [],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 69 m (unnamed; 0 stands) is not connected to the main network.",
+     "length_m": 69,
+     "stands": 0,
+     "names": [],
+     "touches_runway": false
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 71 m (unnamed; 0 stands) is not connected to the main network.",
+     "length_m": 71,
+     "stands": 0,
+     "names": [],
+     "touches_runway": false
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 3 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "5 of 192 stands have no stand number in OSM (synthetic ids used).",
+     "count": 5
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 4,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 4,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 28,
+    "stand_link_inferred": 46,
+    "stand_apron_link": 0,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 82,
+   "inventory": {
+    "runways": [
+     "01/19",
+     "02R/20L"
+    ],
+    "operational_runways": [
+     "01/19",
+     "02R/20L"
+    ],
+    "runway_end_capabilities": {
+     "01": {
+      "runway": "01/19",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 7,
+      "full_length_entry_m": 107,
+      "runways_crossed_to_entry": []
+     },
+     "19": {
+      "runway": "01/19",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 6,
+      "full_length_entry_m": 95,
+      "runways_crossed_to_entry": []
+     },
+     "02R": {
+      "runway": "02R/20L",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 9,
+      "full_length_entry_m": 92,
+      "runways_crossed_to_entry": []
+     },
+     "20L": {
+      "runway": "02R/20L",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 9,
+      "full_length_entry_m": 99,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 3,
+    "runway_access_branches": {
+     "synthesised": 26
+    },
+    "runway_intersections": [],
+    "taxi_edges": 830,
+    "taxi_length_m": 63432,
+    "holding_points": {
+     "mapped": 0,
+     "snapped": 0,
+     "synthesised": 28
+    },
+    "stands": {
+     "total": 192,
+     "operational": 192,
+     "mapped_lead_in": 146,
+     "inferred_link": 46,
+     "apron_link": 0,
+     "unconnected": 0
+    },
+    "gates": 81,
+    "terminals": 2,
+    "aprons": 18
+   },
+   "runway_comparisons": [
+    {
+     "runway": "01/19",
+     "check": "end 01 position",
+     "value": [
+      13.6566976,
+      100.7518574
+     ],
+     "reference": [
+      13.656697,
+      100.751831
+     ],
+     "delta": 2.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "01/19",
+     "check": "end 19 position",
+     "value": [
+      13.6917067,
+      100.76105
+     ],
+     "reference": [
+      13.691714,
+      100.761032
+     ],
+     "delta": 2.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "01/19",
+     "check": "true heading 01",
+     "value": 14.31,
+     "reference": 14.32,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "01/19",
+     "check": "length",
+     "value": 4017.5,
+     "reference": 3999.9,
+     "delta": 0.44,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "end 02R position",
+     "value": [
+      13.6712776,
+      100.7346869
+     ],
+     "reference": [
+      13.671278,
+      100.734665
+     ],
+     "delta": 2.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "end 20L position",
+     "value": [
+      13.7036263,
+      100.7431921
+     ],
+     "reference": [
+      13.703669,
+      100.743179
+     ],
+     "delta": 5.0,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "true heading 02R",
+     "value": 14.33,
+     "reference": 14.33,
+     "delta": 0.0,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "length",
+     "value": 3712.5,
+     "reference": 3700.0,
+     "delta": 0.34,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "VVNB": {
+   "layout_version": "VVNB-20261119-3dbd04414e61",
+   "osm_base": "2026-11-19T09:58:30Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:08+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "reference_inconsistent",
+     "message": "Runway 11R/29L: reference states 3800 m but its own end coordinates are 3992 m apart; layout compared with the stated length, which it is closer to (OurAirports).",
+     "runway": "11R/29L",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "reference_inconsistent",
+     "message": "Runway 11L/29R: reference states 3200 m but its own end coordinates are 3365 m apart; layout compared with the stated length, which it is closer to (OurAirports).",
+     "runway": "11L/29R",
+     "reference": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 471 m (STAND-w621721161, STAND-w621721162; 2 stands) is not connected to the main network.",
+     "length_m": 471,
+     "stands": 2,
+     "names": [
+      "STAND-w621721161",
+      "STAND-w621721162"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n11147976928 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 2 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "69 of 130 stands have no stand number in OSM (synthetic ids used).",
+     "count": 69
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "24% of taxiway length has no taxiway designator.",
+     "fraction": 0.236
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "42 mapped holding points have no designator.",
+     "count": 42
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 1,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 0,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 5,
+    "stand_link_inferred": 56,
+    "stand_apron_link": 2,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 64,
+   "inventory": {
+    "runways": [
+     "11L/29R",
+     "11R/29L"
+    ],
+    "operational_runways": [
+     "11R/29L",
+     "11L/29R"
+    ],
+    "runway_end_capabilities": {
+     "11R": {
+      "runway": "11R/29L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 15,
+      "full_length_entry_m": 64,
+      "runways_crossed_to_entry": []
+     },
+     "29L": {
+      "runway": "11R/29L",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 12,
+      "full_length_entry_m": 41,
+      "runways_crossed_to_entry": []
+     },
+     "11L": {
+      "runway": "11L/29R",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 19,
+      "full_length_entry_m": 12,
+      "runways_crossed_to_entry": [
+       "11R/29L"
+      ]
+     },
+     "29R": {
+      "runway": "11L/29R",
+      "departure": true,
+      "arrival": true,
+      "entries": 6,
+      "exits": 14,
+      "full_length_entry_m": 10,
+      "runways_crossed_to_entry": [
+       "11R/29L"
+      ]
+     }
+    },
+    "runway_crossings": 16,
+    "runway_access_branches": {
+     "synthesised": 5,
+     "protected": 57,
+     "dead_end": 2
+    },
+    "runway_intersections": [],
+    "taxi_edges": 560,
+    "taxi_length_m": 33918,
+    "holding_points": {
+     "mapped": 42,
+     "snapped": 0,
+     "synthesised": 5
+    },
+    "stands": {
+     "total": 130,
+     "operational": 128,
+     "mapped_lead_in": 72,
+     "inferred_link": 56,
+     "apron_link": 2,
+     "unconnected": 0
+    },
+    "gates": 23,
+    "terminals": 3,
+    "aprons": 3
+   },
+   "runway_comparisons": [
+    {
+     "runway": "11R/29L",
+     "check": "end 11R position",
+     "value": [
+      21.2246853,
+      105.7863503
+     ],
+     "reference": [
+      21.224957,
+      105.785431
+     ],
+     "delta": 100.0,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11R/29L",
+     "check": "end 29L position",
+     "value": [
+      21.2145813,
+      105.8213185
+     ],
+     "reference": [
+      21.214323,
+      105.82222
+     ],
+     "delta": 97.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11R/29L",
+     "check": "true heading 11R",
+     "value": 107.22,
+     "reference": 107.23,
+     "delta": 0.01,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11R/29L",
+     "check": "length",
+     "value": 3794.8,
+     "reference": 3799.6,
+     "delta": 0.13,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     },
+     "note": "reference states 3800 m but its own end coordinates are 3992 m apart; layout compared with the stated length, which it is closer to"
+    },
+    {
+     "runway": "11L/29R",
+     "check": "end 11L position",
+     "value": [
+      21.2252616,
+      105.7925577
+     ],
+     "reference": [
+      21.2255,
+      105.792
+     ],
+     "delta": 63.6,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "end 29R position",
+     "value": [
+      21.2167589,
+      105.822037
+     ],
+     "reference": [
+      21.216499,
+      105.822998
+     ],
+     "delta": 103.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "true heading 11L",
+     "value": 107.19,
+     "reference": 107.3,
+     "delta": 0.11,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "11L/29R",
+     "check": "length",
+     "value": 3198.6,
+     "reference": 3200.1,
+     "delta": 0.05,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     },
+     "note": "reference states 3200 m but its own end coordinates are 3365 m apart; layout compared with the stated length, which it is closer to"
+    }
+   ]
+  },
+  "VVTS": {
+   "layout_version": "VVTS-20261119-1a963c1ea7e3",
+   "osm_base": "2026-11-19T09:57:27Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:08+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 138 m (07R/25L, S9; 0 stands, touches a runway) is not connected to the main network.",
+     "length_m": 138,
+     "stands": 0,
+     "names": [
+      "07R/25L",
+      "S9"
+     ],
+     "touches_runway": true
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "3 of 102 stands have no plausible connection to the taxi network ({'unconnected': 3}); excluded from operations.",
+     "count": 3,
+     "stands": [
+      "STAND-n11412058632",
+      "STAND-n11412058633",
+      "STAND-n11412058634"
+     ]
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 2 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "11 of 102 stands have no stand number in OSM (synthetic ids used).",
+     "count": 11
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "19% of taxiway length has no taxiway designator.",
+     "fraction": 0.191
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "17 mapped holding points have no designator.",
+     "count": 17
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 1,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 5,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 5,
+    "stand_link_inferred": 81,
+    "stand_apron_link": 18,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 110,
+   "inventory": {
+    "runways": [
+     "07L/25R",
+     "07R/25L"
+    ],
+    "operational_runways": [
+     "07R/25L",
+     "07L/25R"
+    ],
+    "runway_end_capabilities": {
+     "07R": {
+      "runway": "07R/25L",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 10,
+      "full_length_entry_m": 12,
+      "runways_crossed_to_entry": []
+     },
+     "25L": {
+      "runway": "07R/25L",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 6,
+      "full_length_entry_m": 88,
+      "runways_crossed_to_entry": []
+     },
+     "07L": {
+      "runway": "07L/25R",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 5,
+      "full_length_entry_m": 50,
+      "runways_crossed_to_entry": [
+       "07R/25L"
+      ]
+     },
+     "25R": {
+      "runway": "07L/25R",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 4,
+      "full_length_entry_m": 34,
+      "runways_crossed_to_entry": [
+       "07R/25L"
+      ]
+     }
+    },
+    "runway_crossings": 5,
+    "runway_access_branches": {
+     "protected": 24,
+     "synthesised": 5
+    },
+    "runway_intersections": [],
+    "taxi_edges": 341,
+    "taxi_length_m": 23470,
+    "holding_points": {
+     "mapped": 17,
+     "snapped": 0,
+     "synthesised": 5
+    },
+    "stands": {
+     "total": 102,
+     "operational": 99,
+     "mapped_lead_in": 0,
+     "inferred_link": 81,
+     "apron_link": 18,
+     "unconnected": 3
+    },
+    "gates": 19,
+    "terminals": 4,
+    "aprons": 6
+   },
+   "runway_comparisons": [
+    {
+     "runway": "07R/25L",
+     "check": "end 07R position",
+     "value": [
+      10.8113703,
+      106.6368319
+     ],
+     "reference": [
+      10.81149959564209,
+      106.63700103759766
+     ],
+     "delta": 23.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "end 25L position",
+     "value": [
+      10.8237028,
+      106.6695315
+     ],
+     "reference": [
+      10.823699951171875,
+      106.66999816894531
+     ],
+     "delta": 51.0,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "true heading 07R",
+     "value": 68.99,
+     "reference": 69.37,
+     "delta": 0.38,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07R/25L",
+     "check": "length",
+     "value": 3825.6,
+     "reference": 3800.2,
+     "delta": 0.67,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "end 07L position",
+     "value": [
+      10.8150186,
+      106.6371299
+     ],
+     "reference": [
+      10.815,
+      106.637001
+     ],
+     "delta": 14.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "end 25R position",
+     "value": [
+      10.8248507,
+      106.6631657
+     ],
+     "reference": [
+      10.8249,
+      106.663002
+     ],
+     "delta": 18.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "true heading 07L",
+     "value": 68.97,
+     "reference": 68.81,
+     "delta": 0.16,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07L/25R",
+     "check": "length",
+     "value": 3046.5,
+     "reference": 3050.1,
+     "delta": 0.12,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "WSSS": {
+   "layout_version": "WSSS-20261119-2a47b049e6e2",
+   "osm_base": "2026-11-19T10:06:40Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:09+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 7666 m (02L/20R; 0 stands, touches a runway) is not connected to the main network.",
+     "length_m": 7666,
+     "stands": 0,
+     "names": [
+      "02L/20R"
+     ],
+     "touches_runway": true
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 363 m (SA; 0 stands, touches a runway) is not connected to the main network.",
+     "length_m": 363,
+     "stands": 0,
+     "names": [
+      "SA"
+     ],
+     "touches_runway": true
+    },
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 511 m (STAND-w1577748856; 1 stands) is not connected to the main network.",
+     "length_m": 511,
+     "stands": 1,
+     "names": [
+      "STAND-w1577748856"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "1 of 299 stands have no plausible connection to the taxi network ({'unconnected': 1}); excluded from operations.",
+     "count": 1,
+     "stands": [
+      "STAND-n6373464494"
+     ]
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n7394688397 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n10218320785 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n12442206632 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 3 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "2 of 299 stands have no stand number in OSM (synthetic ids used).",
+     "count": 2
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "38% of taxiway length has no taxiway designator.",
+     "fraction": 0.381
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "295 mapped holding points have no designator.",
+     "count": 295
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 60,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 1,
+    "runway_link_inferred": 0,
+    "hold_snapped": 0,
+    "hold_synthesised": 30,
+    "stand_link_inferred": 0,
+    "stand_apron_link": 0,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 91,
+   "inventory": {
+    "runways": [
+     "02C/20C",
+     "02L/20R",
+     "02R/20L"
+    ],
+    "operational_runways": [
+     "02C/20C",
+     "02R/20L",
+     "02L/20R"
+    ],
+    "runway_end_capabilities": {
+     "02C": {
+      "runway": "02C/20C",
+      "departure": true,
+      "arrival": true,
+      "entries": 4,
+      "exits": 14,
+      "full_length_entry_m": 0,
+      "runways_crossed_to_entry": []
+     },
+     "20C": {
+      "runway": "02C/20C",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 14,
+      "full_length_entry_m": 0,
+      "runways_crossed_to_entry": []
+     },
+     "02R": {
+      "runway": "02R/20L",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 14,
+      "full_length_entry_m": 28,
+      "runways_crossed_to_entry": [
+       "02C/20C"
+      ]
+     },
+     "20L": {
+      "runway": "02R/20L",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 17,
+      "full_length_entry_m": 77,
+      "runways_crossed_to_entry": [
+       "02C/20C"
+      ]
+     },
+     "02L": {
+      "runway": "02L/20R",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 6,
+      "full_length_entry_m": 28,
+      "runways_crossed_to_entry": []
+     },
+     "20R": {
+      "runway": "02L/20R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 7,
+      "full_length_entry_m": 68,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 7,
+    "runway_access_branches": {
+     "synthesised": 27,
+     "protected": 44
+    },
+    "runway_intersections": [],
+    "taxi_edges": 2048,
+    "taxi_length_m": 137308,
+    "holding_points": {
+     "mapped": 295,
+     "snapped": 0,
+     "synthesised": 30
+    },
+    "stands": {
+     "total": 299,
+     "operational": 297,
+     "mapped_lead_in": 298,
+     "inferred_link": 0,
+     "apron_link": 0,
+     "unconnected": 1
+    },
+    "gates": 132,
+    "terminals": 6,
+    "aprons": 176
+   },
+   "runway_comparisons": [
+    {
+     "runway": "02C/20C",
+     "check": "end 02C position",
+     "value": [
+      1.3287993,
+      103.9849668
+     ],
+     "reference": [
+      1.3288,
+      103.985001
+     ],
+     "delta": 3.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02C/20C",
+     "check": "end 20C position",
+     "value": [
+      1.3619499,
+      103.9989657
+     ],
+     "reference": [
+      1.36213,
+      103.999001
+     ],
+     "delta": 20.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02C/20C",
+     "check": "true heading 02C",
+     "value": 22.89,
+     "reference": 22.78,
+     "delta": 0.11,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02C/20C",
+     "check": "length",
+     "value": 4001.2,
+     "reference": 3999.9,
+     "delta": 0.03,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "end 02R position",
+     "value": [
+      1.3223944,
+      103.9998434
+     ],
+     "reference": [
+      1.32239,
+      104.0
+     ],
+     "delta": 17.4,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "end 20L position",
+     "value": [
+      1.3561785,
+      104.0141068
+     ],
+     "reference": [
+      1.35568,
+      104.014
+     ],
+     "delta": 56.7,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "true heading 02R",
+     "value": 22.88,
+     "reference": 22.8,
+     "delta": 0.08,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02R/20L",
+     "check": "length",
+     "value": 4077.5,
+     "reference": 3999.9,
+     "delta": 1.94,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02L/20R",
+     "check": "end 02L position",
+     "value": [
+      1.348954,
+      103.9774596
+     ],
+     "reference": [
+      1.34897,
+      103.977997
+     ],
+     "delta": 59.8,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02L/20R",
+     "check": "end 20R position",
+     "value": [
+      1.3822403,
+      103.9914946
+     ],
+     "reference": [
+      1.38241,
+      103.991997
+     ],
+     "delta": 59.0,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02L/20R",
+     "check": "true heading 02L",
+     "value": 22.86,
+     "reference": 22.71,
+     "delta": 0.15,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "02L/20R",
+     "check": "length",
+     "value": 4016.7,
+     "reference": 3999.9,
+     "delta": 0.42,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  },
+  "YSSY": {
+   "layout_version": "YSSY-20261119-9b5ef5453d65",
+   "osm_base": "2026-11-19T10:53:09Z",
+   "status": "approximate",
+   "tower_playable": true,
+   "validator_version": "1.0.0",
+   "validated_at": "2026-11-19T10:57:10+00:00",
+   "reference_sources": [
+    {
+     "tier": "secondary",
+     "name": "OurAirports",
+     "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+     "url": "https://ourairports.com/data/"
+    }
+   ],
+   "critical": [],
+   "warnings": [
+    {
+     "code": "disconnected_component",
+     "message": "Taxi network piece of 594 m (H10, H3, H4, H5, H6, H7; 0 stands) is not connected to the main network.",
+     "length_m": 594,
+     "stands": 0,
+     "names": [
+      "H10",
+      "H3",
+      "H4",
+      "H5",
+      "H6",
+      "H7"
+     ],
+     "touches_runway": false
+    },
+    {
+     "code": "stands_not_connected",
+     "message": "26 of 397 stands have no plausible connection to the taxi network ({'unconnected': 26}); excluded from operations.",
+     "count": 26,
+     "stands": [
+      "18#1",
+      "18A#1",
+      "19#1",
+      "74#1",
+      "75#1",
+      "76#1",
+      "77#1",
+      "121B",
+      "53#1",
+      "49#1",
+      "16#1",
+      "73#1",
+      "11#1",
+      "12#1",
+      "13#1",
+      "31#2",
+      "35#2",
+      "58#2",
+      "59#2",
+      "60#1",
+      "61#1",
+      "3A",
+      "19#2",
+      "18;18A",
+      "18#2",
+      "18A#2"
+     ]
+    },
+    {
+     "code": "end_without_departure_entry",
+     "message": "Runway end 34R: no reachable entry within 400 m of the threshold; departures from 34R disabled.",
+     "runway": "16L/34R",
+     "end": "34R"
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway Y is mapped along the centreline of runway 07/25 (overlapping it, 0.9 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway A3 is mapped along the centreline of runway 16R/34L (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway B9 is mapped along the centreline of runway 16R/34L (overlapping it, 1.3 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway B7 is mapped along the centreline of runway 16R/34L (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway T5 is mapped along the centreline of runway 16L/34R (overlapping it, 1.1 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway L is mapped along the centreline of runway 16R/34L (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway L is mapped along the centreline of runway 16R/34L (overlapping it, 1.3 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185063533 is mapped along the centreline of runway 07/25 (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway G2 is mapped along the centreline of runway 07/25 (overlapping it, 0.9 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185063559 is mapped along the centreline of runway 07/25 (overlapping it, 0.9 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185266360 is mapped along the centreline of runway 07/25 (overlapping it, 0.8 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway B5 is mapped along the centreline of runway 16R/34L (overlapping it, 1.3 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway B4 is mapped along the centreline of runway 16R/34L (overlapping it, 0.8 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185267028 is mapped along the centreline of runway 16R/34L (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185267032 is mapped along the centreline of runway 07/25 (overlapping it, 1.3 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway B6 is mapped along the centreline of runway 16R/34L (overlapping it, 0.8 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185270289 is mapped along the centreline of runway 16R/34L (overlapping it, 1.1 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185334364 is mapped along the centreline of runway 16R/34L (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w185334365 is mapped along the centreline of runway 16R/34L (overlapping it, 1.2 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w804052631 is mapped along the centreline of runway 07/25 (overlapping it, 1.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway T6 is mapped along the centreline of runway 16L/34R (overlapping it, 0.6 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway T1 is mapped along the centreline of runway 16L/34R (overlapping it, 0.0 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w1013680133 is mapped along the centreline of runway 07/25 (overlapping it, 1.1 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w1013690921 is mapped along the centreline of runway 07/25 (overlapping it, 0.9 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "taxiway_overlaps_runway",
+     "message": "Taxiway w1013690922 is mapped along the centreline of runway 07/25 (overlapping it, 0.9 m off axis); left unconnected because its role is ambiguous."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n6823120765 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n6823120767 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    },
+    {
+     "code": "hold_unplaced",
+     "message": "Holding position n9352278422 (no ref) is not on the taxi network and has no plausible taxiway within 20 m leading to a runway; ignored."
+    }
+   ],
+   "missing": [
+    {
+     "code": "no_official_reference",
+     "message": "Runway geometry checked against an official publication for 0 of 3 runways; the rest against OurAirports (secondary)."
+    },
+    {
+     "code": "stands_without_ref",
+     "message": "51 of 397 stands have no stand number in OSM (synthetic ids used).",
+     "count": 51
+    },
+    {
+     "code": "taxiways_without_name",
+     "message": "29% of taxiway length has no taxiway designator.",
+     "fraction": 0.293
+    },
+    {
+     "code": "holds_without_ref",
+     "message": "187 mapped holding points have no designator.",
+     "count": 187
+    }
+   ],
+   "approximation_counts": {
+    "inferred_junction": 3,
+    "inferred_runway_crossing": 0,
+    "inferred_runway_intersection": 0,
+    "dangling_end_joined": 2,
+    "runway_link_inferred": 39,
+    "hold_snapped": 1,
+    "hold_synthesised": 30,
+    "stand_link_inferred": 125,
+    "stand_apron_link": 47,
+    "runway_centreline_from_area": 0,
+    "runway_segment_merged": 0
+   },
+   "approximation_total": 247,
+   "inventory": {
+    "runways": [
+     "07/25",
+     "16L/34R",
+     "16R/34L"
+    ],
+    "operational_runways": [
+     "16R/34L",
+     "07/25",
+     "16L/34R"
+    ],
+    "runway_end_capabilities": {
+     "16R": {
+      "runway": "16R/34L",
+      "departure": true,
+      "arrival": true,
+      "entries": 5,
+      "exits": 17,
+      "full_length_entry_m": 11,
+      "runways_crossed_to_entry": []
+     },
+     "34L": {
+      "runway": "16R/34L",
+      "departure": true,
+      "arrival": true,
+      "entries": 3,
+      "exits": 22,
+      "full_length_entry_m": 10,
+      "runways_crossed_to_entry": []
+     },
+     "07": {
+      "runway": "07/25",
+      "departure": true,
+      "arrival": true,
+      "entries": 1,
+      "exits": 13,
+      "full_length_entry_m": 81,
+      "runways_crossed_to_entry": []
+     },
+     "25": {
+      "runway": "07/25",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 13,
+      "full_length_entry_m": 37,
+      "runways_crossed_to_entry": []
+     },
+     "16L": {
+      "runway": "16L/34R",
+      "departure": true,
+      "arrival": true,
+      "entries": 2,
+      "exits": 4,
+      "full_length_entry_m": 84,
+      "runways_crossed_to_entry": []
+     },
+     "34R": {
+      "runway": "16L/34R",
+      "departure": false,
+      "arrival": true,
+      "entries": 0,
+      "exits": 7,
+      "full_length_entry_m": null,
+      "runways_crossed_to_entry": []
+     }
+    },
+    "runway_crossings": 11,
+    "runway_access_branches": {
+     "synthesised": 26,
+     "dead_end": 6,
+     "protected": 40
+    },
+    "runway_intersections": [
+     [
+      "07/25",
+      "16R/34L"
+     ]
+    ],
+    "taxi_edges": 1221,
+    "taxi_length_m": 52259,
+    "holding_points": {
+     "mapped": 186,
+     "snapped": 1,
+     "synthesised": 30
+    },
+    "stands": {
+     "total": 397,
+     "operational": 371,
+     "mapped_lead_in": 199,
+     "inferred_link": 125,
+     "apron_link": 47,
+     "unconnected": 26
+    },
+    "gates": 73,
+    "terminals": 4,
+    "aprons": 49
+   },
+   "runway_comparisons": [
+    {
+     "runway": "16R/34L",
+     "check": "end 16R position",
+     "value": [
+      -33.9293647,
+      151.1715713
+     ],
+     "reference": [
+      -33.92940139770508,
+      151.1719970703125
+     ],
+     "delta": 39.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "end 34L position",
+     "value": [
+      -33.9642591,
+      151.1806465
+     ],
+     "reference": [
+      -33.964298248291016,
+      151.18099975585938
+     ],
+     "delta": 32.9,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "true heading 16R",
+     "value": 167.83,
+     "reference": 167.92,
+     "delta": 0.09,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16R/34L",
+     "check": "length",
+     "value": 3969.4,
+     "reference": 3962.1,
+     "delta": 0.18,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07/25",
+     "check": "end 07 position",
+     "value": [
+      -33.9437501,
+      151.163637
+     ],
+     "reference": [
+      -33.94369888305664,
+      151.16400146484375
+     ],
+     "delta": 34.1,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07/25",
+     "check": "end 25 position",
+     "value": [
+      -33.9377961,
+      151.1888513
+     ],
+     "reference": [
+      -33.9375,
+      151.19000244140625
+     ],
+     "delta": 111.2,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07/25",
+     "check": "true heading 07",
+     "value": 74.11,
+     "reference": 73.97,
+     "delta": 0.14,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "07/25",
+     "check": "length",
+     "value": 2418.2,
+     "reference": 2529.8,
+     "delta": 4.41,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "end 16L position",
+     "value": [
+      -33.9496066,
+      151.1883124
+     ],
+     "reference": [
+      -33.94960021972656,
+      151.18800354003906
+     ],
+     "delta": 28.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "end 34R position",
+     "value": [
+      -33.9707536,
+      151.1937817
+     ],
+     "reference": [
+      -33.971099853515625,
+      151.19400024414062
+     ],
+     "delta": 43.5,
+     "unit": "m",
+     "tolerance": 150.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "true heading 16L",
+     "value": 167.89,
+     "reference": 166.97,
+     "delta": 0.92,
+     "unit": "deg",
+     "tolerance": 2.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    },
+    {
+     "runway": "16L/34R",
+     "check": "length",
+     "value": 2405.0,
+     "reference": 2438.1,
+     "delta": 1.36,
+     "unit": "%",
+     "tolerance": 5.0,
+     "pass": true,
+     "reference_source": {
+      "tier": "secondary",
+      "name": "OurAirports",
+      "detail": "bundled snapshot retrieved 2026-11-16 (Public domain (OurAirports))",
+      "url": "https://ourairports.com/data/"
+     }
+    }
+   ]
+  }
+ },
+ "not_imported": [],
+ "approximation_types": [
+  "inferred_junction",
+  "inferred_runway_crossing",
+  "inferred_runway_intersection",
+  "dangling_end_joined",
+  "runway_link_inferred",
+  "hold_snapped",
+  "hold_synthesised",
+  "stand_link_inferred",
+  "stand_apron_link",
+  "runway_centreline_from_area",
+  "runway_segment_merged"
+ ]
+}

@@ -1,0 +1,174 @@
+# Airport surface layout data
+
+How airport layouts are imported, what the importer may infer, how they are validated and what the
+statuses mean. Code: `atc/airportdata/` (Qt-free). Tools: `tools/import_osm_airport.py`,
+`tools/validate_airports.py`, `tools/plot_airport_layout.py`. Data: `data/airports/<ICAO>.json`.
+Latest report: `docs/reports/2026-11-19-airport-validation.md`.
+
+Status of this component (2026-11-19): import and validation only. The game does not read these files
+yet; rendering and gameplay integration are the next increment.
+
+## Pipeline
+
+1. **Fetch** (`overpass.py`, developer tool only). One Overpass query per airport selects the OSM
+   aerodrome tagged with the ICAO code and every runway, taxiway, taxilane, apron, terminal,
+   parking position, holding position, gate and stopway inside it (falls back to a bounding box when no
+   aerodrome carries the ICAO tag; the file records which). The raw response is cached in
+   `build/osm_cache/` with the endpoint, query, query hash and Overpass `timestamp_osm_base`.
+2. **Build** (`build.py`, `export.py`). OSM ways become a node-to-node graph in a local metre plane;
+   topology is repaired under the rules below, every inferred element recorded; the graph is then
+   collapsed to junction-to-junction edges with polyline geometry.
+3. **Validate** (`validate.py`, `references.py`). Runways against the reference, then connectivity,
+   runway protection and completeness. Result in the file's `validation` block.
+4. **Version and write** (`schema.py`). `layout_version` = `<ICAO>-<OSM data date>-<sha256[:12]>` of the
+   content (everything except provenance and validation).
+
+Re-running the importer on unchanged OSM data reproduces the same `layout_version`, independent of the
+Python hash seed (tested). Files are written one record per line (`schema.dump_document`) for reviewable diffs.
+
+## Inference rules
+
+The importer infers only where the geometry itself shows the relationship. Everything it does is listed
+in the file's `inferred` array (type, position, explanation, OSM ways) and the element is marked
+`approximate`. Thresholds are constants at the top of `build.py`.
+
+| Situation in OSM | Rule | Recorded as |
+| --- | --- | --- |
+| Two same-level ways cross with no shared node | Junction inserted at the true intersection. Not done when either way is a bridge/tunnel or the layers differ (recorded as grade-separated, never connected). | `inferred_junction` |
+| Taxiway crosses a runway with no shared node | Crossing point inserted on the runway centreline; it then needs holding points on both sides like any crossing. | `inferred_runway_crossing` |
+| Runways cross with no shared node | Intersection inserted. | `inferred_runway_intersection` |
+| Taxiway dead end within 5 m of another taxiway | Joined. Never joined to a runway. | `dangling_end_joined` |
+| Taxiway mapped to the runway's paved edge | Linked to the centreline only if the end lies within half the runway width + 10 m and the taxiway heads towards the centreline. One-sided, so it can never create a crossing. | `runway_link_inferred` |
+| Holding position node not on a taxiway | Snapped (≤ 20 m) only onto a taxiway that leads to a runway access within 400 m and at 25–250 m from that runway's centreline. Otherwise ignored with a warning. | `hold_snapped` |
+| Runway access branch with no holding point | A runway hold serves the runway whose centreline it is nearest to, at 25–250 m. A branch leaving the runway that meets no such hold before 320 m, another runway, or the network gets one synthesised at 90 m (75 m for runways narrower than 40 m) on its first leg, or at the first junction if that is at least 25 m out. If neither is possible the access is **unprotectable** (critical). | `hold_synthesised` |
+| Stand with a mapped lead-in that shares a node with the network | Used as is (not approximate). | — |
+| Stand without a usable lead-in | Linked to the nearest taxilane (preferred) or taxiway within 80 m, never to a runway; the connector may not cross a runway, another taxiway or a terminal outline. | `stand_link_inferred` |
+| Stand on an open apron with no taxilane within 80 m | Linked up to 250 m only if the whole connector lies inside the stand's mapped apron (the last 45 m before the taxiway may lie outside, where aprons usually end at the taxiway edge), with the same crossing restrictions. | `stand_apron_link` |
+| Runway mapped only as an area | Centreline from the area's principal axis. | `runway_centreline_from_area` |
+| Runway centreline split into pieces, some without a designator | A piece is merged into a designated OSM runway only if it lies on that runway's axis (≤ 2°, ≤ 15 m lateral) and overlaps or adjoins it within 60 m. Uses OSM geometry only, never the reference. | `runway_segment_merged` |
+| Rapid exit mapped as lead-off lines that fork on the runway pavement | A fork within half the runway width + 10 m is part of the runway area; holds are synthesised on every branch leaving it (branches turning back to the runway are separate accesses). | `hold_synthesised` |
+| Taxiway piece between two runways inside their intersection area | Not an access route (no hold can exist there); recorded as `runway_link` in `runway_protection`. | — |
+| Taxiway way mapped along a runway centreline (overlapping it) | Left unconnected; warning `taxiway_overlaps_runway`. | — |
+
+Runway designators are magnetic, headings here are true; without declination data only a mismatch above
+30° is reported (`runway_designator_mismatch`).
+
+Never inferred: runway crossings without geometric evidence, connections across bridges, links from a
+stand to a runway, links that pass through terminals, and runways that are not mapped.
+
+## Validation
+
+### Reference data
+
+Runway geometry is compared with, in order of preference:
+
+1. **Official** values transcribed into `data/airport_references/<ICAO>.json` from the State AIP (AD 2.12
+   runway physical characteristics, AD 2.13 declared distances), the aerodrome chart, or the FAA NASR
+   for US airports, with publication title, effective date (AIRAC), URL and transcription date.
+2. **Secondary**: the bundled OurAirports snapshot (public domain, community data).
+
+When the reference contradicts itself (its stated length differs from the distance between its own end
+coordinates by more than the length tolerance), a `reference_inconsistent` warning is raised and the
+length check accepts agreement with either figure, recording which; the end-position checks still decide.
+Connectivity checks run on every runway present in both OSM and the reference, so a geometry failure does
+not hide connectivity problems (or invent them).
+
+Each comparison in `validation.runway_comparisons` records the layout value, the reference value, the
+difference, the tolerance and the reference source. No official reference has been transcribed yet
+(see "Open items"); all comparisons so far are against OurAirports.
+
+Reference file format:
+
+```json
+{"icao": "VVTS",
+ "publication": {"title": "Viet Nam AIP AD 2 VVTS", "effective": "AIRAC 2026-11-26",
+                 "url": "https://...", "transcribed": "2026-11-20"},
+ "runways": [{"designators": ["07L", "25R"], "length_m": 3048, "width_m": 45,
+              "thresholds": {"07L": [10.8, 106.6], "25R": [10.8, 106.6]},
+              "displaced_threshold_m": {"07L": 0}}]}
+```
+
+### Findings
+
+**Critical**: any one disables Tower play at that airport (`tower_playable: false`).
+
+| Code | Meaning |
+| --- | --- |
+| `runway_missing` | A reference runway is not mapped in OSM. |
+| `runway_geometry` | An end is more than 150 m (+ published displacement) from the reference, the true heading differs by more than 2°, or the length by more than 5 %. |
+| `runway_unreachable` | A runway has no entry or exit connected to the stands' network. |
+| `runway_access_unprotected` | A taxi route reaches a runway without a runway holding point and none can be placed plausibly. |
+| `no_departure_end` / `no_arrival_end` | No runway end has a reachable entry within max(400 m, 15 % of the length) of its threshold / no reachable exit beyond 35 % of the runway. |
+| `too_few_stands` | Fewer than 8 operational stands (connected and able to reach a departure entry). |
+| `malformed_document` | Schema, reference or versioning problem in the file. |
+
+**Warnings**: operational limits that do not invalidate the layout: a runway end without a full-length
+entry or without exits (that end is unavailable for departures or arrivals), stands without a
+connection or without a route to a runway, network pieces not connected to the main network, runways
+mapped in OSM but absent from the reference (excluded from operations), holding positions that could
+not be placed.
+
+**Missing details**: descriptive gaps: no official reference, stands or holding points without
+designators, gates not mapped or not linkable to stands, no terminal or apron outlines, taxiways without
+names. They never affect operational validity.
+
+### Status
+
+| Status | Meaning | Tower |
+| --- | --- | --- |
+| `critical_failure` | At least one critical finding. | disabled |
+| `approximate` | No critical finding; contains inferred operational elements. | allowed, labelled approximate |
+| `incomplete` | No critical finding and nothing inferred, but warnings or missing details. | allowed |
+| `verified` | None of the above, and runway geometry checked against an official publication. | allowed |
+
+Runway end capabilities (`validation.inventory.runway_end_capabilities`) say per end whether
+departures and arrivals are possible, how many entries/exits are reachable, how far the nearest entry
+is from the threshold, and which other runways are crossed on the shortest route from the stands. The
+runway-configuration work will build on these.
+
+## File format (schema 1)
+
+Top level: `schema_version`, `layout_version`, `icao`, `name`, `reference_point`, `licence`,
+`provenance`, `validation`, and the content:
+
+* `runways`: `id`, `designators`, `ends{designator: lat, lon, node, true_heading}`, `length_m`,
+  `width_m`, `osm`, `centreline_source`.
+* `nodes`: `id` (`n<osm id>` for OSM nodes; other prefixes are inferred and carry `inferred: true`),
+  `lat`, `lon`, `runways` (when on a runway).
+* `edges`: `id`, `a`, `b`, `kind` (`runway`, `taxiway`, `taxilane`, `stand`), `ref`, `length_m`,
+  `geometry` (lat/lon polyline), `approximate`, `inference`, `osm`, `runway`.
+* `runway_access`: every runway node touched by a taxiway: `along_m` from each threshold, `sides`
+  (L/R of the low-to-high direction) with the branch edges, `crossing` (taxiways on both sides).
+* `holding_points`: `node`, `ref`, `type`, `source` (`osm`, `osm_line`, `osm_snapped`, `synthesised`),
+  `approximate`, `protects`, `centreline_offset_m`.
+* `runway_protection`: per access branch: `status` (`protected`, `synthesised`, `dead_end`,
+  `unprotectable`), `holds`.
+* `stands` (`connection`: `mapped_lead_in`, `inferred_link`, `apron_link`, `unconnected`,
+  `inside_terminal`), `gates`, `aprons`, `terminals`, `inferred`, `build_issues`, `build_counts`.
+
+`schema.check_document` verifies structure, every cross-reference and the content hash. `load_layout`
+refuses a malformed or edited file.
+
+## Adding an airport
+
+1. `python tools/import_osm_airport.py <ICAO>` (any ICAO code in the bundled airport database).
+2. `python tools/validate_airports.py` regenerates the report and plots; review the plot and every
+   critical finding. Fix data problems in OpenStreetMap itself rather than in the file, then re-import
+   with `--refresh`.
+3. Optionally transcribe official runway data into `data/airport_references/<ICAO>.json` and re-validate.
+
+## Saves (planned with gameplay integration)
+
+New saves will record the `layout_version`. A save whose layout version is no longer shipped is refused
+for Tower with an explanation; aircraft positions are never migrated into a different layout. Schema 13
+saves keep using the original schematic layout, labelled legacy.
+
+## Open items
+
+* No official references transcribed yet. Official AIP values may carry their own licence (for example
+  Crown copyright); because `validation.runway_comparisons` stores the reference values inside the
+  ODbL file, decide before adding them whether only differences should be stored (see DATA_SOURCES.md).
+* Runway end positions are compared with OurAirports end coordinates, which mix physical ends and
+  thresholds; displaced thresholds are not in the snapshot, so tolerances are generous (150 m).
+* Holding-point placement uses ICAO-typical distances, not the airport's published positions, when OSM
+  has none.
