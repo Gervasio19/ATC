@@ -5403,7 +5403,7 @@
   "VVTS": {
    "departure_unroutable": {},
    "exit_misses": {},
-   "layout_version": "VVTS-20261119-1a963c1ea7e3",
+   "layout_version": "VVTS-20261119-b266349379ee",
    "unusable_exits": {
     "07L": [
      "n11147938075"
@@ -5595,7 +5595,7 @@
      "E24#2"
     ]
    },
-   "layout_version": "WSSS-20261119-2a47b049e6e2",
+   "layout_version": "WSSS-20261119-847d1f78bb6e",
    "unusable_exits": {
     "02C": [
      "n12184471457",

@@ -1,6 +1,6 @@
 {
  "date": "2026-11-19",
- "builder_version": "1.0.0",
+ "builder_version": "1.0.1",
  "validator_version": "1.0.0",
  "airports": {
   "EDDF": {
@@ -9,7 +9,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:43+00:00",
+   "validated_at": "2026-11-19T15:34:04+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -532,7 +532,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:44+00:00",
+   "validated_at": "2026-11-19T15:34:05+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -842,7 +842,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:44+00:00",
+   "validated_at": "2026-11-19T15:34:06+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -1176,7 +1176,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:46+00:00",
+   "validated_at": "2026-11-19T15:34:07+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -1833,7 +1833,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:47+00:00",
+   "validated_at": "2026-11-19T15:34:08+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -2426,7 +2426,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:47+00:00",
+   "validated_at": "2026-11-19T15:34:09+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -2760,7 +2760,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:49+00:00",
+   "validated_at": "2026-11-19T15:34:10+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -3254,7 +3254,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:49+00:00",
+   "validated_at": "2026-11-19T15:34:10+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -3579,7 +3579,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:50+00:00",
+   "validated_at": "2026-11-19T15:34:11+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -3975,7 +3975,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:50+00:00",
+   "validated_at": "2026-11-19T15:34:11+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -4476,12 +4476,12 @@
    ]
   },
   "VTBS": {
-   "layout_version": "VTBS-20261119-4189a8f2179c",
+   "layout_version": "VTBS-20261119-3bba230a09ef",
    "osm_base": "2026-11-19T10:13:42Z",
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:50+00:00",
+   "validated_at": "2026-11-19T15:34:12+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -4806,7 +4806,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:51+00:00",
+   "validated_at": "2026-11-19T15:34:12+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -5125,12 +5125,12 @@
    ]
   },
   "VVTS": {
-   "layout_version": "VVTS-20261119-1a963c1ea7e3",
+   "layout_version": "VVTS-20261119-b266349379ee",
    "osm_base": "2026-11-19T09:57:27Z",
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:51+00:00",
+   "validated_at": "2026-11-19T15:34:12+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -5430,12 +5430,12 @@
    ]
   },
   "WSSS": {
-   "layout_version": "WSSS-20261119-2a47b049e6e2",
+   "layout_version": "WSSS-20261119-847d1f78bb6e",
    "osm_base": "2026-11-19T10:06:40Z",
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:52+00:00",
+   "validated_at": "2026-11-19T15:34:13+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -5865,7 +5865,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T11:20:52+00:00",
+   "validated_at": "2026-11-19T15:34:14+00:00",
    "reference_sources": [
     {
      "tier": "secondary",

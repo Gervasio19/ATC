@@ -76,13 +76,25 @@ def check_document(document: dict) -> list[str]:
     for runway in document["runways"]:
         if len(runway["designators"]) != 2 or set(runway["ends"]) != set(runway["designators"]):
             problems.append(f"runway {runway['id']} ends do not match its designators")
+    taxi_at = {}
+    for edge in document["edges"]:
+        if edge["kind"] in ("taxiway", "taxilane"):
+            taxi_at.setdefault(edge["a"], set()).add(edge["id"])
+            taxi_at.setdefault(edge["b"], set()).add(edge["id"])
     for access in document["runway_access"]:
         if access["node"] not in nodes or access["runway"] not in runway_ids:
             problems.append(f"runway access {access['node']} has a bad reference")
+        listed = set()
         for branches in access["sides"].values():
             for branch in branches:
-                if branch["edge"] and branch["edge"] not in edges:
+                if not branch["edge"]:
+                    problems.append(f"runway access {access['node']} lists a branch without its edge")
+                elif branch["edge"] not in edges:
                     problems.append(f"runway access {access['node']} references missing edge {branch['edge']}")
+                listed.add(branch["edge"])
+        # Every taxiway at a runway access needs its side, or crossings there cannot be judged.
+        if taxi_at.get(access["node"], set()) - listed:
+            problems.append(f"runway access {access['node']} does not give the side of every taxiway there")
     for hold in document["holding_points"]:
         if hold["node"] not in nodes:
             problems.append(f"holding point {hold['id']} references a missing node")

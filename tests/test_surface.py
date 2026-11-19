@@ -93,30 +93,24 @@ class SurfaceModelTests(unittest.TestCase):
             load_surface("ZZZZ", project)
 
 
-class SideCompletionTests(unittest.TestCase):
-    def test_geometric_side_agrees_with_every_side_the_layout_lists(self):
-        from atc.surface.surface import geometric_side
-        database = AirportDatabase()
+class RunwaySideTests(unittest.TestCase):
+    def test_every_shipped_access_gives_the_side_of_every_taxiway(self):
         for hub in hubs():
-            world = build_world(database, hub)
-            surface = load_surface(hub["icao"], world.project)
-            filled = set(surface.sides_from_geometry)
-            for items in surface.access.values():
+            surface = load_surface(hub["icao"], build_world(AirportDatabase(), hub).project)
+            for node, items in surface.access.items():
+                taxi = {e for e in surface.adjacency[node] if surface.edges[e].kind in ("taxiway", "taxilane")}
                 for access in items:
-                    for side, edges in access.sides.items():
-                        for edge in edges:
-                            if (access.node, edge) not in filled:
-                                # Never the opposite side; None (within 0.5 m of the centreline 25 m out)
-                                # is ambiguous and is never used to fill a side.
-                                self.assertIn(geometric_side(surface, access.runway, access.node, edge), (side, None),
-                                              f"{hub['icao']} {access.node} {edge}")
+                    listed = {e for edges in access.sides.values() for e in edges}
+                    self.assertEqual(listed, taxi, f"{hub['icao']} {node}")
 
-    def test_sides_missing_from_the_file_are_filled_and_recorded(self):
+    def test_a_layout_with_incomplete_sides_is_malformed(self):
+        from atc.airportdata.schema import check_document
         fixture = Fixture()
-        surface = surface_of(build(fixture, standard_airport(fixture, hold_on_way=False)))
-        self.assertTrue(surface.sides_from_geometry)
-        for node, edge in surface.sides_from_geometry:
-            self.assertIsNotNone(surface.side_of(node, edge))
+        document = build(fixture, standard_airport(fixture))
+        access = next(a for a in document["runway_access"] if any(a["sides"].values()))
+        side = next(k for k, v in access["sides"].items() if v)
+        access["sides"][side][0]["edge"] = ""
+        self.assertTrue(any("without its edge" in p or "side of every taxiway" in p for p in check_document(document)))
 
 
 class StandSizeTests(unittest.TestCase):

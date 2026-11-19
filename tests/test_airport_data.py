@@ -113,6 +113,14 @@ class BuilderRuleTests(unittest.TestCase):
         self.assertTrue(all(caps[end]["departure"] and caps[end]["arrival"] for end in ("09", "27")))
         self.assertEqual(check_document(document), [])
 
+    def test_synthesised_holds_keep_every_access_branch_and_its_side(self):
+        fixture = Fixture()
+        document = build(fixture, standard_airport(fixture, hold_on_way=False))
+        self.assertEqual(check_document(document), [])
+        for access in document["runway_access"]:
+            for branches in access["sides"].values():
+                self.assertTrue(all(branch["edge"] for branch in branches), access)
+
     def test_tagged_nodes_survive_the_untagged_skeleton_copies(self):
         fixture = Fixture()
         document = build(fixture, standard_airport(fixture))

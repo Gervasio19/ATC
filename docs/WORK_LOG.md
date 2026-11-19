@@ -1,5 +1,13 @@
 # Work Log
 
+## 2026-11-19 — Importer fix: complete runway-access sides (builder 1.0.1), FAOR limitation documented
+
+- Root cause: `analyse_access` recorded each branch's edge before hold synthesis and stand links split edges, so 6 of 850 accesses exported an empty edge id for a side (VTBS 3, VVTS 1, WSSS 2; 5 crossings unusable). Fix: re-derive access branches from the final graph as the builder's last step. New rule in `schema.check_document`: an access must give the side of every taxiway at it. The runtime geometry fallback added in increment 1 is removed.
+- Rebuilt all 15 airports from the cached OSM state with the fixed builder: only VTBS, VVTS and WSSS change, so only those were re-imported. Diff review: in each file only `runway_access` changed (empty ids filled), plus `builder_version`/`built_at` in provenance; edges, nodes, holds, stands, inferred elements, runways, status, Tower availability and approximation counts are identical. Layout versions: VVTS `1a963c1ea7e3` → `b266349379ee`, WSSS `2a47b049e6e2` → `847d1f78bb6e`, VTBS `4189a8f2179c` → `3bba230a09ef`.
+- Routing coverage re-run: gap sets identical at all 10 playable airports; the baseline changes only in the two layout versions. Validation report and the three plots regenerated.
+- FAOR (decision: OSM correction, no inferred crossing): documented as a known airport-data limitation with a correction proposal naming the OSM ways (`docs/OSM_CORRECTIONS.md`); not submitted to OSM (needs a contributor account and usable evidence). Departures from 03R/21L stay unavailable; the exact unreachable set stays in the baseline.
+- Tests: a new importer test fails on builder 1.0.0 and passes on 1.0.1; schema test for incomplete sides; shipped-data test that every access lists every taxiway.
+
 ## 2026-11-19 — Rendering & gameplay milestone, increment 1: runtime surface model and safe taxi routing
 
 Decisions (Product Owner): multi-runway data model now, hybrid runway configuration next milestone; basic ground conflicts (≈60 m in-trail, one aircraft per intersection) later in this milestone; no pushback; conservative stand-size heuristic marked approximate; Approach/En-route stay available at the five critical airports with a "runway geometry unverified" notice; automatic shortest route. Work is committed directly to `main`.

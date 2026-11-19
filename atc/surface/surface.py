@@ -162,9 +162,6 @@ class AirportSurface:
     polygons: dict = field(default_factory=dict)       # "aprons"/"terminals" -> list of point tuples
     gates: list = field(default_factory=list)
     operational_basis: str = ""
-    # (node, edge) pairs whose runway side the layout file did not list and the runtime derived from
-    # geometry (known importer export defect: branches split by a synthesised hold lose their side).
-    sides_from_geometry: list = field(default_factory=list)
 
     # ------------------------------------------------------------------ status
     @property
@@ -290,55 +287,13 @@ def build_surface(document: dict, project) -> AirportSurface:
                  for side, branches in raw["sides"].items()}
         access[raw["node"]].append(RunwayAccess(raw["node"], raw["runway"], dict(raw["along_m"]), sides,
                                                 bool(raw["crossing"])))
-    surface.access = {node: tuple(_complete_sides(surface, item) for item in items) for node, items in access.items()}
+    surface.access = {node: tuple(items) for node, items in access.items()}
     surface.capabilities = dict(validation["inventory"].get("runway_end_capabilities", {}))
     surface.polygons = {kind: [tuple(project(lat, lon) for lat, lon in polygon["outline"]) for polygon in document[kind]]
                         for kind in ("aprons", "terminals")}
     surface.gates = [{"ref": gate["ref"], "xy": project(gate["lat"], gate["lon"])} for gate in document["gates"]]
     _build_stands(surface, document, project)
     return surface
-
-
-SIDE_SAMPLE_M = 25.0          # the importer's convention for classifying a branch's side
-
-
-def geometric_side(surface: AirportSurface, runway_id: str, node: str, edge_id: str) -> str | None:
-    """Side (L/R of the low-to-high direction) of an edge leaving a runway node, from geometry."""
-    runway = surface.runways.get(runway_id)
-    if runway is None:
-        return None
-    low, high = runway.designators
-    a, b = runway.ends[low], runway.ends[high]
-    points = surface.edges[edge_id].points_from(node)
-    remaining = SIDE_SAMPLE_M / NM_M
-    sample = points[-1]
-    for p, q in zip(points, points[1:]):
-        length = math.hypot(q[0] - p[0], q[1] - p[1])
-        if length >= remaining and length > 0:
-            sample = (p[0] + (q[0] - p[0]) * remaining / length, p[1] + (q[1] - p[1]) * remaining / length)
-            break
-        remaining -= length
-    dx, dy = b.x - a.x, b.y - a.y
-    offset = ((sample[0] - a.x) * dy - (sample[1] - a.y) * dx) / (math.hypot(dx, dy) or 1.0)
-    if abs(offset) * NM_M < 0.5:
-        return None
-    return "R" if offset > 0 else "L"
-
-
-def _complete_sides(surface: AirportSurface, access: RunwayAccess) -> RunwayAccess:
-    listed = {edge for edges in access.sides.values() for edge in edges}
-    missing = [edge_id for edge_id in surface.adjacency.get(access.node, ())
-               if surface.edges[edge_id].kind in ("taxiway", "taxilane") and edge_id not in listed]
-    if not missing:
-        return access
-    sides = {side: list(edges) for side, edges in access.sides.items()}
-    for edge_id in missing:
-        side = geometric_side(surface, access.runway, access.node, edge_id)
-        if side is not None:
-            sides.setdefault(side, []).append(edge_id)
-            surface.sides_from_geometry.append((access.node, edge_id))
-    sides = {side: tuple(edges) for side, edges in sides.items()}
-    return RunwayAccess(access.node, access.runway, access.along_m, sides, len([v for v in sides.values() if v]) == 2)
 
 
 def _build_stands(surface: AirportSurface, document: dict, project) -> None:

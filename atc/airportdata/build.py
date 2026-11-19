@@ -32,7 +32,7 @@ from atc.airportdata.geo import (
     project_on_segment, segment_intersection, signed_offset,
 )
 
-BUILDER_VERSION = "1.0.0"
+BUILDER_VERSION = "1.0.1"
 TAXI_KINDS = ("taxiway", "taxilane")
 SNAP_END_M = 5.0
 JUNCTION_REUSE_M = 0.5
@@ -1088,7 +1088,10 @@ class LayoutBuilder:
                      self.link_ends_at_runway_edge, self.snap_dangling_ends, self.analyse_access,
                      self.place_holding_points,
                      self.analyse_access,          # holding points split edges; refresh the access branches
-                     self.protect_runway_access, self.build_polygons, self.build_stands):
+                     self.protect_runway_access, self.build_polygons, self.build_stands,
+                     # Synthesised holds and stand links split edges after the access branches were
+                     # recorded; re-derive them from the final graph so every branch keeps its side.
+                     self.analyse_access):
             self._phase(step)
         return self.export()
 

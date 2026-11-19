@@ -187,12 +187,6 @@ Values the runtime derives itself, each recording how:
   80 m, basis `spacing_heuristic`; `overlapping_positions` (< 20 m), `isolated` (> 150 m) and
   `not_connected` give `max_wingspan_m = None`. `accepts()` answers `compatible_approximate`,
   `incompatible` or `unknown`; unknown never means unlimited, and every value is approximate.
-* **Runway sides missing from the file** (`sides_from_geometry`): a known importer export defect
-  leaves a branch's side unlisted when a synthesised hold split its first edge (6 of 850 accesses:
-  VTBS 3, VVTS 1, WSSS 2). The runtime classifies those from geometry with the importer's convention
-  (25 m out, against the runway centreline); a test checks that the geometric rule never contradicts
-  a side the file does list. To be fixed in the importer in a separate data commit (layout versions
-  change).
 
 `TaxiRouter` searches over states (node, incoming edge, P, C): P = runways protected by holds passed
 since the last runway node, C = runways crossed (or landed on) whose far-side hold has not been passed.
@@ -230,7 +224,7 @@ reviewed baseline `tests/data/routing_baseline.json` (`tools/routing_baseline.py
 | VVTS, WSSS, VIDP, EGLL, EDDF, YSSY, SBGR | 0 | |
 | VVNB | 15 of 512 | five stands on remote spurs that join their taxiway at an acute angle (e.g. QS4A via N / P5) |
 | RJTT | 16 of 3,080 | two stands, all eight ends |
-| FAOR | 410 of 836 | crossings of 03L/21R are mapped as lens-shaped fillet pairs; crossing would need a 172–178° turn on the centreline. 03R/21L is unreachable from the main apron under the rules. Needs an importer rule or an OSM correction (decision pending). |
+| FAOR | 410 of 836 | **known airport-data limitation, not a routing result to fix in code.** Crossings of 03L/21R are mapped as lens-shaped fillet pairs; crossing would need a 172–178° turn on the centreline, so 03R/21L is unreachable from the main apron. Decision (2026-11-19): no inferred crossing; an OSM correction is proposed in `docs/OSM_CORRECTIONS.md`; departures from 03R/21L stay unavailable until corrected data is imported. |
 
 Exit-to-stand misses (an exit cannot reach a particular stand without a sharp turn) are also in the
 baseline; exits angled for the opposite landing direction are "unusable" for that direction by design.
@@ -253,7 +247,16 @@ saves keep using the original schematic layout, labelled legacy.
   thresholds; displaced thresholds are not in the snapshot, so tolerances are generous (150 m).
 * Holding-point placement uses ICAO-typical distances, not the airport's published positions, when OSM
   has none.
-* Importer export defect: runway-access side lists miss a branch whose first edge was split by a
-  synthesised hold (6 of 850 accesses). Compensated at runtime; the importer fix will change layout
-  versions and needs its own reviewed data commit.
-* FAOR lens-shaped runway crossings make 03R/21L unreachable for departures from the main apron.
+* FAOR lens-shaped runway crossings make 03R/21L unreachable for departures from the main apron
+  (see `docs/OSM_CORRECTIONS.md`).
+
+## Fixed defects
+
+* Builder 1.0.1 (2026-11-19): runway-access side lists missed a branch whose edge was split after the
+  access was recorded (a synthesised hold or a stand link), leaving an empty edge id; 6 of 850 accesses
+  (VTBS 3, VVTS 1, WSSS 2) and 5 crossings were affected. The builder now re-derives access branches from
+  the final graph, and `schema.check_document` rejects any access that does not give the side of every
+  taxiway at it. Only VTBS, VVTS and WSSS were re-imported (from the same OSM state); rebuilding all 15
+  with 1.0.1 reproduces the other 12 files exactly (their provenance still says 1.0.0). In the three
+  files only `runway_access` changed (empty ids replaced by the real edges); classifications, inferred
+  elements and approximation counts are unchanged.
