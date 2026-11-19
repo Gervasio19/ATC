@@ -17,7 +17,7 @@ DEFAULTS = {
         "toggles": {name: True for name in ALERT_TOGGLES},
     },
     "display": {"show_trails": True, "show_vectors": True, "show_fixes": True, "label_size": 9,
-                "heading_vector_minutes": 2, "show_all_heading_vectors": False},
+                "heading_vector_minutes": 2, "show_all_heading_vectors": False, "highlight_inferred": False},
     "tutorial_completed": False,
     "last_setup": {},
     "window": {"width": 1480, "height": 920, "maximized": False},

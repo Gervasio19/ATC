@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 from atc.navigation import turn_delta
+from atc.ui.airport_layer import AirportLayer
 from atc.ui.theme import MONO, theme
 from atc.viewmath import heading_vector, ring_step, step_range, zoom_label, zoom_ladder
 from atc.world import OCTANTS, TMA_RADIUS_NM, unit
@@ -30,6 +31,9 @@ class RadarView(QWidget):
                         "heading_vector_minutes": 2, "show_all_heading_vectors": False}
         # Heading being prepared in the command panel for the selected aircraft (not yet transmitted).
         self.heading_preview: int | None = None
+        # Real airport layout (atc.surface). Only set explicitly; Tower sessions keep the schematic map
+        # until aircraft move on the real layout (gameplay integration).
+        self.airport_layer: AirportLayer | None = None
         self.show_predictions = True
         self.default_range = 40.0
         self.ladder = zoom_ladder(40)
@@ -47,6 +51,7 @@ class RadarView(QWidget):
         self._animation.setDuration(140)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.valueChanged.connect(self._animate_range)
+        self._animation.finished.connect(self.update)      # crisp airport layer once a zoom settles
         self.setMinimumSize(420, 320)
         self.setMouseTracking(interactive)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus if interactive else Qt.FocusPolicy.NoFocus)
@@ -65,6 +70,13 @@ class RadarView(QWidget):
         self.show_predictions = True if rules is None else bool(rules["show_predictions"])
         if reset:
             self.reset_view()
+        self.update()
+
+    def set_surface(self, surface) -> None:
+        """Draw this AirportSurface as the airport map (None returns to the schematic map)."""
+        self.airport_layer = AirportLayer(surface) if surface is not None else None
+        # Stand and gate numbers need a closer view than the schematic map ever did.
+        self.ladder = zoom_ladder(self.default_range, minimum=1 if surface is not None else 2)
         self.update()
 
     def set_theme(self, name: str) -> None:
@@ -228,7 +240,9 @@ class RadarView(QWidget):
             painter.end()
             return
         self._draw_rings(painter)
-        if getattr(sim, "is_position_session", False):
+        if self.airport_layer is not None:
+            self._map_surface(painter)
+        elif getattr(sim, "is_position_session", False):
             getattr(self, f"_map_{sim.position}")(painter)
         else:
             self._map_legacy(painter)
@@ -369,6 +383,43 @@ class RadarView(QWidget):
             painter.setFont(self._font(8))
             painter.setPen(self._pen("fix_text"))
             self._text(painter, threshold.x, threshold.y, end, 6, 14)
+
+    def _map_surface(self, painter: QPainter) -> None:
+        layer, sim = self.airport_layer, self.simulation
+        stale = (layer.stale_transform(self.width(), self.height(), self.center, self.scale())
+                 if self._animation.state() == QAbstractAnimation.State.Running else None)
+        if stale is not None:
+            painter.save()
+            painter.setTransform(stale, True)
+            painter.drawPixmap(0, 0, layer._pixmap)        # scaled blit while the zoom animates
+            painter.restore()
+            transform = layer.transform(self.width(), self.height(), self.center, self.scale())
+            layer.paint_active(painter, transform, self.colours, getattr(sim, "active_runways", ()),
+                               bool(getattr(sim, "runway_occupied_by", None)))
+            return
+        pixmap, offset = layer.static_pixmap(self.size(), self.devicePixelRatioF(), self.center, self.scale(),
+                                             self.colours, self.display)
+        painter.drawPixmap(offset, pixmap)
+        transform = layer.transform(self.width(), self.height(), self.center, self.scale())
+        layer.paint_active(painter, transform, self.colours, getattr(sim, "active_runways", ()),
+                           bool(getattr(sim, "runway_occupied_by", None)))
+
+    def _draw_surface_notices(self, painter: QPainter) -> None:
+        """Approximate-data notice (top left) and map attribution (bottom left, above the range)."""
+        layer = self.airport_layer
+        painter.setFont(self._font(8))
+        notice = layer.notice_text()
+        if notice:
+            metrics = QFontMetricsF(painter.font())
+            width = min(self.width() - 80, metrics.horizontalAdvance(notice) + 16)
+            rect = QRectF(10, 10, width, metrics.height() + 8)
+            painter.setBrush(QColor(self.colours["banner_bg"]))
+            painter.setPen(self._pen("inferred", 1))
+            painter.drawRoundedRect(rect, 4, 4)
+            painter.drawText(rect.adjusted(8, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                             metrics.elidedText(notice, Qt.TextElideMode.ElideRight, width - 16))
+        painter.setPen(self._pen("grid_text"))
+        painter.drawText(14, self.height() - 30, layer.attribution_text())
 
     def _map_tower(self, painter: QPainter) -> None:
         sim, world = self.simulation, self.simulation.world
@@ -696,6 +747,8 @@ class RadarView(QWidget):
 
     def _draw_overlays(self, painter: QPainter) -> None:
         c = self.colours
+        if self.airport_layer is not None:
+            self._draw_surface_notices(painter)
         painter.setFont(self._font(9, bold=True))
         painter.setPen(self._pen("grid_text"))
         painter.drawText(14, self.height() - 14, self.zoom_text())

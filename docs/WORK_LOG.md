@@ -1,5 +1,14 @@
 # Work Log
 
+## 2026-11-19 — Rendering & gameplay milestone, increment 2: airport rendering
+
+- `atc/ui/airport_layer.py` draws the AirportSurface (single geometry source): runways to width with designators, taxiways and taxilanes, aprons, terminals, stands, holding bars, taxiway names, stand and gate numbers, runways in use, optional inferred-element highlighting, the approximate-data notice and OSM attribution. Level of detail by pixels per metre; labels culled to the view and placed without overlaps.
+- Cache: static pixmap with a half-view margin, keyed by size, DPR, scale, theme and display flags; pans inside the margin shift the blit, zoom animations scale it, ticks never redraw it. `RadarView.set_surface()` attaches the layer and adds a 1 NM zoom step; the schematic Tower map is unchanged.
+- Not enabled in live Tower sessions: aircraft still move on the schematic layout until increment 3, and the real map under them would be misleading. The `highlight_inferred` setting exists; its Settings checkbox waits for increment 3.
+- Defects found while testing, fixed: merged-path stroking took 175–850 ms per redraw at EDDF (replaced by per-edge culled polylines and the margin cache); the upright-text normalisation for runway designators was wrong; two hold bars had zero length because a geometry point duplicated the hold node, and VIDP H4 sits on a node with only zero-length edges (orientation now taken from the first point actually away from the node; every hold at all 15 airports draws).
+- Verification: 36 offscreen screenshots (10 airports × 3 zoom levels, plus inferred and ocean variants) in `docs/reports/assets/airport-rendering/`; report `docs/reports/2026-11-19-airport-rendering.md`. The alignment test samples every runway of every playable airport against `RadarView.to_screen`. EDDF: cached frame 4–14 ms, 0 redraws over 40 pan steps, static redraw 115–265 ms after a zoom step.
+- No gameplay, routing, layout data, runway configuration or save changes; classifications unchanged.
+
 ## 2026-11-19 — Importer fix: complete runway-access sides (builder 1.0.1), FAOR limitation documented
 
 - Root cause: `analyse_access` recorded each branch's edge before hold synthesis and stand links split edges, so 6 of 850 accesses exported an empty edge id for a side (VTBS 3, VVTS 1, WSSS 2; 5 crossings unusable). Fix: re-derive access branches from the final graph as the builder's last step. New rule in `schema.check_document`: an access must give the side of every taxiway at it. The runtime geometry fallback added in increment 1 is removed.

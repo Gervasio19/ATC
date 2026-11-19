@@ -8,11 +8,14 @@ import math
 RANGE_STEPS = (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 170, 200, 250, 300, 400, 500)
 
 
-def zoom_ladder(default_range_nm: float) -> list[int]:
-    """Whole-NM ranges available around a position's default range (an eighth to three times)."""
-    default = max(2, int(round(default_range_nm)))
-    low, high = max(2, default // 8), default * 3
-    return sorted({step for step in RANGE_STEPS if low <= step <= high} | {default})
+def zoom_ladder(default_range_nm: float, minimum: int = 2) -> list[int]:
+    """Whole-NM ranges available around a position's default range (an eighth to three times).
+
+    `minimum` lowers the closest step (1 NM when a real airport layout is shown in Tower)."""
+    default = max(minimum, int(round(default_range_nm)))
+    low, high = max(minimum, default // 8), default * 3
+    steps = set(RANGE_STEPS) | ({1} if minimum <= 1 else set())
+    return sorted({step for step in steps if low <= step <= high} | {default})
 
 
 def step_range(current_nm: float, steps: int, ladder: list[int]) -> int:
