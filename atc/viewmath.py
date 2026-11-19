@@ -1,6 +1,8 @@
 """Qt-free view helpers: zoom ladder, zoom labels and colour contrast."""
 from __future__ import annotations
 
+import math
+
 # Radar range steps in whole nautical miles. Every wheel notch moves exactly one step, so the
 # displayed value is always the true range and never needs rounding.
 RANGE_STEPS = (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 170, 200, 250, 300, 400, 500)
@@ -62,3 +64,23 @@ def colour_distance(first: str, second: str) -> float:
     r2, g2, b2 = rgb(second)
     mean = (r1 + r2) / 2
     return (((2 + mean / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - mean) / 256) * (b1 - b2) ** 2) ** 0.5)
+
+
+HEADING_VECTOR_MIN_PX = 70.0        # never shorter than this on screen, so the direction is always legible
+HEADING_VECTOR_MAX_FRACTION = 0.4   # never longer than this share of the smaller radar dimension
+
+
+def heading_vector(x: float, y: float, heading_deg: float, speed_kt: float, minutes: float,
+                   scale_px_per_nm: float, view_px: float) -> tuple[float, float, float]:
+    """End point (NM east, NM north) and length (NM) of an assigned-heading projection.
+
+    The nominal length is the distance flown in `minutes` at the current ground speed, clamped to a
+    readable on-screen length so the line works at every zoom level. The direction is exactly the
+    heading: 0 is north, 90 east (screen y grows downward, the caller flips it).
+    """
+    scale = max(1e-6, scale_px_per_nm)
+    nominal_px = max(0.0, speed_kt) / 60.0 * max(0.0, minutes) * scale
+    upper = max(HEADING_VECTOR_MIN_PX, view_px * HEADING_VECTOR_MAX_FRACTION)
+    length_nm = min(max(nominal_px, HEADING_VECTOR_MIN_PX), upper) / scale
+    angle = math.radians(heading_deg % 360.0)
+    return x + math.sin(angle) * length_nm, y + math.cos(angle) * length_nm, length_nm

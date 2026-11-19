@@ -15,7 +15,7 @@ THEMES = {
             "arrival": "#7fe3b0", "departure": "#6fd3e6", "overflight": "#d5dee1", "surface": "#e8c98a",
             "unowned": "#7b8d95", "selected": "#ffd166", "label": "#e6eef0", "label_dim": "#8fa1a8",
             "route": "#ffd166", "conflict": "#ff9f43", "loss": "#ff5d5d", "emergency": "#ff5fd2",
-            "handoff": "#b9a3ff", "request": "#ffe08a", "banner_bg": "#1a0f10",
+            "handoff": "#b9a3ff", "request": "#ffe08a", "banner_bg": "#1a0f10", "vector": "#ffffff",
         },
         "chrome": {
             "window": "#0a0f13", "panel": "#111a20", "panel_alt": "#16222a", "border": "#25343d",
@@ -32,7 +32,7 @@ THEMES = {
             "arrival": "#9ff3d3", "departure": "#8fd4ff", "overflight": "#f0f6fb", "surface": "#ffd9a0",
             "unowned": "#7f9fbe", "selected": "#ffe27a", "label": "#f1f7fc", "label_dim": "#9dbad4",
             "route": "#ffe27a", "conflict": "#ffab5e", "loss": "#ff7373", "emergency": "#ff86e3",
-            "handoff": "#cdbcff", "request": "#fff0a8", "banner_bg": "#2a1320",
+            "handoff": "#cdbcff", "request": "#fff0a8", "banner_bg": "#2a1320", "vector": "#ffffff",
         },
         "chrome": {
             "window": "#071726", "panel": "#0c2238", "panel_alt": "#113050", "border": "#1d4468",
@@ -49,7 +49,7 @@ THEMES = {
             "arrival": "#6dff8a", "departure": "#d2ff6b", "overflight": "#3fd9b1", "surface": "#f2e08a",
             "unowned": "#4f9a60", "selected": "#ffd24a", "label": "#c9ffd2", "label_dim": "#62b775",
             "route": "#ffd24a", "conflict": "#ffad29", "loss": "#ff6152", "emergency": "#ff78dc",
-            "handoff": "#f1ffd0", "request": "#fff3a0", "banner_bg": "#1f0d08",
+            "handoff": "#f1ffd0", "request": "#fff3a0", "banner_bg": "#1f0d08", "vector": "#7fe8ff",
         },
         "chrome": {
             "window": "#040c06", "panel": "#08160c", "panel_alt": "#0d2213", "border": "#17401f",

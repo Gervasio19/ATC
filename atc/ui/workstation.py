@@ -9,11 +9,12 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QMessageBox, QScrollArea, QSpinBox, QTextBrowser, QVBoxLayout, QWidget,
+    QMessageBox, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from atc.config import profiles
 from atc.persistence import save_session
+from atc.ui.comms import CommsLog
 from atc.ui.radar import RadarView
 from atc.ui.theme import theme
 from atc.ui.widgets import button, caption, card, column, label, line, restyle
@@ -56,7 +57,6 @@ class Workstation(QWidget):
         self.accept_count = 0
         self.coach = None
         self._controls_for = None
-        self._log_signature = None
         self._strip_cache: dict[int, tuple] = {}
         self._was_paused = False
         self._build()
@@ -228,6 +228,8 @@ class Workstation(QWidget):
         grid.setColumnStretch(1, 1)
         layout.addLayout(grid)
         self.heading.lineEdit().returnPressed.connect(self._issue_heading)
+        self.heading.valueChanged.connect(self._heading_edited)
+        self._syncing_heading = False
         self.speed.lineEdit().returnPressed.connect(self._issue_speed)
         self.action_box = QVBoxLayout()
         self.action_box.setSpacing(6)
@@ -257,13 +259,12 @@ class Workstation(QWidget):
         header.addWidget(self.comms_caption, 1)
         self.action_filter = QCheckBox("Needs action")
         self.action_filter.setToolTip("Show only transmissions that are still waiting for your reply")
-        self.action_filter.toggled.connect(self._render_log_forced)
+        self.action_filter.toggled.connect(self._render_log)
         header.addWidget(self.action_filter)
         comms_layout.addLayout(header)
-        self.log_view = QTextBrowser()
-        self.log_view.setOpenLinks(False)
-        self.log_view.anchorClicked.connect(lambda url: self.select(url.toString()))
-        comms_layout.addWidget(self.log_view, 1)
+        self.comms = CommsLog()
+        self.comms.callsign_clicked.connect(self.select)
+        comms_layout.addWidget(self.comms, 1)
         outer.addWidget(comms, 1)
         return holder
 
@@ -274,7 +275,7 @@ class Workstation(QWidget):
             shortcut.activated.connect(handler)
 
         bind("Space", self.toggle_pause)
-        bind("Escape", lambda: self.select(""))
+        bind("Escape", self._escape)
         bind("Tab", self._next_attention)
         bind("H", lambda: self._focus(self.heading))
         bind("A", lambda: self._focus(self.altitude))
@@ -298,7 +299,7 @@ class Workstation(QWidget):
         self.selected = None
         self.last_command, self.command_count, self.accept_count = "", 0, 0
         self._controls_for = None
-        self._log_signature = None
+        self.comms.reset()
         simulation.drain_events()                 # the opening picture should not replay as a burst of sounds
         self.director.clear()
         self.radar.set_simulation(simulation)
@@ -339,7 +340,8 @@ class Workstation(QWidget):
         self.radar.set_theme(self.settings["radar_theme"])
         self.radar.set_display(self.settings["display"])
         self._strip_cache.clear()
-        self._log_signature = None
+        palette = theme(self.settings["radar_theme"])
+        self.comms.set_palette(palette["chrome"], palette["radar"])
         muted = self.settings["audio"]["muted"]
         self.mute_button.setText("Muted" if muted else "Sound on")
         if self.sim is not None:
@@ -407,6 +409,7 @@ class Workstation(QWidget):
         if self.sim is None:
             return
         self.selected = callsign if callsign and self.sim.get(callsign) else None
+        self.radar.heading_preview = None          # a prepared heading never carries over to another aircraft
         self.sim.select(self.selected)
         self.radar.selected = self.selected
         self._controls_for = None
@@ -455,7 +458,35 @@ class Workstation(QWidget):
         self._refresh()
 
     def _issue_heading(self) -> None:
+        before = self.command_count
         self._run("heading", lambda: self.sim.issue_heading(self.selected, self.heading.value()))
+        if self.command_count != before:
+            self._set_heading_preview(None)        # the instruction is now shown as the assigned vector
+
+    def _heading_edited(self, value: int) -> None:
+        """Preview a heading the player is preparing; programmatic syncs never create a preview."""
+        if self._syncing_heading or self.sim is None:
+            return
+        plane = self.sim.get(self.selected) if self.selected else None
+        allowed = plane is not None and "heading" in self.sim.commands_for(plane)
+        self._set_heading_preview(value % 360 if allowed else None)
+
+    def _escape(self) -> None:
+        """First Escape cancels a prepared heading; the next one deselects the aircraft."""
+        plane = self.sim.get(self.selected) if self.sim is not None and self.selected else None
+        if plane is not None and self.radar.heading_preview is not None:
+            self._syncing_heading = True
+            self.heading.setValue(round(self.radar.instructed_heading(plane)) % 360)
+            self._syncing_heading = False
+            self._set_heading_preview(None)
+            self._status("Heading change cancelled.")
+            return
+        self.select("")
+
+    def _set_heading_preview(self, value: int | None) -> None:
+        if self.radar.heading_preview != value:
+            self.radar.heading_preview = value
+            self.radar.update()
 
     def _issue_altitude(self) -> None:
         value = self.altitude.currentData()
@@ -637,6 +668,7 @@ class Workstation(QWidget):
         plane = sim.get(self.selected) if self.selected else None
         chrome = theme(self.settings["radar_theme"])["chrome"]
         if plane is None:
+            self._set_heading_preview(None)
             self.callsign_label.setText("—")
             self.detail_label.setText("Click an aircraft on the radar or in the traffic list.")
             self.command_hint.setText("")
@@ -687,6 +719,8 @@ class Workstation(QWidget):
             rows.append(f"<span style='color:{chrome['warning']}'><b>{html.escape(request)}</b></span>")
         self.detail_label.setText("<br>".join(rows))
         commands = sim.commands_for(plane)
+        if "heading" not in commands:
+            self._set_heading_preview(None)
         for name, widgets in self.rows.items():
             for widget in widgets:
                 widget.setVisible(name in commands)
@@ -708,7 +742,9 @@ class Workstation(QWidget):
             self.command_hint.setText("")
         if self._controls_for != plane.callsign:
             self._controls_for = plane.callsign
-            self.heading.setValue(round(plane.assigned_heading) % 360)
+            self._syncing_heading = True
+            self.heading.setValue(round(self.radar.instructed_heading(plane)) % 360)
+            self._syncing_heading = False
             low, high = sim.speed_limits(plane)
             self.speed.setRange(low, high)
             self.speed.setValue(int(round((plane.assigned_speed or plane.speed) / 10.0) * 10))
@@ -731,61 +767,14 @@ class Workstation(QWidget):
         return ""
 
     # ------------------------------------------------------------------ communications log
-    def _render_log_forced(self) -> None:
-        self._log_signature = None
-        self._render_log()
-
     def _render_log(self) -> None:
+        """Mirror the simulation's chronological radio log; see atc/ui/comms.py for the scroll rules."""
         sim = self.sim
         if sim is None:
             return
         waiting = {callsign for callsign, _ in sim.attention()}
-        signature = (len(sim.communication_log), sim.communication_log[-1]["time"] if sim.communication_log else "",
-                     sim.communication_log[-1]["text"] if sim.communication_log else "", tuple(sorted(waiting)),
-                     self.action_filter.isChecked())
-        if signature == self._log_signature:
-            return
-        self._log_signature = signature
-        chrome = theme(self.settings["radar_theme"])["chrome"]
-        radar = theme(self.settings["radar_theme"])["radar"]
-        open_entries = set()
-        seen = set()
-        for index in range(len(sim.communication_log) - 1, -1, -1):
-            entry = sim.communication_log[index]
-            if entry.get("action") and entry["callsign"] in waiting and entry["callsign"] not in seen:
-                open_entries.add(index)
-                seen.add(entry["callsign"])
-        rows = []
-        for index, entry in enumerate(sim.communication_log[-60:], start=max(0, len(sim.communication_log) - 60)):
-            is_open = index in open_entries
-            if self.action_filter.isChecked() and not is_open:
-                continue
-            speaker, category = entry["speaker"], entry.get("category", "radio")
-            if speaker == "ATC":
-                who, colour = "YOU", chrome["accent"]
-            elif speaker == "PILOT":
-                who, colour = entry["callsign"], radar["emergency"] if category == "emergency" else chrome["text"]
-            elif speaker == "COORD":
-                who, colour = "COORD", radar["handoff"]
-            else:
-                who, colour = "INFO", chrome["danger"] if category == "penalty" else chrome["muted"]
-            link = (f"<a href='{entry['callsign']}' style='color:{colour};text-decoration:none'><b>{who}</b></a>"
-                    if entry["callsign"] else f"<b style='color:{colour}'>{who}</b>")
-            body = html.escape(entry["text"])
-            style = f"background:{chrome['hover']};border-left:3px solid {chrome['warning']};" if is_open else ""
-            flag = f" <span style='color:{chrome['warning']}'><b>● reply needed</b></span>" if is_open else ""
-            rows.append(f"<tr><td style='padding:3px 4px;{style}'><span style='color:{chrome['muted']};"
-                        f"font-family:Consolas;font-size:11px'>{entry['time'][:8]}</span> {link}{flag}<br>"
-                        f"<span style='color:{chrome['text'] if speaker != 'SYSTEM' else colour}'>{body}</span></td></tr>")
-        if not rows:
-            rows.append(f"<tr><td style='color:{chrome['muted']}'>"
-                        f"{'Nothing is waiting for a reply.' if self.action_filter.isChecked() else 'No transmissions yet.'}</td></tr>")
-        bar = self.log_view.verticalScrollBar()
-        at_bottom = bar.value() >= bar.maximum() - 4
-        self.log_view.setHtml(f"<table width='100%' cellspacing='0'>{''.join(rows)}</table>")
-        if at_bottom:
-            bar.setValue(bar.maximum())
-        self.comms_caption.setText(f"COMMS · {len(open_entries)} WAITING" if open_entries else "COMMUNICATIONS")
+        count = self.comms.sync(sim.communication_log, waiting, self.action_filter.isChecked())
+        self.comms_caption.setText(f"COMMS · {count} WAITING" if count else "COMMUNICATIONS")
 
     # ------------------------------------------------------------------ dialogs
     def _dialog(self, title: str, body: str, buttons: list[tuple[str, str]]) -> str:

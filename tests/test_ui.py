@@ -1,4 +1,5 @@
 """User-interface tests run on Qt's offscreen platform: navigation, setup, settings, themes, zoom, help."""
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -393,8 +394,8 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(plane.assigned_altitude, 4000)
         for _ in range(8):
             self.workstation._tick()
-        self.assertIn("YOU", self.workstation.log_view.toPlainText())
-        self.assertIn(plane.callsign, self.workstation.log_view.toPlainText())
+        self.assertIn("YOU", self.workstation.comms.plain_text())
+        self.assertIn(plane.callsign, self.workstation.comms.plain_text())
         backend = self.window.director.backend
         for _ in range(10):
             self.window._pump_audio()
@@ -426,7 +427,7 @@ class WorkstationTests(unittest.TestCase):
         self.workstation._tick()
         texts = [b.text() for b in self.workstation.attention_buttons if b.isVisible()]
         self.assertTrue(any(offered.callsign in text and "Handoff" in text for text in texts))
-        self.assertIn("reply needed", self.workstation.log_view.toPlainText())
+        self.assertIn("reply needed", self.workstation.comms.plain_text())
         self.workstation._next_attention()
         self.workstation.select(offered.callsign)
         self.assertEqual(self.visible_actions(), {"accept"})
@@ -485,6 +486,183 @@ class WorkstationTests(unittest.TestCase):
         self.window.resize(1500, 900)
         APP.processEvents()
         self.assertTrue(self.workstation.left_panel.isVisible())
+
+
+class CommunicationsPanelTests(unittest.TestCase):
+    """Chronological order, append-only updates and scroll behaviour of the comms transcript."""
+
+    def setUp(self):
+        self.window = make_window(f"{self.id().rsplit('.', 1)[-1]}.json")
+        self.workstation = self.window.workstation
+        self.window.start_session(SessionConfig(position="approach", seed=6))
+        self.sim = self.workstation.sim
+        self.sim.paused = True
+        self.comms = self.workstation.comms
+        self.bar = self.comms.scroll.verticalScrollBar()
+        APP.processEvents()
+
+    def tearDown(self):
+        self.workstation.end()
+        self.window.close()
+        APP.processEvents()
+
+    def push(self, count, tag):
+        for index in range(count):
+            self.sim.log("SYSTEM", "", f"{tag} {index}")
+        self.workstation._render_log()
+        APP.processEvents()
+        APP.processEvents()
+
+    def test_rows_mirror_the_log_oldest_first_and_new_entries_are_appended(self):
+        self.push(5, "first")
+        rows_before = list(self.comms.rows)
+        self.push(3, "second")
+        self.assertEqual([row.entry for row in self.comms.rows[:len(rows_before)]], [r.entry for r in rows_before])
+        self.assertTrue(all(a is b for a, b in zip(self.comms.rows, rows_before)), "existing rows were rebuilt")
+        self.assertEqual([row.entry["text"] for row in self.comms.rows],
+                         [entry["text"] for entry in self.sim.communication_log])
+        self.assertTrue(self.comms.visible_text()[-1].endswith("second 2"))
+
+    def test_view_follows_newest_message_while_reader_is_at_the_bottom(self):
+        self.push(40, "fill")
+        self.assertEqual(self.bar.value(), self.bar.maximum())
+        self.push(2, "live")
+        self.assertEqual(self.bar.value(), self.bar.maximum())
+        self.assertFalse(self.comms.jump.isVisible())
+
+    def test_reader_who_scrolled_up_keeps_their_place_and_is_told_about_new_messages(self):
+        self.push(40, "fill")
+        self.bar.setValue(self.bar.maximum() // 3)
+        APP.processEvents()
+        value = self.bar.value()
+        anchor = next(row for row in self.comms.rows if row.y() + row.height() > value)
+        offset = value - anchor.y()
+        self.push(4, "while reading")
+        self.assertEqual(self.bar.value() - anchor.y(), offset)
+        self.assertLess(self.bar.value(), self.bar.maximum())
+        self.assertEqual(self.comms.unread, 4)
+        self.assertTrue(self.comms.jump.isVisible())
+        self.assertIn("4 new", self.comms.jump.text())
+        self.comms.jump.click()
+        APP.processEvents()
+        self.assertEqual(self.bar.value(), self.bar.maximum())
+        self.assertEqual(self.comms.unread, 0)
+        self.assertFalse(self.comms.jump.isVisible())
+
+    def test_trimmed_entries_leave_from_the_top_without_moving_the_reader(self):
+        self.push(95, "fill")
+        self.bar.setValue(self.bar.maximum() // 2)
+        APP.processEvents()
+        value = self.bar.value()
+        anchor = next(row for row in self.comms.rows if row.y() + row.height() > value)
+        offset = value - anchor.y()
+        self.push(6, "overflow")
+        self.assertEqual(len(self.comms.rows), len(self.sim.communication_log))
+        self.assertIs(self.comms.rows[0].entry, self.sim.communication_log[0])
+        self.assertIn(anchor, self.comms.rows)
+        self.assertEqual(self.bar.value() - anchor.y(), offset)
+
+    def test_reply_needed_filter_and_markers_update_in_place(self):
+        self.push(3, "fill")
+        self.sim.log("PILOT", "TEST1", "request higher.", "request", True)
+        self.workstation._render_log()
+        self.assertNotIn("reply needed", self.comms.plain_text())      # TEST1 is not waiting in attention()
+        self.comms.sync(self.sim.communication_log, {"TEST1"})
+        self.assertIn("reply needed", self.comms.plain_text())
+        self.comms.sync(self.sim.communication_log, {"TEST1"}, only_open=True)
+        self.assertEqual(len(self.comms.visible_text()), 1)
+        self.comms.sync(self.sim.communication_log, set(), only_open=False)
+        self.assertNotIn("reply needed", self.comms.plain_text())
+        self.assertEqual(len(self.comms.visible_text()), len(self.sim.communication_log))
+
+    def test_new_session_replaces_the_transcript(self):
+        self.push(5, "old")
+        self.workstation.end()
+        self.window.start_session(SessionConfig(position="tower", seed=3))
+        APP.processEvents()
+        self.assertEqual([row.entry["text"] for row in self.workstation.comms.rows],
+                         [entry["text"] for entry in self.workstation.sim.communication_log])
+        self.assertFalse(any("old" in text for text in self.workstation.comms.visible_text()))
+        # Nothing from the previous session may still be painted inside the panel.
+        from atc.ui.comms import _Row
+        painted = [row for row in self.workstation.comms.body.findChildren(_Row) if row.isVisible()]
+        self.assertEqual(set(painted), {row for row in self.workstation.comms.rows if row.isVisible()})
+
+
+class HeadingVectorTests(unittest.TestCase):
+    """Assigned-heading projection: exact direction, readable length, preview lifecycle."""
+
+    def test_vector_points_exactly_along_the_heading(self):
+        from atc.viewmath import heading_vector
+        for heading in range(0, 360, 15):
+            ex, ey, length = heading_vector(3.0, -2.0, heading, 240, 2, 10.0, 800)
+            bearing = math.degrees(math.atan2(ex - 3.0, ey + 2.0)) % 360
+            self.assertAlmostEqual((bearing - heading + 180) % 360 - 180, 0.0, places=6)
+            self.assertAlmostEqual(length, 8.0)          # 240 kt for 2 minutes
+
+    def test_vector_length_stays_readable_at_every_zoom(self):
+        from atc.viewmath import HEADING_VECTOR_MIN_PX, heading_vector
+        for scale in (0.5, 2, 10, 60, 400):
+            _, _, length = heading_vector(0, 0, 90, 250, 2, scale, 700)
+            self.assertGreaterEqual(length * scale + 1e-9, HEADING_VECTOR_MIN_PX)
+            self.assertLessEqual(length * scale, 700 * 0.4 + 1e-9)
+
+    def test_turn_direction_rule_is_shared_by_dynamics_and_phraseology(self):
+        from atc.navigation import turn_delta, turn_direction
+        self.assertEqual(turn_direction(10, 350), "left")
+        self.assertEqual(turn_direction(350, 10), "right")
+        self.assertEqual(turn_direction(90, 270), "left")     # exact reversal
+        sim = PositionSession(SessionConfig(position="approach", seed=6))
+        plane = next(p for p in sim.aircraft if p.control == "OWNED" and p.movement_domain == "AIR")
+        target = round(plane.heading + 180) % 360
+        text = sim.issue_heading(plane.callsign, target)
+        before = plane.heading
+        sim.tick()
+        turned = turn_delta(before, plane.heading)
+        self.assertIn("turn left" if turned < 0 else "turn right", text)
+
+    def test_preview_follows_edits_then_becomes_the_assigned_vector(self):
+        window = make_window("heading_vectors.json")
+        workstation = window.workstation
+        try:
+            for position in ("approach", "enroute"):
+                window.start_session(SessionConfig(position=position, seed=6))
+                sim = workstation.sim
+                sim.paused = True
+                plane = next(p for p in sim.aircraft if p.control == "OWNED" and p.movement_domain == "AIR")
+                workstation.select(plane.callsign)
+                self.assertEqual(workstation.radar.heading_vectors(), [], "a route-following aircraft shows no vector")
+                target = (round(plane.heading) + 90) % 360
+                workstation.heading.setValue(target)
+                kinds = [(kind, round(heading)) for _, heading, kind in workstation.radar.heading_vectors()]
+                self.assertEqual(kinds, [("preview", target)])
+                workstation.heading.setValue((target + 10) % 360)
+                self.assertEqual(round(workstation.radar.heading_vectors()[0][1]), (target + 10) % 360)
+                workstation._escape()                          # cancel: preview gone, aircraft still selected
+                self.assertIsNone(workstation.radar.heading_preview)
+                self.assertEqual(workstation.selected, plane.callsign)
+                workstation.heading.setValue(target)
+                workstation._issue_heading()
+                kinds = [(kind, round(heading)) for _, heading, kind in workstation.radar.heading_vectors()]
+                self.assertEqual(kinds, [("assigned", target)])
+                workstation.select("")
+                self.assertEqual(workstation.radar.heading_vectors(), [])
+                workstation.end()
+            window.start_session(SessionConfig(position="tower", seed=6))
+            self.assertEqual(workstation.radar.heading_vectors(), [])
+        finally:
+            workstation.end()
+            window.close()
+            APP.processEvents()
+
+    def test_vector_shows_the_instruction_not_a_misread_readback(self):
+        sim = PositionSession(SessionConfig(position="approach", seed=6))
+        plane = next(p for p in sim.aircraft if p.control == "OWNED" and p.movement_domain == "AIR")
+        plane.navigation_mode, plane.assigned_heading, plane.pending_error = "VECTOR", 300, "HDG:270"
+        from atc.ui.radar import RadarView
+        radar = RadarView(sim, interactive=False)
+        radar.selected = plane.callsign
+        self.assertEqual([(kind, heading) for _, heading, kind in radar.heading_vectors()], [("assigned", 270.0)])
 
 
 if __name__ == "__main__":

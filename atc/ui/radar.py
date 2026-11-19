@@ -7,8 +7,9 @@ from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAn
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from atc.navigation import turn_delta
 from atc.ui.theme import MONO, theme
-from atc.viewmath import ring_step, step_range, zoom_label, zoom_ladder
+from atc.viewmath import heading_vector, ring_step, step_range, zoom_label, zoom_ladder
 from atc.world import OCTANTS, TMA_RADIUS_NM, unit
 
 LABEL_OFFSETS = ("ne", "se", "nw", "sw", "e", "w", "n", "s")
@@ -25,7 +26,10 @@ class RadarView(QWidget):
         self.interactive = interactive
         self.selected: str | None = None
         self.conflicts: list = []
-        self.display = {"show_trails": True, "show_vectors": True, "show_fixes": True, "label_size": 9}
+        self.display = {"show_trails": True, "show_vectors": True, "show_fixes": True, "label_size": 9,
+                        "heading_vector_minutes": 2, "show_all_heading_vectors": False}
+        # Heading being prepared in the command panel for the selected aircraft (not yet transmitted).
+        self.heading_preview: int | None = None
         self.show_predictions = True
         self.default_range = 40.0
         self.ladder = zoom_ladder(40)
@@ -229,9 +233,86 @@ class RadarView(QWidget):
         else:
             self._map_legacy(painter)
         self._draw_conflicts(painter)
+        self._draw_heading_vectors(painter)
         self._draw_aircraft(painter)
         self._draw_overlays(painter)
         painter.end()
+
+    # ------------------------------------------------------------------ assigned heading vectors
+    @staticmethod
+    def instructed_heading(plane) -> float:
+        """The heading the controller instructed. A misread readback changes what the pilot flies
+        (`assigned_heading`) but the controller's picture still shows their own instruction; the
+        mismatch shows up as the track diverging from the vector, as on a real scope."""
+        error = getattr(plane, "pending_error", "")
+        if error.startswith("HDG:"):
+            return float(error[4:])
+        return float(plane.assigned_heading)
+
+    def heading_vectors(self) -> list[tuple[object, float, str]]:
+        """(aircraft, heading, kind) for every vector to draw; kind is 'preview' or 'assigned'."""
+        sim = self.simulation
+        if sim is None or getattr(sim, "position", "") == "tower":
+            return []                   # Tower does not vector aircraft
+        result = []
+        show_all = self.display.get("show_all_heading_vectors", False)
+        for plane in sim.aircraft:
+            if plane.movement_domain != "AIR" or plane.control != "OWNED":
+                continue
+            selected = plane.callsign == self.selected
+            instructed = self.instructed_heading(plane)
+            if selected and self.heading_preview is not None and \
+                    round(self.heading_preview) % 360 != round(instructed) % 360:
+                result.append((plane, float(self.heading_preview % 360), "preview"))
+            vectored = plane.navigation_mode == "VECTOR" and not plane.established
+            if vectored and (selected or (show_all and abs(turn_delta(plane.heading, instructed)) > 2)):
+                result.append((plane, instructed, "assigned"))
+        return result
+
+    def _draw_heading_vectors(self, painter: QPainter) -> None:
+        minutes = float(self.display.get("heading_vector_minutes", 2))
+        view = min(self.width(), self.height())
+        scale = self.scale()
+        for plane, heading, kind in self.heading_vectors():
+            preview = kind == "preview"
+            selected = plane.callsign == self.selected
+            ex, ey, _ = heading_vector(plane.x, plane.y, heading, max(plane.speed, 120.0), minutes, scale, view)
+            start, end = self.to_screen(plane.x, plane.y), self.to_screen(ex, ey)
+            colour = QColor(self.colours["vector"])
+            colour.setAlpha(255 if selected else 150)
+            pen = QPen(colour, 1.8 if selected else 1.1)
+            pen.setStyle(Qt.PenStyle.DotLine if preview else Qt.PenStyle.DashDotLine)
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawLine(start, end)
+            # Arrowhead at the projected end, pointing along the heading.
+            ux, uy = unit(heading)
+            dx, dy = ux, -uy                                # screen direction of travel
+            size = 8.0 if selected else 6.0
+            back = QPointF(end.x() - dx * size, end.y() - dy * size)
+            left = QPointF(back.x() + dy * size * 0.5, back.y() - dx * size * 0.5)
+            right = QPointF(back.x() - dy * size * 0.5, back.y() + dx * size * 0.5)
+            painter.setPen(QPen(colour, 1.2))
+            painter.setBrush(colour if not preview else QColor(self.colours["bg"]))
+            painter.drawPolygon(QPolygonF([end, left, right]))
+            if not selected:
+                continue
+            turn = turn_delta(plane.heading, heading)
+            text = f"HDG {round(heading) % 360 or 360:03d}"
+            if abs(turn) > 2:
+                text += f" {'L' if turn < 0 else 'R'}"
+            if preview:
+                text += "  PREVIEW"
+            painter.setFont(self._font(8, bold=True))
+            metrics = QFontMetricsF(painter.font())
+            box = QRectF(0, 0, metrics.horizontalAdvance(text) + 10, metrics.height() + 4)
+            # Place the label just beyond the arrow, on the side the line is heading towards.
+            box.moveCenter(QPointF(end.x() + dx * (box.width() / 2 + 6), end.y() + dy * (box.height() / 2 + 6)))
+            painter.setBrush(QColor(self.colours["banner_bg"] if not preview else self.colours["bg"]))
+            painter.setPen(QPen(colour, 1, Qt.PenStyle.DotLine if preview else Qt.PenStyle.SolidLine))
+            painter.drawRoundedRect(box, 3, 3)
+            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
     def _font(self, size: float | None = None, bold: bool = False) -> QFont:
         font = QFont(MONO)

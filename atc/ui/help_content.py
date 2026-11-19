@@ -64,7 +64,7 @@ as whole nautical miles and a percentage of the normal range.</li>
 <table cellpadding="4">
 <tr><td><b>Space</b></td><td>Pause / resume</td></tr>
 <tr><td><b>Tab</b></td><td>Select the next aircraft that needs attention</td></tr>
-<tr><td><b>Esc</b></td><td>Deselect</td></tr>
+<tr><td><b>Esc</b></td><td>Cancel a heading you are preparing; press again to deselect</td></tr>
 <tr><td><b>H / A / S</b></td><td>Jump to the heading, altitude or speed field</td></tr>
 <tr><td><b>Enter</b></td><td>Send the value in the focused field</td></tr>
 <tr><td><b>+ / -</b></td><td>Zoom in / out</td></tr>
@@ -79,7 +79,7 @@ as whole nautical miles and a percentage of the normal range.</li>
 <p>Select an aircraft, then use the command panel. Only the commands that apply to your position and to that
 aircraft's current state are shown. Every instruction is logged and the pilot reads it back.</p>
 <ul>
-<li><b>Heading</b>: turn to a compass heading. The aircraft leaves its route and flies the heading.</li>
+<li><b>Heading</b>: turn to a compass heading. The aircraft leaves its route and flies the heading. While you change the value, a dotted line marked <b>PREVIEW</b> shows exactly where the aircraft would fly; once issued, a dash-dot line with an arrow and <b>HDG nnn L/R</b> shows the instructed heading and the turn direction. The short solid leader is the aircraft's actual track and the gold dashed line its route. The projection length is set in Settings.</li>
 <li><b>Altitude</b>: climb or descend to a level. Levels of 15,000 ft and above are shown as flight levels.</li>
 <li><b>Speed</b>: a speed within what the aircraft can fly at that point.</li>
 <li><b>Direct</b>: fly straight to a fix, gate or exit point and continue from there.</li>
@@ -169,8 +169,10 @@ Higher difficulty shortens the look-ahead; Expert removes the predicted-conflict
 """),
     ("Radio, alerts and sounds", """
 <h2>Communications</h2>
-<p>The communications panel lists every transmission with its time and callsign. Entries that still need an
-answer are highlighted; click a callsign in the log to select that aircraft. Use <b>Needs action</b> to filter.</p>
+<p>The communications panel lists every transmission in time order: oldest at the top, newest at the bottom.
+While you are at the bottom it follows new messages; if you scroll up to read, it keeps your place and shows a
+<b>new messages</b> button instead. New transmissions are marked <b>NEW</b> for a few seconds, and entries that
+still need an answer are highlighted. Click a callsign to select that aircraft. Use <b>Needs action</b> to filter.</p>
 <h2>Sounds</h2>
 <p>Each kind of event has its own sound, so you can tell what happened without reading:</p>
 <ul>

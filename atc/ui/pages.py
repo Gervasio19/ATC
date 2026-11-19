@@ -495,7 +495,8 @@ class SettingsPage(Page):
         display_layout.addWidget(caption("Radar display"))
         self.display_checks = {}
         for key, title in (("show_trails", "Show track history dots"), ("show_vectors", "Show one-minute speed vectors"),
-                           ("show_fixes", "Show fixes, gates and airport labels")):
+                           ("show_fixes", "Show fixes, gates and airport labels"),
+                           ("show_all_heading_vectors", "Show assigned heading vectors for all turning aircraft")):
             check = QCheckBox(title)
             check.setChecked(settings["display"][key])
             check.toggled.connect(self._display_changed)
@@ -511,6 +512,17 @@ class SettingsPage(Page):
         size_row.addWidget(self.label_size)
         size_row.addStretch(1)
         display_layout.addLayout(size_row)
+        vector_row = QHBoxLayout()
+        vector_row.addWidget(label("Heading vector length"))
+        self.vector_minutes = QSpinBox()
+        self.vector_minutes.setRange(1, 5)
+        self.vector_minutes.setSuffix(" min")
+        self.vector_minutes.setToolTip("How far ahead the assigned-heading line projects at the aircraft's speed")
+        self.vector_minutes.setValue(settings["display"]["heading_vector_minutes"])
+        self.vector_minutes.valueChanged.connect(self._display_changed)
+        vector_row.addWidget(self.vector_minutes)
+        vector_row.addStretch(1)
+        display_layout.addLayout(vector_row)
         left.addWidget(display_card)
 
         audio_card = card()
@@ -612,6 +624,7 @@ class SettingsPage(Page):
         for key, check in self.display_checks.items():
             display[key] = check.isChecked()
         display["label_size"] = self.label_size.value()
+        display["heading_vector_minutes"] = self.vector_minutes.value()
         self.radar.set_display(display)
         self._commit()
 

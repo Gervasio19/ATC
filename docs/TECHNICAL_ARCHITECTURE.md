@@ -10,9 +10,15 @@
 | Domain core | `atc/simulation.py`, `navigation.py`, `traffic_management.py`, `aviation_data.py` | Qt-free. Fixed one-second step, clearances, conflict prediction, readbacks, legacy scenarios. |
 | Session | `atc/config.py`, `world.py`, `traffic.py`, `session.py` | Qt-free. Setup choices to rules, hub geometry, route-network traffic, position logic and scoring. |
 | Services | `atc/persistence.py`, `settings.py`, `audio.py`, `viewmath.py` | Save/load, player settings, audio director (Qt-free) and Qt audio backend, zoom/contrast maths. |
-| Interface | `atc/ui/` | `main_window`, `pages` (menu, setup, settings, help, about), `workstation`, `radar`, `tutorial`, `theme`, `help_content`, `widgets`. |
+| Interface | `atc/ui/` | `main_window`, `pages` (menu, setup, settings, help, about), `workstation`, `radar`, `comms`, `tutorial`, `theme`, `help_content`, `widgets`. |
 
 The interface calls validated commands on the simulation and reads state back; the simulation never imports Qt. Simulation-to-interface notifications are plain dictionaries drained with `drain_events()`.
+
+### Communications panel and heading vectors
+
+`Simulation.communication_log` is the single chronological record (oldest first, trimmed to 100 from the front). `atc/ui/comms.CommsLog` mirrors it one row per entry, matching rows to entries by object identity, so it appends and trims without rebuilding and without a save-format change. It follows new messages only while the reader is at the bottom and otherwise anchors the top visible row.
+
+The radar's heading vector uses `viewmath.heading_vector` (Qt-free) for direction and zoom-independent length, and `navigation.turn_delta` for the turn side, the same rule the flight model and the clearance phrase use. The preview value lives on the radar (`heading_preview`) and is set only by player edits of the heading field.
 
 ### Session configuration
 

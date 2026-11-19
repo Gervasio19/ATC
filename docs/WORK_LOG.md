@@ -1,5 +1,27 @@
 # Work Log
 
+## 2026-11-19 — Realism phase, increment 1: communications panel and heading vectors
+
+Phase plan (agreed with the Product Owner 2026-11-19): (1) comms panel, (2) heading vectors, (3) airport layout model + OSM importer + validation, (4) multi-runway hybrid configuration, (5) real FIR boundaries and neighbour handoffs, (6) persistence and verification. Decisions: OSM (ODbL) and VATSpy (CC BY-SA 4.0) are candidate sources, with a licensing compliance review before public release; en-route play is a ~200 NM sector of the real FIR with real neighbour handoffs where the real boundary is inside it and labelled approximate internal sectors elsewhere; runway crossings need explicit clearance in Realistic and are automatic in Arcade/Standard; airports whose critical geometry or connectivity cannot be validated get no Tower play until fixed.
+
+**Communications panel**
+- Root cause: the stored log and the row order were already chronological (oldest first). The panel rebuilt its whole document with `QTextBrowser.setHtml` on every refresh; that resets the scroll position to the top and the old code only restored it when the reader was already at the bottom. A reader scrolled to 402 px was thrown back to 0 (oldest messages) on the next transmission, and every tick re-rendered the whole transcript.
+- Fix (UI layer, `atc/ui/comms.py`): `CommsLog` mirrors `communication_log` one row per entry, matched by object identity (no save-format change). New entries are appended at the bottom, aged-out entries removed from the top, and only rows whose state changes are restyled. The view follows new messages only while the reader is at the bottom; otherwise the top visible row is anchored, so additions, removals and the filter don't move the reader, and a "↓ N new messages" button appears. New rows are marked NEW for 8 s (or until read); "reply needed" rows keep their highlight. All 100 retained entries are shown (previously the last 60).
+- Defect found during verification: rows removed on a session switch were only scheduled with `deleteLater` and stayed painted over the new transcript. They are now hidden immediately; the session-switch test now checks the painted widgets, not only the row list.
+
+**Heading vectors**
+- Root cause: the radar drew only the one-minute track leader; the heading field had no connection to the radar.
+- The selected aircraft shows its instructed heading as a dash-dot line with an arrowhead and an `HDG nnn L/R` label. While the heading field is being edited, a dotted `PREVIEW` line shows the prepared heading and updates on every change. Issuing turns the preview into the assigned vector; Escape cancels the preview (a second Escape deselects). Changing aircraft never carries a preview over, and programmatic syncs of the field never create one. Works in Approach/Departure and En-route; Tower has no vectors.
+- Length = distance flown in N minutes at ground speed (Settings: 1–5 min, default 2), clamped to 70 px minimum and 40 % of the radar's short side, so it is legible at every zoom (`viewmath.heading_vector`, Qt-free). Optional setting: show vectors for all turning aircraft (off by default to avoid clutter).
+- The vector shows the controller's instruction, not a misread value from a Realistic-mode readback error; the error remains visible as the track diverging from the vector.
+- Fixed an inconsistency found while adding the L/R label: for an exact 180° change the phrase said "turn right" while the aircraft turned left. Dynamics, phraseology and the radar now share `navigation.turn_delta` / `turn_direction`.
+- New theme key `vector` in all three radar themes; help topics updated.
+
+**Validation**
+- `python -m pytest -q tests`: 141 passed, 1,045 subtests (was 130). New tests cover chronological append-only rows, follow-at-bottom, reader anchoring with the new-messages button, trimming from the top, filter and markers, session switch, vector direction for every 15°, zoom clamping, turn-direction agreement, the preview → assigned lifecycle in Approach and En-route, Tower exclusion and misread readbacks.
+- Offscreen workstation screenshots (with system fonts) checked by eye for Approach (VVTS) and En-route: the preview, assigned vector, route line and track leader are distinguishable; the aircraft visibly turns into the vector; the comms transcript reads oldest→newest with the open request at the bottom.
+- Not verified: a hand-played session in the interactive window; mouse-wheel scrolling of the comms panel by a person.
+
 ## 2026-11-17 — Installer location moved to the project's main folder
 
 - `build_release.ps1` now compiles the installer directly to `ATC-Simulator-Setup.exe` in the project's main folder and removes any `dist\installer` copy; `-OutputDirectory` still selects another location. `installer/ATC-Simulator.iss` uses the same default. The file is listed in `.gitignore`.

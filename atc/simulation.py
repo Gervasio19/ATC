@@ -12,7 +12,7 @@ import random
 import sys
 
 from atc.aviation_data import AirportDatabase, check_compatibility, great_circle_nm, runway_end_headings
-from atc.navigation import Waypoint, bearing_to, distance_nm
+from atc.navigation import Waypoint, bearing_to, distance_nm, turn_delta, turn_direction
 from atc.traffic_management import ArrivalSlot, sequence_arrivals
 
 
@@ -546,7 +546,7 @@ class Simulation:
         """Advance heading, speed, position and altitude by one fixed step."""
         profile = self._profile_for(plane)
         turn_rate = profile["turn_rate_deg_s"]
-        turn = (plane.assigned_heading - plane.heading + 180) % 360 - 180
+        turn = turn_delta(plane.heading, plane.assigned_heading)
         plane.heading = (plane.heading + max(-turn_rate, min(turn_rate, turn))) % 360
         speed_delta = max(-1.2, min(1.2, (plane.assigned_speed if plane.assigned_speed is not None else plane.speed) - plane.speed))
         plane.speed += speed_delta
@@ -626,7 +626,7 @@ class Simulation:
         plane = self._required(callsign)
         plane.assigned_heading = heading % 360
         plane.navigation_mode = "VECTOR"
-        return f"{plane.spoken_callsign}, turn {'left' if (heading - plane.heading) % 360 > 180 else 'right'} heading {plane.assigned_heading:03d}."
+        return f"{plane.spoken_callsign}, turn {turn_direction(plane.heading, plane.assigned_heading)} heading {plane.assigned_heading:03d}."
 
     def issue_altitude(self, callsign: str, altitude: int) -> str:
         plane = self._required(callsign)
