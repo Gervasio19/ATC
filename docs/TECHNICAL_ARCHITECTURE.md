@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | Content | `data/*.json`, `data/aviation.sqlite3` | Airlines, aircraft, fleets, routes, networks, hubs, gameplay profiles. No code. |
 | Domain core | `atc/simulation.py`, `navigation.py`, `traffic_management.py`, `aviation_data.py` | Qt-free. Fixed one-second step, clearances, conflict prediction, readbacks, legacy scenarios. |
-| Airport data | `atc/airportdata/` (`overpass`, `build`, `export`, `validate`, `references`, `schema`, `geo`) | Qt-free. OSM import, topology construction with recorded inferences, validation and the versioned layout format. Not yet read by the session layer. |
+| Airport data | `atc/airportdata/` (`overpass`, `build`, `export`, `validate`, `references`, `schema`, `geo`) | Qt-free, offline. OSM import, topology construction with recorded inferences, validation and the versioned layout format. |
+| Airport surface | `atc/surface/` (`surface`, `routing`, `safety`, `coverage`) | Qt-free runtime model of the shipped layouts in world coordinates, safe taxi routing and an independent route checker. Not yet used by gameplay or rendering. |
 | Session | `atc/config.py`, `world.py`, `traffic.py`, `session.py` | Qt-free. Setup choices to rules, hub geometry, route-network traffic, position logic and scoring. |
 | Services | `atc/persistence.py`, `settings.py`, `audio.py`, `viewmath.py` | Save/load, player settings, audio director (Qt-free) and Qt audio backend, zoom/contrast maths. |
 | Interface | `atc/ui/` | `main_window`, `pages` (menu, setup, settings, help, about), `workstation`, `radar`, `comms`, `tutorial`, `theme`, `help_content`, `widgets`. |
@@ -24,6 +25,10 @@ The radar's heading vector uses `viewmath.heading_vector` (Qt-free) for directio
 ### Airport surface layouts
 
 `data/airports/<ICAO>.json` documents (schema 1) are produced offline by `tools/import_osm_airport.py` and checked by `tools/validate_airports.py`; see `docs/AIRPORT_DATA.md`. The builder works in a local metre plane (`geo.LocalPlane`), keeps OSM node ids, and routes every inferred element through one recording function so nothing inferred is indistinguishable from mapped data. Each edge split re-indexes the two halves in the live spatial grids (`LayoutBuilder._split`); stale indexes previously made later stands and holds miss their taxiway. `validate.Validator` reads only the exported document plus `references.load_reference`, so shipped files can be re-validated without raw OSM data. `schema.check_document` verifies structure, cross-references and the content hash that forms `layout_version`, which save files will record.
+
+### Runtime airport surface
+
+`surface.load_surface(icao, world.project)` turns a layout file into an `AirportSurface` in world NM coordinates (the same projection as the radar), keeping status and approximation flags. `routing.TaxiRouter` searches over (node, incoming edge, protected-runway mask, unvacated-runway mask) so the hold-short and crossing rules are checked on each step; `safety.check_route` re-checks finished routes with a separate implementation. `TaxiRoute.to_dict()` stores node and edge ids plus the layout version for saves. Rendering and gameplay will consume the same `AirportSurface`. Rules, coverage and performance: `docs/AIRPORT_DATA.md`.
 
 ### Session configuration
 

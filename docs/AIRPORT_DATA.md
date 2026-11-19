@@ -172,6 +172,73 @@ manual review recorded next to that reference (mechanism to be added with the fi
    with `--refresh`.
 3. Optionally transcribe official runway data into `data/airport_references/<ICAO>.json` and re-validate.
 
+## Runtime surface and taxi routing (`atc/surface/`)
+
+The game reads layouts through `atc.surface`, kept separate from the importer. `load_surface(icao,
+project)` checks the file with `schema.check_document` and projects it with the session World's
+projection, so the radar and the router use one graph in one coordinate system. Status,
+`tower_playable`, approximation flags, inference types and OSM ids are carried over unchanged.
+
+Values the runtime derives itself, each recording how:
+
+* **Operational stands**: connected and in the network component holding most stands (the validator's
+  rule; counts match the report).
+* **Stand wingspan limit** (`Stand.size`): spacing to the nearest stand − 7.5 m clearance, capped at
+  80 m, basis `spacing_heuristic`; `overlapping_positions` (< 20 m), `isolated` (> 150 m) and
+  `not_connected` give `max_wingspan_m = None`. `accepts()` answers `compatible_approximate`,
+  `incompatible` or `unknown`; unknown never means unlimited, and every value is approximate.
+* **Runway sides missing from the file** (`sides_from_geometry`): a known importer export defect
+  leaves a branch's side unlisted when a synthesised hold split its first edge (6 of 850 accesses:
+  VTBS 3, VVTS 1, WSSS 2). The runtime classifies those from geometry with the importer's convention
+  (25 m out, against the runway centreline); a test checks that the geometric rule never contradicts
+  a side the file does list. To be fixed in the importer in a separate data commit (layout versions
+  change).
+
+`TaxiRouter` searches over states (node, incoming edge, P, C): P = runways protected by holds passed
+since the last runway node, C = runways crossed (or landed on) whose far-side hold has not been passed.
+(node, incoming edge) alone cannot express hold-short rules, which depend on what lies behind the
+aircraft; with P and C every rule is a local check on each step, so unsafe routes are never produced.
+
+| Rule | |
+| --- | --- |
+| No runway edge is traversed | never taxis along a runway |
+| Stand edges only from the start stand or into the goal stand | no transit through other stands |
+| Heading deflection between consecutive edges ≤ 120°, each heading measured over the 15 m of geometry nearest the junction | curved and kinked edges judged by their shape, not node chords; edges < 1 m have no direction; the turn off the start stand's lead-in is not limited (it stands for the pushback, which is not modelled) |
+| Entering a runway node needs every runway there in P and C empty | a hold protecting that specific runway, and no crossing left unvacated |
+| A runway node is passed only as a crossing of one runway, to the other side | no same-side excursions, never through a runway intersection |
+| After a crossing, and after landing, the runway is vacated past its hold before the next runway or the end | both holding points of a crossing |
+
+Cost (preference only): length + 600 m per runway node entered. Departure routes end at the last hold
+before the entry nearest the threshold that is reachable (full-length departure; the hold-to-runway
+part is kept as `lineup`). `to_departure` / `to_stand` use A* (straight-line heuristic, admissible and
+consistent) with early stop; `departure_routes` / `stand_routes` use Dijkstra to all goals. Tests check
+that both give the same entry and length. Routes are deterministic (sorted adjacency, push-order ties).
+
+`atc.surface.safety.check_route` re-verifies a finished route without sharing code with the router (own
+heading sampler, runway sides from runway end coordinates, protections as sets).
+
+### Coverage (2026-11-19)
+
+Every operational stand × every departure-capable runway end, and every usable exit × every operational
+stand, on the 10 Tower-playable airports: 14,664 departure routes and 134,273 exit-to-stand routes, all
+passing `check_route`. Pairs without a route all disappear when only the turn limit is lifted, so they
+are geometric limits under forward taxiing, not connectivity or rule defects. The exact sets are the
+reviewed baseline `tests/data/routing_baseline.json` (`tools/routing_baseline.py`):
+
+| Airport | Departure pairs without a route | Notes |
+| --- | --- | --- |
+| VVTS, WSSS, VIDP, EGLL, EDDF, YSSY, SBGR | 0 | |
+| VVNB | 15 of 512 | five stands on remote spurs that join their taxiway at an acute angle (e.g. QS4A via N / P5) |
+| RJTT | 16 of 3,080 | two stands, all eight ends |
+| FAOR | 410 of 836 | crossings of 03L/21R are mapped as lens-shaped fillet pairs; crossing would need a 172–178° turn on the centreline. 03R/21L is unreachable from the main apron under the rules. Needs an importer rule or an OSM correction (decision pending). |
+
+Exit-to-stand misses (an exit cannot reach a particular stand without a sharp turn) are also in the
+baseline; exits angled for the opposite landing direction are "unusable" for that direction by design.
+
+Performance on this machine (8 cores): a single departure route takes 6–8 ms median at EDDF, KATL,
+RJTT and YSSY (p95 ≤ 38 ms, max 64 ms); one all-ends search from a stand takes about 110 ms at EDDF.
+The full coverage test runs in about one minute in parallel.
+
 ## Saves (planned with gameplay integration)
 
 New saves will record the `layout_version`. A save whose layout version is no longer shipped is refused
@@ -186,3 +253,7 @@ saves keep using the original schematic layout, labelled legacy.
   thresholds; displaced thresholds are not in the snapshot, so tolerances are generous (150 m).
 * Holding-point placement uses ICAO-typical distances, not the airport's published positions, when OSM
   has none.
+* Importer export defect: runway-access side lists miss a branch whose first edge was split by a
+  synthesised hold (6 of 850 accesses). Compensated at runtime; the importer fix will change layout
+  versions and needs its own reviewed data commit.
+* FAOR lens-shaped runway crossings make 03R/21L unreachable for departures from the main apron.

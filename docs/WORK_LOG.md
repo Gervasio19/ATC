@@ -1,5 +1,30 @@
 # Work Log
 
+## 2026-11-19 — Rendering & gameplay milestone, increment 1: runtime surface model and safe taxi routing
+
+Decisions (Product Owner): multi-runway data model now, hybrid runway configuration next milestone; basic ground conflicts (≈60 m in-trail, one aircraft per intersection) later in this milestone; no pushback; conservative stand-size heuristic marked approximate; Approach/En-route stay available at the five critical airports with a "runway geometry unverified" notice; automatic shortest route. Work is committed directly to `main`.
+
+### Built (no gameplay, rendering or save changes; no data or classification changes)
+
+- `atc/surface/surface.py`: `AirportSurface` from a layout file in World coordinates (same projection as the radar); runways, graph, holds, runway access, stands, capabilities, polygons, gates; status and provenance unchanged. Stand wingspan heuristic with recorded basis; unknown is never unlimited.
+- `atc/surface/routing.py`: `TaxiRouter` over (node, incoming edge, P, C). The review found (node, incoming edge) insufficient: hold-short and crossing-vacate rules depend on the path behind the aircraft. P/C masks make every rule local to a step. A* for single routes, Dijkstra for all ends; `TaxiRoute` with events (taxiway, hold_short, cross_runway, vacated, holding_point, stand), crossing records, line-up geometry and id-only serialisation.
+- `atc/surface/safety.py`: independent `check_route`. `atc/surface/coverage.py` + `tools/routing_baseline.py`: exhaustive coverage and the reviewed baseline.
+
+### Defects found by the independent checker and the A*/Dijkstra comparison, fixed
+
+- Zero-length stand lead-ins (stand mapped on the taxilane) gave the router and checker different arbitrary headings; edges under 1 m now have no direction in both.
+- Goal nodes were not expanded, so in an all-ends search the entry of one runway end blocked crossings on the way to another (SBGR 10R unreachable from all 208 stands; now 0 gaps).
+- The crossing penalty was skipped at any goal node, so crossings at another end's entry were free in all-ends searches (181 routes at EDDF, 286 at KATL differed from single-route A*; now identical).
+- Route events announced a hold-short at the exit's vacating hold for a crossing further on; hold-short now comes from the crossing record (last protecting hold before it).
+- Leaving a stand, angled lead-ins needed > 120° turns that are in reality a pushback; that one turn is not limited (pushback is not modelled). Turning into a stand remains limited.
+- Found in the data: 6 of 850 runway-access side lists are incomplete (importer export defect, see AIRPORT_DATA.md). Compensated at runtime from geometry, recorded in `sides_from_geometry`; not changed in the files.
+
+### Results
+
+- Full coverage on the 10 playable airports: 14,664 departure routes and 134,273 exit-to-stand routes, all safe. Gaps: VVNB 15, RJTT 16, FAOR 410 departure pairs (FAOR: lens-shaped crossings of 03L/21R), all explained by the turn limit and fixed in the baseline.
+- Performance: single departure route EDDF median 7 ms (p95 23, max 63), KATL 6 ms (p95 18, max 28); all-ends search EDDF ≈ 110 ms.
+- `python -m pytest -q tests`: 206 passed, 1,115 subtests (3 min 35 s; the coverage test runs in parallel in about a minute).
+
 ## 2026-11-19 — Importer milestone closed: reproducibility, report assets, official-reference layer
 
 Product Owner approved the importer milestone and set the rules for official references (see DATA_SOURCES.md).
