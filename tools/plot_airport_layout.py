@@ -26,6 +26,37 @@ from atc.airportdata.geo import LocalPlane  # noqa: E402
 from atc.airportdata.schema import layout_path  # noqa: E402
 
 
+BACKGROUND = "#0b1116"
+LEGEND = ("#1b2730", "#33404a", "#d8e2e6", "#7d8b93", "#ff9f43", "#4c8dff", "#7fe3b0", "#ffe066", "#ff5fd2",
+          "#ff4d4d", "#ffb000", "#e6eef0")
+
+
+def _palette() -> list[int]:
+    """Legend colours plus their anti-aliasing blends against the background and the apron fill.
+
+    Saving against this fixed table keeps every legend colour exact (an adaptive palette merges the
+    rare ones, such as synthesised holds, into neighbours) while cutting file size about fivefold.
+    """
+    table = []
+    for base in (BACKGROUND, "#1b2730"):
+        b = QColor(base)
+        for colour in (BACKGROUND,) + LEGEND:
+            c = QColor(colour)
+            for step in range(0, 9):
+                t = step / 8
+                blend = QColor(round(b.red() + (c.red() - b.red()) * t), round(b.green() + (c.green() - b.green()) * t),
+                               round(b.blue() + (c.blue() - b.blue()) * t)).rgb()
+                if blend not in table:
+                    table.append(blend)
+    return table[:256]
+
+
+def save_indexed(image: QImage, path: Path) -> None:
+    indexed = image.convertToFormat(QImage.Format.Format_Indexed8, _palette(),
+                                    Qt.ImageConversionFlag.ThresholdDither | Qt.ImageConversionFlag.AvoidDither)
+    indexed.save(str(path), "PNG", 0)
+
+
 def render(layout: dict, path: Path, size: int = 2000, focus=None, title: str = "") -> None:
     ref = layout["reference_point"]
     plane = LocalPlane(ref["lat"], ref["lon"])
@@ -46,7 +77,7 @@ def render(layout: dict, path: Path, size: int = 2000, focus=None, title: str = 
         return QPointF(pad_x + (p[0] - box[0]) * scale, size - pad_y - (p[1] - box[1]) * scale)
 
     image = QImage(size, size, QImage.Format.Format_RGB32)
-    image.fill(QColor("#0b1116"))
+    image.fill(QColor(BACKGROUND))
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     for kind, colour in (("aprons", "#1b2730"), ("terminals", "#33404a")):
@@ -100,13 +131,13 @@ def render(layout: dict, path: Path, size: int = 2000, focus=None, title: str = 
     painter.drawText(QPointF(16, 30), title or f"{layout['icao']}  {validation.get('status', '')}  {layout.get('layout_version', '')}")
     painter.end()
     path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(str(path))
+    save_indexed(image, path)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("icao", nargs="+")
-    parser.add_argument("--out", default=str(ROOT / "docs" / "reports" / "airport-validation"))
+    parser.add_argument("--out", default=str(ROOT / "docs" / "reports" / "assets" / "airport-validation"))
     parser.add_argument("--focus", help="LAT,LON,HALF_SIZE_M")
     parser.add_argument("--size", type=int, default=2000)
     args = parser.parse_args()

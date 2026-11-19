@@ -59,6 +59,14 @@ class Validator:
         self.runway_nodes = {nid: set(node.get("runways", ())) for nid, node in self.nodes.items() if node.get("runways")}
 
     # ------------------------------------------------------------------ runway geometry
+    def _record(self, comparison: dict) -> None:
+        """Store a comparison. Values from official publications stay in their own data layer
+        (data/airport_references); the ODbL layout file keeps only the outcome and the source."""
+        if comparison["reference_source"].get("tier") == "official":
+            comparison["reference"] = None
+            comparison["reference_withheld"] = "official source; value kept in data/airport_references"
+        self.comparisons.append(comparison)
+
     def check_runways(self) -> None:
         layout = {tuple(sorted(runway["designators"])): runway for runway in self.doc["runways"]}
         self.operational_runways = []
@@ -85,7 +93,7 @@ class Validator:
                 actual = self.plane.to_xy(end["lat"], end["lon"])
                 tolerance = END_TOLERANCE_M + float(displaced.get(designator, 0) or 0)
                 delta = dist(expected, actual)
-                self.comparisons.append({"runway": runway["id"], "check": f"end {designator} position",
+                self._record({"runway": runway["id"], "check": f"end {designator} position",
                                          "value": [end["lat"], end["lon"]], "reference": list(ref_runway["ends"][designator]),
                                          "delta": round(delta, 1), "unit": "m", "tolerance": tolerance,
                                          "pass": delta <= tolerance, "reference_source": source})
@@ -94,7 +102,7 @@ class Validator:
                 low, high = ref_runway["designators"]
                 ref_heading = bearing(self.plane.to_xy(*ref_runway["ends"][low]), self.plane.to_xy(*ref_runway["ends"][high]))
                 delta = angle_diff(ref_heading, runway["ends"][low]["true_heading"])
-                self.comparisons.append({"runway": runway["id"], "check": f"true heading {low}",
+                self._record({"runway": runway["id"], "check": f"true heading {low}",
                                          "value": runway["ends"][low]["true_heading"], "reference": round(ref_heading, 2),
                                          "delta": round(delta, 2), "unit": "deg", "tolerance": HEADING_TOLERANCE_DEG,
                                          "pass": delta <= HEADING_TOLERANCE_DEG, "reference_source": source})
@@ -129,7 +137,7 @@ class Validator:
                               "pass": delta <= LENGTH_TOLERANCE, "reference_source": source}
                 if note:
                     comparison["note"] = note
-                self.comparisons.append(comparison)
+                self._record(comparison)
                 ok &= delta <= LENGTH_TOLERANCE
             if not ok:
                 failed = [c["check"] for c in self.comparisons if c["runway"] == runway["id"] and not c["pass"]]

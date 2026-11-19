@@ -28,11 +28,13 @@ AEROWAY_WAYS = "runway|taxiway|taxilane|apron|terminal|parking_position|holding_
 AEROWAY_NODES = "parking_position|holding_position|gate"
 
 
-def aerodrome_query(icao: str, bbox: tuple[float, float, float, float] | None = None) -> str:
+def aerodrome_query(icao: str, bbox: tuple[float, float, float, float] | None = None, as_of: str = "") -> str:
     """Overpass QL selecting the aerodrome with this ICAO tag and the aeroway features inside it.
 
     `bbox` (south, west, north, east) is used instead of the aerodrome area when OSM has no aerodrome
-    feature tagged with the ICAO code; the result records which selection was used.
+    feature tagged with the ICAO code; the result records which selection was used. `as_of` (an ISO
+    timestamp, normally a layout's recorded `osm_base`) asks Overpass for the OSM data as it was then,
+    so a published layout can be rebuilt from the same data state.
     """
     icao = icao.upper()
     if bbox is None:
@@ -44,7 +46,8 @@ def aerodrome_query(icao: str, bbox: tuple[float, float, float, float] | None = 
         scope = ""
         where = "({:.6f},{:.6f},{:.6f},{:.6f})".format(*bbox)
         head = ""
-    return ("[out:json][timeout:180];" + scope + "("
+    date = f'[date:"{as_of}"]' if as_of else ""
+    return (f"[out:json][timeout:180]{date};" + scope + "("
             f'way{where}["aeroway"~"^({AEROWAY_WAYS})$"];'
             f'node{where}["aeroway"~"^({AEROWAY_NODES})$"];'
             f'relation{where}["aeroway"~"^(apron|terminal|runway)$"];'
@@ -59,13 +62,13 @@ def _post(endpoint: str, query: str, timeout: int) -> dict:
 
 
 def fetch(icao: str, cache_dir: Path, *, bbox=None, refresh: bool = False, retries: int = 4,
-          timeout: int = 240, log=print) -> dict:
+          timeout: int = 240, log=print, as_of: str = "") -> dict:
     """Return the cached or freshly fetched raw response wrapped with fetch provenance."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     path = cache_dir / f"{icao.upper()}.json"
     if path.exists() and not refresh:
         return json.loads(path.read_text(encoding="utf-8"))
-    query = aerodrome_query(icao, bbox)
+    query = aerodrome_query(icao, bbox, as_of)
     last_error = None
     for attempt in range(retries):
         endpoint = ENDPOINTS[attempt % len(ENDPOINTS)]
@@ -86,7 +89,9 @@ def fetch(icao: str, cache_dir: Path, *, bbox=None, refresh: bool = False, retri
         "query": query,
         "query_sha256": hashlib.sha256(query.encode()).hexdigest(),
         "selection": "aerodrome_area" if bbox is None else "bbox",
-        "osm_base": (data.get("osm3s") or {}).get("timestamp_osm_base", ""),
+        # A replay returns the state at `as_of`; Overpass still reports its current base, so record as_of.
+        "osm_base": as_of or (data.get("osm3s") or {}).get("timestamp_osm_base", ""),
+        "replayed_from": as_of,
         "generator": data.get("generator", ""),
         "elements": data.get("elements", []),
     }

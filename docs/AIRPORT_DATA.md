@@ -3,7 +3,7 @@
 How airport layouts are imported, what the importer may infer, how they are validated and what the
 statuses mean. Code: `atc/airportdata/` (Qt-free). Tools: `tools/import_osm_airport.py`,
 `tools/validate_airports.py`, `tools/plot_airport_layout.py`. Data: `data/airports/<ICAO>.json`.
-Latest report: `docs/reports/2026-11-19-airport-validation.md`.
+Latest report: `docs/reports/2026-11-19-airport-validation.md` (plots in `docs/reports/assets/airport-validation/`).
 
 Status of this component (2026-11-19): import and validation only. The game does not read these files
 yet; rendering and gameplay integration are the next increment.
@@ -149,6 +149,21 @@ Top level: `schema_version`, `layout_version`, `icao`, `name`, `reference_point`
 `schema.check_document` verifies structure, every cross-reference and the content hash. `load_layout`
 refuses a malformed or edited file.
 
+## Reproducing a layout
+
+The raw Overpass responses are not committed. `python tools/import_osm_airport.py <ICAO> --replay`
+re-downloads the OSM data as it was at the layout's recorded `osm_base` (Overpass `[date:...]`
+setting) and rebuilds it; `--out <folder>` writes elsewhere for comparison. Verified on 2026-11-19 for
+VVTS and VVNB: identical `layout_version`. Replays depend on Overpass keeping historical (attic) data.
+
+## Current status (2026-11-19)
+
+Approximate (Tower allowed with an approximate-data notice): VVTS, VVNB, WSSS, RJTT, VIDP, EGLL, EDDF,
+YSSY, FAOR, SBGR. Critical failure (Tower disabled until official references settle the runway
+geometry): VHHH, VTBS, OMDB, KJFK, KATL. Verified: none. Thresholds are global and are not loosened
+for individual airports; a justified exception will require an official reference and a documented
+manual review recorded next to that reference (mechanism to be added with the first such case).
+
 ## Adding an airport
 
 1. `python tools/import_osm_airport.py <ICAO>` (any ICAO code in the bundled airport database).
@@ -165,9 +180,8 @@ saves keep using the original schematic layout, labelled legacy.
 
 ## Open items
 
-* No official references transcribed yet. Official AIP values may carry their own licence (for example
-  Crown copyright); because `validation.runway_comparisons` stores the reference values inside the
-  ODbL file, decide before adding them whether only differences should be stored (see DATA_SOURCES.md).
+* No official references transcribed yet. Official values are withheld from the ODbL files and kept in
+  `data/airport_references/`; each publication's terms still need review (see DATA_SOURCES.md).
 * Runway end positions are compared with OurAirports end coordinates, which mix physical ends and
   thresholds; displaced thresholds are not in the snapshot, so tolerances are generous (150 m).
 * Holding-point placement uses ICAO-typical distances, not the airport's published positions, when OSM

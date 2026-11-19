@@ -2,8 +2,9 @@
 
 Preference order, recorded on every comparison:
 1. `official`: values transcribed from an official publication (State AIP AD 2.12/2.13, aerodrome
-   chart, FAA NASR) into data/airport_references/<ICAO>.json, with the publication, its effective
-   date (AIRAC) and the URL.
+   chart, FAA NASR) into data/airport_references/<ICAO>.json, a separate data layer that is never
+   merged into the ODbL layout files. Each file must name the publication, publisher, version
+   (AIRAC/effective date), URL, retrieval date and licence (REQUIRED_PUBLICATION_FIELDS).
 2. `secondary`: the bundled OurAirports snapshot (community data, public domain). Used only when no
    official reference file exists for that airport or that runway.
 
@@ -18,6 +19,8 @@ from atc.aviation_data import AirportDatabase
 from atc.config import data_root
 
 FT = 0.3048
+# Every official reference must say exactly what it was taken from and under which terms.
+REQUIRED_PUBLICATION_FIELDS = ("title", "publisher", "version", "url", "retrieved", "licence")
 
 
 def reference_dir() -> Path:
@@ -55,9 +58,15 @@ def load_reference(icao: str, database: AirportDatabase | None = None) -> dict:
     path = reference_dir() / f"{icao.upper()}.json"
     if path.exists():
         official = json.loads(path.read_text(encoding="utf-8"))
-        source = {"tier": "official", "name": official["publication"]["title"],
-                  "detail": f"{official['publication'].get('effective', '')}; transcribed {official['publication'].get('transcribed', '')}",
-                  "url": official["publication"].get("url", "")}
+        publication = official.get("publication", {})
+        missing = [key for key in REQUIRED_PUBLICATION_FIELDS if not publication.get(key)]
+        if missing:
+            raise ValueError(f"{path.name}: official reference lacks {', '.join(missing)}; "
+                             f"see data/airport_references/README.md")
+        source = {"tier": "official", "name": publication["title"],
+                  "detail": f"{publication['version']}; retrieved {publication['retrieved']}; licence: {publication['licence']}",
+                  "url": publication["url"], "licence": publication["licence"],
+                  "licence_reviewed": bool(publication.get("licence_reviewed"))}
         sources.insert(0, source)
         by_key = {tuple(sorted(runway["designators"])): runway for runway in runways}
         for entry in official["runways"]:

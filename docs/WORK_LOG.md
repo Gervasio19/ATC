@@ -1,5 +1,14 @@
 # Work Log
 
+## 2026-11-19 — Importer milestone closed: reproducibility, report assets, official-reference layer
+
+Product Owner approved the importer milestone and set the rules for official references (see DATA_SOURCES.md).
+
+- Reproducibility: `import_osm_airport.py --replay` re-downloads the OSM state recorded in a layout's `osm_base` (Overpass `[date:...]`). Replaying VVTS and VVNB from scratch produced identical `layout_version`s. Raw downloads stay uncommitted.
+- Report images moved to `docs/reports/assets/airport-validation/` (one per airport, no duplicates) and saved with a fixed palette built from the legend colours: 4.7 MB → 1.3 MB with exact colours and full geometry (an adaptive palette was rejected because it merged the rare legend colours).
+- Official-reference layer `data/airport_references/` with README: required publication/licence fields enforced by the loader; official values are withheld from the ODbL layout files (only difference, tolerance, result and source are kept); a test forbids committing a reference whose licence is unreviewed. None transcribed yet; priority VHHH, VTBS, OMDB, KJFK, KATL.
+- Classifications unchanged (10 approximate, 5 critical failure, 0 verified) and all 15 `layout_version`s identical to the milestone commit. `pytest`: 172 passed.
+
 ## 2026-11-19 — Realism phase, increment 2: airport layout importer and validation (no gameplay change)
 
 Scope agreed with the Product Owner: importer and validator only, run against all playable hubs, with a validation report for review before any rendering or gameplay integration. The game does not read the new files yet. Kept separate from increment 1 (committed on branch `realism-phase` as its own commit).

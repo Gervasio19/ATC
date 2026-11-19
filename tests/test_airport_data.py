@@ -361,6 +361,54 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(any("layout_version" in problem for problem in check_document(document)))
 
 
+class OfficialReferenceTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        self.folder = Path(tempfile.mkdtemp(prefix="atc-ref-"))
+        patcher = mock.patch("atc.airportdata.references.reference_dir", return_value=self.folder)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, publication):
+        (self.folder / "VVTS.json").write_text(json.dumps({
+            "icao": "VVTS", "publication": publication,
+            "runways": [{"designators": ["07L", "25R"], "length_m": 3048, "width_m": 45,
+                         "thresholds": {"07L": [10.8150, 106.6440], "25R": [10.8250, 106.6700]}}]}), encoding="utf-8")
+
+    def test_reference_without_full_provenance_and_licence_is_refused(self):
+        from atc.airportdata.references import load_reference
+        self.write({"title": "Viet Nam AIP AD 2 VVTS", "url": "https://example.invalid"})
+        with self.assertRaisesRegex(ValueError, "licence"):
+            load_reference("VVTS")
+
+    def test_official_values_are_withheld_from_the_odbl_layout(self):
+        from atc.airportdata.references import load_reference
+        self.write({"title": "Viet Nam AIP AD 2 VVTS", "publisher": "VATM", "version": "test",
+                    "url": "https://example.invalid", "retrieved": "2026-11-20", "licence": "under review"})
+        ref = load_reference("VVTS")
+        official = [r for r in ref["runways"] if r["source"]["tier"] == "official"]
+        self.assertEqual(len(official), 1)
+        document = json.loads(layout_dir().joinpath("VVTS.json").read_text(encoding="utf-8"))
+        validation = validate(document, ref)
+        rows = [c for c in validation["runway_comparisons"] if c["reference_source"]["tier"] == "official"]
+        self.assertTrue(rows)
+        self.assertTrue(all(c["reference"] is None and c.get("reference_withheld") for c in rows))
+        self.assertTrue(all("delta" in c and "pass" in c for c in rows))
+
+
+class CommittedReferenceTests(unittest.TestCase):
+    def test_no_committed_official_reference_has_an_unreviewed_licence(self):
+        from atc.airportdata.references import REQUIRED_PUBLICATION_FIELDS, reference_dir
+        for path in sorted(reference_dir().glob("*.json")):
+            with self.subTest(path.name):
+                publication = json.loads(path.read_text(encoding="utf-8"))["publication"]
+                self.assertTrue(all(publication.get(key) for key in REQUIRED_PUBLICATION_FIELDS))
+                self.assertTrue(publication.get("licence_reviewed"),
+                                "official references with unreviewed terms must stay local, not in the repository")
+
+
 class DeterminismTests(unittest.TestCase):
     def test_layout_version_does_not_depend_on_the_python_hash_seed(self):
         import os

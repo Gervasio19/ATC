@@ -69,6 +69,16 @@ ODbL 1.0 (OpenStreetMap-derived layouts in `data/airports/`):
 | 4.6 | Offer the Derivative Database (or the alteration method) in machine-readable form, free over the internet | Shipped as plain JSON in the onedir installation; the method is the importer source (MIT) in the repository | If the repository is not public, the installer is the only distribution channel; a public download location for the layout files (or the importer) should be provided with the release. A packaging change that hides files (for example a single-file executable) would break 4.6a. |
 | — | Overpass API usage policy | Data is fetched once per import and cached; the game never contacts Overpass | — |
 
+Official aerodrome publications (AIP, aerodrome charts, FAA NASR), decided 2026-11-19:
+
+- Kept in a separate, identifiable data layer (`data/airport_references/`), never merged into the ODbL layout files. For official sources the layout's validation block stores only the difference, tolerance, result and source; the value is withheld.
+- Each file records publication, publisher, version (AIRAC/effective date), URL, retrieval date and licence; the loader refuses incomplete files. A file whose terms have not been reviewed (`licence_reviewed: false`) may be used locally but must not be committed (a test enforces this).
+- Storing only differences or extracted numbers is not assumed to avoid copyright or database rights. **Open for legal review:** the terms of each State AIP before its file ships (several are Crown copyright or carry reuse conditions); FAA NASR is a US Government work and likely public domain, to be confirmed.
+- Charts and images are never copied.
+- If an official source shows OSM is wrong or outdated, the discrepancy is documented and a correction proposed through the normal OSM contribution process; OSM is never edited just to make validation pass.
+
+Priority: VHHH, VTBS, OMDB, KJFK, KATL (critical failures), then the other ten. None transcribed yet.
+
 CC BY-SA 4.0 (VATSpy FIR boundaries, planned for the FIR increment): not yet imported. Attribution, licence link, indication of changes and share-alike for adapted material will be recorded here when it is.
 
 Other: airline names and callsigns identify simulated flights only (see About). OurAirports is public domain. MIT covers the project's own code, not the datasets.

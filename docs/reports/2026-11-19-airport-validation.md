@@ -36,7 +36,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `EDDF-20261119-2110cfd3c9cd` · OSM data 2026-11-19T10:42:02Z · selection `aerodrome_area`
 
-![EDDF layout](airport-validation/EDDF.png)
+![EDDF layout](assets/airport-validation/EDDF.png)
 
 **Critical (0)**: none
 
@@ -106,7 +106,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `EGLL-20261119-278376ce6c75` · OSM data 2026-11-19T10:41:00Z · selection `aerodrome_area`
 
-![EGLL layout](airport-validation/EGLL.png)
+![EGLL layout](assets/airport-validation/EGLL.png)
 
 **Critical (0)**: none
 
@@ -158,7 +158,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `FAOR-20261119-04213b798017` · OSM data 2026-11-19T10:53:09Z · selection `aerodrome_area`
 
-![FAOR layout](airport-validation/FAOR.png)
+![FAOR layout](assets/airport-validation/FAOR.png)
 
 **Critical (0)**: none
 
@@ -212,7 +212,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Critical failure** · Tower play **disabled** · layout `KATL-20261119-9a83eee51c82` · OSM data 2026-11-19T10:43:02Z · selection `aerodrome_area`
 
-![KATL layout](airport-validation/KATL.png)
+![KATL layout](assets/airport-validation/KATL.png)
 
 **Critical (1)**:
 - `runway_geometry` Runway 09L/27R does not match the reference (OurAirports): end 27R position out of tolerance.
@@ -299,7 +299,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Critical failure** · Tower play **disabled** · layout `KJFK-20261119-15313ad73a4e` · OSM data 2026-11-19T10:42:02Z · selection `aerodrome_area`
 
-![KJFK layout](airport-validation/KJFK.png)
+![KJFK layout](assets/airport-validation/KJFK.png)
 
 **Critical (1)**:
 - `runway_geometry` Runway 04L/22R does not match the reference (OurAirports): end 22R position out of tolerance. The reference contradicts itself (stated length versus its own end coordinates), so this cannot be settled without an official reference.
@@ -384,7 +384,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Critical failure** · Tower play **disabled** · layout `OMDB-20261119-a14eb6d74a53` · OSM data 2026-11-19T10:32:55Z · selection `aerodrome_area`
 
-![OMDB layout](airport-validation/OMDB.png)
+![OMDB layout](assets/airport-validation/OMDB.png)
 
 **Critical (2)**:
 - `runway_geometry` Runway 12R/30L does not match the reference (OurAirports): end 12R position out of tolerance. The reference contradicts itself (stated length versus its own end coordinates), so this cannot be settled without an official reference.
@@ -439,7 +439,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `RJTT-20261119-0722bf09d477` · OSM data 2026-11-19T10:22:50Z · selection `aerodrome_area`
 
-![RJTT layout](airport-validation/RJTT.png)
+![RJTT layout](assets/airport-validation/RJTT.png)
 
 **Critical (0)**: none
 
@@ -504,7 +504,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `SBGR-20261119-2cfdf4f1d7d3` · OSM data 2026-11-19T10:54:13Z · selection `aerodrome_area`
 
-![SBGR layout](airport-validation/SBGR.png)
+![SBGR layout](assets/airport-validation/SBGR.png)
 
 **Critical (0)**: none
 
@@ -558,7 +558,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Critical failure** · Tower play **disabled** · layout `VHHH-20261119-a054a8887826` · OSM data 2026-11-19T10:14:40Z · selection `aerodrome_area`
 
-![VHHH layout](airport-validation/VHHH.png)
+![VHHH layout](assets/airport-validation/VHHH.png)
 
 **Critical (2)**:
 - `runway_geometry` Runway 07C/25C does not match the reference (OurAirports): end 07C position, length out of tolerance.
@@ -614,7 +614,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `VIDP-20261119-b1486bb33cfe` · OSM data 2026-11-19T10:22:50Z · selection `aerodrome_area`
 
-![VIDP layout](airport-validation/VIDP.png)
+![VIDP layout](assets/airport-validation/VIDP.png)
 
 **Critical (0)**: none
 
@@ -679,7 +679,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Critical failure** · Tower play **disabled** · layout `VTBS-20261119-4189a8f2179c` · OSM data 2026-11-19T10:13:42Z · selection `aerodrome_area`
 
-![VTBS layout](airport-validation/VTBS.png)
+![VTBS layout](assets/airport-validation/VTBS.png)
 
 **Critical (1)**:
 - `runway_missing` Runway 02L/20R exists in the reference (OurAirports) but not in the OSM layout.
@@ -732,7 +732,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `VVNB-20261119-3dbd04414e61` · OSM data 2026-11-19T09:58:30Z · selection `aerodrome_area`
 
-![VVNB layout](airport-validation/VVNB.png)
+![VVNB layout](assets/airport-validation/VVNB.png)
 
 **Critical (0)**: none
 
@@ -785,7 +785,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `VVTS-20261119-1a963c1ea7e3` · OSM data 2026-11-19T09:57:27Z · selection `aerodrome_area`
 
-![VVTS layout](airport-validation/VVTS.png)
+![VVTS layout](assets/airport-validation/VVTS.png)
 
 **Critical (0)**: none
 
@@ -837,7 +837,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `WSSS-20261119-2a47b049e6e2` · OSM data 2026-11-19T10:06:40Z · selection `aerodrome_area`
 
-![WSSS layout](airport-validation/WSSS.png)
+![WSSS layout](assets/airport-validation/WSSS.png)
 
 **Critical (0)**: none
 
@@ -898,7 +898,7 @@ Plot legend: runways white; taxiways grey, inferred segments orange; stand links
 
 **Status: Approximate** · Tower play allowed · layout `YSSY-20261119-9b5ef5453d65` · OSM data 2026-11-19T10:53:09Z · selection `aerodrome_area`
 
-![YSSY layout](airport-validation/YSSY.png)
+![YSSY layout](assets/airport-validation/YSSY.png)
 
 **Critical (0)**: none
 

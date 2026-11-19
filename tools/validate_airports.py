@@ -5,7 +5,7 @@
     python tools/validate_airports.py --write-back     # also refresh the validation block in each file
 
 The report (Markdown + JSON) goes to docs/reports/<date>-airport-validation.*, diagnostic plots to
-docs/reports/airport-validation/. Validation never edits layout content, so layout_version is unchanged.
+docs/reports/assets/airport-validation/. Validation never edits layout content, so layout_version is unchanged.
 """
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ def airport_section(document: dict, validation: dict, image: str, detail_images:
                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for item in validation["runway_comparisons"]:
             source = item["reference_source"]
-            fmt = (lambda v: f"{v[0]:.5f}, {v[1]:.5f}") if isinstance(item["value"], list) else (lambda v: f"{v}")
+            fmt = (lambda v: "withheld" if v is None else f"{v[0]:.5f}, {v[1]:.5f}") if isinstance(item["value"], list)                 else (lambda v: "withheld" if v is None else f"{v}")
             lines.append(f"| {item['runway']} | {item['check']} | {fmt(item['value'])} | {fmt(item['reference'])} | "
                          f"{item['delta']} {item['unit']} | {item['tolerance']:g} {item['unit']} | "
                          f"{'pass' if item['pass'] else '**FAIL**'} | {source['tier']}: {_md_escape(source['name'])} |")
@@ -120,7 +120,7 @@ def main() -> None:
     paths = sorted(layout_dir().glob("*.json")) if not args.icao else [layout_dir() / f"{c.upper()}.json" for c in args.icao]
     hubs = [hub["icao"] for hub in json.loads((ROOT / "data" / "hubs.json").read_text(encoding="utf-8"))["hubs"]]
     reports = ROOT / "docs" / "reports"
-    images = reports / "airport-validation"
+    images = reports / "assets" / "airport-validation"
     if not args.no_plots:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtGui import QGuiApplication
@@ -141,12 +141,12 @@ def main() -> None:
         if args.write_back and not structural:
             document["validation"] = validation
             path.write_text(dump_document(document), encoding="utf-8")
-        image = f"airport-validation/{document['icao']}.png"
+        image = f"assets/airport-validation/{document['icao']}.png"
         details = {}
         nodes = {node["id"]: node for node in document["nodes"]}
         for index, item in enumerate(validation["critical"]):
             if item.get("node") in nodes:
-                details[index] = f"airport-validation/{document['icao']}-critical-{index + 1}.png"
+                details[index] = f"assets/airport-validation/{document['icao']}-critical-{index + 1}.png"
         if not args.no_plots:
             render(document, images / f"{document['icao']}.png", 1400,
                    title=f"{document['icao']}  {STATUS_TEXT[validation['status']]}  {document['layout_version']}")

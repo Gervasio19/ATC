@@ -9,7 +9,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:02+00:00",
+   "validated_at": "2026-11-19T11:20:43+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -532,7 +532,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:03+00:00",
+   "validated_at": "2026-11-19T11:20:44+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -842,7 +842,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:03+00:00",
+   "validated_at": "2026-11-19T11:20:44+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -1176,7 +1176,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:05+00:00",
+   "validated_at": "2026-11-19T11:20:46+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -1833,7 +1833,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:05+00:00",
+   "validated_at": "2026-11-19T11:20:47+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -2426,7 +2426,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:06+00:00",
+   "validated_at": "2026-11-19T11:20:47+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -2760,7 +2760,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:07+00:00",
+   "validated_at": "2026-11-19T11:20:49+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -3254,7 +3254,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:07+00:00",
+   "validated_at": "2026-11-19T11:20:49+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -3579,7 +3579,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:08+00:00",
+   "validated_at": "2026-11-19T11:20:50+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -3975,7 +3975,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:08+00:00",
+   "validated_at": "2026-11-19T11:20:50+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -4481,7 +4481,7 @@
    "status": "critical_failure",
    "tower_playable": false,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:08+00:00",
+   "validated_at": "2026-11-19T11:20:50+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -4806,7 +4806,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:08+00:00",
+   "validated_at": "2026-11-19T11:20:51+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -5130,7 +5130,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:08+00:00",
+   "validated_at": "2026-11-19T11:20:51+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -5435,7 +5435,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:09+00:00",
+   "validated_at": "2026-11-19T11:20:52+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
@@ -5865,7 +5865,7 @@
    "status": "approximate",
    "tower_playable": true,
    "validator_version": "1.0.0",
-   "validated_at": "2026-11-19T10:57:10+00:00",
+   "validated_at": "2026-11-19T11:20:52+00:00",
    "reference_sources": [
     {
      "tier": "secondary",
