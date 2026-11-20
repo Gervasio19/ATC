@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from atc import __version__
 from atc.config import DENSITIES, DIFFICULTIES, DURATIONS, MODES, POSITIONS, TIMES, WEATHER, SessionConfig, hubs, profiles
+from atc.session import tower_layout_status
 from atc.settings import ALERT_TOGGLES, RADAR_THEMES
 from atc.ui.help_content import TOPICS, topic_html
 from atc.ui.radar import RadarView
@@ -369,9 +370,18 @@ class SetupPage(Page):
         self.airport.blockSignals(True)
         self.airport.clear()
         key = {"tower": "tower_name", "approach": "approach_name", "enroute": "control_name"}[position]
+        model = self.airport.model()
         for hub in hubs():
-            self.airport.addItem(f"{hub['icao']} · {hub['city']} — {hub[key]}", hub["icao"])
+            available, _, reason = tower_layout_status(hub["icao"]) if position == "tower" else (True, "", "")
+            suffix = "" if available else " (Tower unavailable: airport layout failed validation)"
+            self.airport.addItem(f"{hub['icao']} · {hub['city']} — {hub[key]}{suffix}", hub["icao"])
+            if not available:
+                item = model.item(self.airport.count() - 1)
+                item.setEnabled(False)
+                item.setToolTip(reason)
         index = self.airport.findData(current)
+        if index < 0 or not model.item(index).isEnabled():
+            index = next(i for i in range(self.airport.count()) if model.item(i).isEnabled())
         self.airport.setCurrentIndex(max(0, index))
         self.airport.blockSignals(False)
         self._update_summary()
@@ -410,6 +420,8 @@ class SetupPage(Page):
             return
         try:
             config = self.build_config(seed=0)
+            if config.position == "tower" and not tower_layout_status(config.airport)[0]:
+                raise ValueError(tower_layout_status(config.airport)[2])
         except ValueError as error:
             self.error_label.setText(str(error))
             self.start_button.setEnabled(False)
@@ -423,9 +435,12 @@ class SetupPage(Page):
         if config.position == "enroute":
             self.airport_detail.setText(f"Simplified circular control area of {hub['enroute_radius_nm']} NM centred on "
                                         f"{hub['icao']}, in the {hub['fir_label']}.")
+        elif config.position == "tower":
+            self.airport_detail.setText(f"{hub['city']} ({hub['icao']}). Real airport layout from OpenStreetMap "
+                                        "(runways, taxiways, holding points and stands; validated, approximate).")
         else:
             self.airport_detail.setText(f"{hub['city']} ({hub['icao']}). Runway direction and length come from the "
-                                        "airport database; the taxi layout is schematic.")
+                                        "airport database; the approach geometry around it is schematic.")
         handoffs = ("automatic" if rules["auto_accept_handoff"] and rules["auto_transfer"]
                     else "accept manually, transfer automatic" if rules["auto_transfer"]
                     else "automatic acceptance, manual transfer" if rules["auto_accept_handoff"] else "all manual")
@@ -496,7 +511,8 @@ class SettingsPage(Page):
         self.display_checks = {}
         for key, title in (("show_trails", "Show track history dots"), ("show_vectors", "Show one-minute speed vectors"),
                            ("show_fixes", "Show fixes, gates and airport labels"),
-                           ("show_all_heading_vectors", "Show assigned heading vectors for all turning aircraft")):
+                           ("show_all_heading_vectors", "Show assigned heading vectors for all turning aircraft"),
+                           ("highlight_inferred", "Highlight airport-layout elements inferred by the importer")):
             check = QCheckBox(title)
             check.setChecked(settings["display"][key])
             check.toggled.connect(self._display_changed)

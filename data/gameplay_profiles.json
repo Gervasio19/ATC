@@ -101,5 +101,17 @@
     "handled": 100, "emergency_bonus": 150, "separation_lost": -300, "conflict_warning": -20, "go_around": -80,
     "late_acceptance": -40, "missed_handoff": -60, "wrong_exit": -50, "spacing": -50, "request_ignored": -20,
     "readback_missed": -30, "lost_aircraft": -150, "wake": -40
+  },
+  "surface_movement": {
+    "note": "Gameplay defaults for aircraft ground movement on real airport layouts. Conservative values chosen for play, not operator or airport procedures. Speeds in knots, distances in metres.",
+    "speed_kt": {"taxiway": 20, "taxilane": 12, "stand": 5, "lineup": 10, "runway_exit": 20},
+    "category_factor": {"narrowbody": 1.0, "regional_jet": 1.0, "regional_turboprop": 1.0, "turboprop": 1.0,
+                        "business_jet": 1.0, "general_aviation": 0.8, "widebody": 0.9, "cargo": 0.9, "very_large": 0.8},
+    "unknown_category_factor": 0.8,
+    "lateral_accel_ms2": 1.0, "min_turn_speed_kt": 5, "turn_window_m": 20,
+    "accel_kt_s": 1.0, "brake_kt_s": 3.0, "planning_decel_ms2": 0.8, "rollout_decel_kt_s": 3.0,
+    "heading_window_m": 10, "heading_rate_deg_s": 20, "pivot_speed_kt": 3,
+    "separation_m": 60, "on_path_m": 20, "intersection_zone_m": 60, "intersection_claim_m": 120, "junction_cluster_m": 25, "lookahead_m": 300,
+    "hold_stop_m": 10, "vacate_release_m": 40, "vacate_stop_m": 60, "lineup_align_m": 60
   }
 }

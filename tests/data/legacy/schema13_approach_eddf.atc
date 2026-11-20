@@ -1,0 +1,1746 @@
+{
+  "schema_version": 13,
+  "simulation": {
+    "seed": 4,
+    "simulation_date": "2026-11-16",
+    "game_mode_id": "arrdep",
+    "difficulty": "Custom",
+    "settings": {
+      "horizontal_separation_nm": 3.0,
+      "vertical_separation_ft": 1000,
+      "prediction_horizon_min": 10.0
+    },
+    "schedule_index": 0,
+    "next_supplemental_seconds": 481,
+    "supplemental_index": 13,
+    "communication_log": [
+      {
+        "time": "07:00:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "",
+        "text": "Langen Approach: position open. Runway 07R in use, wind 069° / 08 kt.",
+        "category": "system"
+      },
+      {
+        "time": "07:00:20 LT",
+        "speaker": "COORD",
+        "callsign": "DLH329",
+        "text": "Langen Control offers DLH329, A320, ESSA to EDDF.",
+        "category": "handoff_request",
+        "action": true
+      },
+      {
+        "time": "07:01:05 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH544",
+        "text": "LUFTHANSA 544, request higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:01:05 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH7588",
+        "text": "LUFTHANSA 7588, request higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:01:05 LT",
+        "speaker": "PILOT",
+        "callsign": "SWR496",
+        "text": "SWISS 496, request higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:20 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH303",
+        "text": "LUFTHANSA 303, Langen Approach, passing 1,500 feet climbing 5,000, runway heading.",
+        "category": "initial_contact"
+      },
+      {
+        "time": "07:02:20 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN8056",
+        "text": "VIETNAM AIRLINES 8056, request approach clearance.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:11 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH329",
+        "text": "DLH329 entered your airspace before you accepted the handoff (-40)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:03:14 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH329",
+        "text": "LUFTHANSA 329, Langen Approach, maintaining 10,000 feet.",
+        "category": "initial_contact"
+      },
+      {
+        "time": "07:03:31 LT",
+        "speaker": "COORD",
+        "callsign": "DLH2105",
+        "text": "Langen Control offers DLH2105, A320, EDDB to EDDF.",
+        "category": "handoff_request",
+        "action": true
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH544",
+        "text": "DLH544 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH544",
+        "text": "LUFTHANSA 544, Langen Approach, still waiting, requests higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH7588",
+        "text": "DLH7588 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH7588",
+        "text": "LUFTHANSA 7588, Langen Approach, still waiting, requests higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "PILOT",
+        "callsign": "UAE173",
+        "text": "EMIRATES 173, request approach clearance.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "SYSTEM",
+        "callsign": "SWR496",
+        "text": "SWR496 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:03:35 LT",
+        "speaker": "PILOT",
+        "callsign": "SWR496",
+        "text": "SWISS 496, Langen Approach, still waiting, requests higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:41 LT",
+        "speaker": "ATC",
+        "callsign": "SWR496",
+        "text": "SWISS 496, contact Langen Control."
+      },
+      {
+        "time": "07:03:41 LT",
+        "speaker": "ATC",
+        "callsign": "DLH710",
+        "text": "LUFTHANSA 710, contact Langen Control."
+      },
+      {
+        "time": "07:03:43 LT",
+        "speaker": "PILOT",
+        "callsign": "SWR496",
+        "text": "SWISS 496, contact Langen Control, good day."
+      },
+      {
+        "time": "07:03:43 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH710",
+        "text": "LUFTHANSA 710, contact Langen Control, good day."
+      },
+      {
+        "time": "07:04:25 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH303",
+        "text": "LUFTHANSA 303, request higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:04:50 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN8056",
+        "text": "HVN8056 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:04:50 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN8056",
+        "text": "VIETNAM AIRLINES 8056, Langen Approach, still waiting, requests approach clearance.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:04:53 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH7588",
+        "text": "DLH7588 left the terminal area below 10,000 ft (-50)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:04:53 LT",
+        "speaker": "ATC",
+        "callsign": "DLH7588",
+        "text": "LUFTHANSA 7588, contact Langen Control."
+      },
+      {
+        "time": "07:04:55 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH7588",
+        "text": "LUFTHANSA 7588, contact Langen Control, good day."
+      },
+      {
+        "time": "07:04:55 LT",
+        "speaker": "PILOT",
+        "callsign": "AFR459",
+        "text": "AIRFRANS 459, request approach clearance.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:04:59 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH348",
+        "text": "LUFTHANSA 348, Langen Approach, passing 1,500 feet climbing 5,000, runway heading.",
+        "category": "initial_contact"
+      },
+      {
+        "time": "07:05:44 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH2105",
+        "text": "DLH2105 entered your airspace before you accepted the handoff (-40)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:48 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH2105",
+        "text": "LUFTHANSA 2105, Langen Approach, maintaining 10,000 feet.",
+        "category": "initial_contact"
+      },
+      {
+        "time": "07:06:05 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH544",
+        "text": "DLH544 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:05 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH544",
+        "text": "LUFTHANSA 544, Langen Approach, still waiting, requests higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:05 LT",
+        "speaker": "SYSTEM",
+        "callsign": "UAE173",
+        "text": "UAE173 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:05 LT",
+        "speaker": "PILOT",
+        "callsign": "UAE173",
+        "text": "EMIRATES 173, Langen Approach, still waiting, requests approach clearance.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:10 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH164",
+        "text": "LUFTHANSA 164, request approach clearance.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:11 LT",
+        "speaker": "COORD",
+        "callsign": "DLH582",
+        "text": "Langen Control offers DLH582, A319, EGPH to EDDF.",
+        "category": "handoff_request",
+        "action": true
+      },
+      {
+        "time": "07:06:14 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH544",
+        "text": "DLH544 left the terminal area below 10,000 ft (-50)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:14 LT",
+        "speaker": "ATC",
+        "callsign": "DLH544",
+        "text": "LUFTHANSA 544, contact Langen Control."
+      },
+      {
+        "time": "07:06:16 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH544",
+        "text": "LUFTHANSA 544, contact Langen Control, good day."
+      },
+      {
+        "time": "07:06:45 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH348",
+        "text": "LUFTHANSA 348, request higher.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:55 LT",
+        "speaker": "SYSTEM",
+        "callsign": "DLH303",
+        "text": "DLH303 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:55 LT",
+        "speaker": "PILOT",
+        "callsign": "DLH303",
+        "text": "LUFTHANSA 303, Langen Approach, still waiting, requests higher.",
+        "category": "request",
+        "action": true
+      }
+    ],
+    "pending_readbacks": [],
+    "elapsed_seconds": 420,
+    "speed_multiplier": 1,
+    "paused": false,
+    "runway_occupied_by": null,
+    "weather": {
+      "wind": "069° / 08 kt",
+      "visibility": "10 km",
+      "conditions": "VMC"
+    },
+    "weather_preset_id": "fair_a",
+    "active_runways": [
+      "07R"
+    ],
+    "pending_runways": null,
+    "aircraft": [
+      {
+        "callsign": "DLH164",
+        "airline": "Lufthansa",
+        "aircraft_type": "A333",
+        "origin": "KBOS",
+        "destination": "EDDF",
+        "x": -9.435944274549122,
+        "y": 4.999687732787465,
+        "heading": 117.91712932604796,
+        "speed": 230.0,
+        "altitude": 9000,
+        "assigned_altitude": 9000,
+        "assigned_heading": 117.91712932604796,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "KBOS · EDDF",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0001",
+        "assigned_speed": 230,
+        "selected": false,
+        "history": [
+          [
+            -12.540906792576852,
+            6.644869450744359
+          ],
+          [
+            -12.25863747275615,
+            6.4953074763846415
+          ],
+          [
+            -11.976368152935446,
+            6.345745502024924
+          ],
+          [
+            -11.694098833114744,
+            6.196183527665206
+          ],
+          [
+            -11.411829513294041,
+            6.046621553305489
+          ],
+          [
+            -11.129560193473338,
+            5.897059578945771
+          ],
+          [
+            -10.847290873652636,
+            5.747497604586053
+          ],
+          [
+            -10.565021553831933,
+            5.597935630226336
+          ],
+          [
+            -10.28275223401123,
+            5.448373655866618
+          ],
+          [
+            -10.000482914190528,
+            5.2988116815069
+          ],
+          [
+            -9.718213594369825,
+            5.149249707147183
+          ],
+          [
+            -9.435944274549122,
+            4.999687732787465
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A330-300",
+        "control": "OWNED",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "NWEST",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "VECTORS",
+        "request_since": 370,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "DLH544",
+        "airline": "Lufthansa",
+        "aircraft_type": "A321",
+        "origin": "EDDF",
+        "destination": "LEBL",
+        "x": -30.436083137929376,
+        "y": -25.48394117511579,
+        "heading": 327.32402912951045,
+        "speed": 250,
+        "altitude": 7456.666666666681,
+        "assigned_altitude": 15000,
+        "assigned_heading": 69.4371777942545,
+        "phase": "DEPARTURE",
+        "arrival": false,
+        "route": "EDDF · LEBL",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0002",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            -27.125745093039477,
+            -25.73928826924219
+          ],
+          [
+            -27.411294647690944,
+            -25.936835031916992
+          ],
+          [
+            -27.69818826904624,
+            -26.132364619413543
+          ],
+          [
+            -28.008074154066364,
+            -26.288058179900165
+          ],
+          [
+            -28.34028807923621,
+            -26.387575286143022
+          ],
+          [
+            -28.68473589254785,
+            -26.427892161227
+          ],
+          [
+            -29.030951721492812,
+            -26.407783797304003
+          ],
+          [
+            -29.368415973302266,
+            -26.32786117683651
+          ],
+          [
+            -29.686874967450137,
+            -26.190552708204624
+          ],
+          [
+            -29.976652488547266,
+            -26.000030439746286
+          ],
+          [
+            -30.22894379324962,
+            -25.762083294179682
+          ],
+          [
+            -30.436083137929376,
+            -25.48394117511579
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "SWEST",
+            "x": -22.627,
+            "y": -22.627
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "RELEASED",
+        "unit_from": "Frankfurt Tower",
+        "unit_to": "Langen Control",
+        "flow": "DEP",
+        "exit_fix": "SWEST",
+        "exit_altitude": 10000,
+        "cruise_altitude": 26000,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 365,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "M"
+      },
+      {
+        "callsign": "AFR459",
+        "airline": "Air France",
+        "aircraft_type": "B77W",
+        "origin": "LFPG",
+        "destination": "EDDF",
+        "x": -5.6130089464304485,
+        "y": -1.419738455962145,
+        "heading": 75.80547950133374,
+        "speed": 230.0,
+        "altitude": 8000,
+        "assigned_altitude": 8000,
+        "assigned_heading": 75.80547950133372,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "LFPG · EDDF",
+        "airline_icao": "AFR",
+        "radiotelephony": "AIRFRANS",
+        "registration": "SIM0003",
+        "assigned_speed": 230,
+        "selected": false,
+        "history": [
+          [
+            -9.019614610260803,
+            -2.281395565615269
+          ],
+          [
+            -8.709923186276221,
+            -2.2030631011013497
+          ],
+          [
+            -8.40023176229164,
+            -2.1247306365874303
+          ],
+          [
+            -8.090540338307067,
+            -2.0463981720735087
+          ],
+          [
+            -7.780848914322489,
+            -1.9680657075595887
+          ],
+          [
+            -7.471157490337911,
+            -1.8897332430456681
+          ],
+          [
+            -7.161466066353334,
+            -1.8114007785317476
+          ],
+          [
+            -6.851774642368757,
+            -1.7330683140178271
+          ],
+          [
+            -6.54208321838418,
+            -1.6547358495039066
+          ],
+          [
+            -6.232391794399603,
+            -1.5764033849899861
+          ],
+          [
+            -5.922700370415026,
+            -1.4980709204760656
+          ],
+          [
+            -5.6130089464304485,
+            -1.419738455962145
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B777-300ER",
+        "control": "OWNED",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "WEST",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "VECTORS",
+        "request_since": 295,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "DLH7588",
+        "airline": "Lufthansa",
+        "aircraft_type": "B748",
+        "origin": "EDDF",
+        "destination": "KLAX",
+        "x": -23.356945789192142,
+        "y": 28.844692251056365,
+        "heading": 166.87410391874337,
+        "speed": 250,
+        "altitude": 11175.0,
+        "assigned_altitude": 15000,
+        "assigned_heading": 173.23382678840545,
+        "phase": "DEPARTURE",
+        "arrival": false,
+        "route": "EDDF · KLAX",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0004",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            -26.280379497865137,
+            30.59947058013656
+          ],
+          [
+            -25.940458623138774,
+            30.66878827249878
+          ],
+          [
+            -25.594025678457616,
+            30.68710106553269
+          ],
+          [
+            -25.24869119742229,
+            30.654006658796472
+          ],
+          [
+            -24.91204158228386,
+            30.57023207926122
+          ],
+          [
+            -24.591472443786003,
+            30.43761770978376
+          ],
+          [
+            -24.29402613236715,
+            30.25907685907312
+          ],
+          [
+            -24.02623702988154,
+            30.038531761328667
+          ],
+          [
+            -23.793988000512943,
+            29.780827411527373
+          ],
+          [
+            -23.602381154406665,
+            29.491625129250128
+          ],
+          [
+            -23.45562576311955,
+            29.177278189266094
+          ],
+          [
+            -23.356945789192142,
+            28.844692251056365
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "NWEST",
+            "x": -22.627,
+            "y": 22.627
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B747-8I",
+        "control": "RELEASED",
+        "unit_from": "Frankfurt Tower",
+        "unit_to": "Langen Control",
+        "flow": "DEP",
+        "exit_fix": "NWEST",
+        "exit_altitude": 10000,
+        "cruise_altitude": 34000,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 215,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "UAE173",
+        "airline": "Emirates",
+        "aircraft_type": "A388",
+        "origin": "OMDB",
+        "destination": "EDDF",
+        "x": 0.8704805013594988,
+        "y": -0.23208723979724832,
+        "heading": 284.9289041771706,
+        "speed": 230.0,
+        "altitude": 7000,
+        "assigned_altitude": 7000,
+        "assigned_heading": 284.9289041771706,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "OMDB · EDDF",
+        "airline_icao": "UAE",
+        "radiotelephony": "EMIRATES",
+        "registration": "SIM0005",
+        "assigned_speed": 230,
+        "selected": false,
+        "history": [
+          [
+            4.265762427295431,
+            -1.137336248009687
+          ],
+          [
+            3.9571004340285274,
+            -1.055040883626738
+          ],
+          [
+            3.648438440761624,
+            -0.9727455192437888
+          ],
+          [
+            3.339776447494721,
+            -0.89045015486084
+          ],
+          [
+            3.0311144542278177,
+            -0.8081547904778912
+          ],
+          [
+            2.7224524609609144,
+            -0.7258594260949424
+          ],
+          [
+            2.413790467694011,
+            -0.6435640617119935
+          ],
+          [
+            2.105128474427108,
+            -0.5612686973290446
+          ],
+          [
+            1.7964664811602056,
+            -0.47897333294609545
+          ],
+          [
+            1.4878044878933034,
+            -0.3966779685631464
+          ],
+          [
+            1.1791424946264013,
+            -0.31438260418019737
+          ],
+          [
+            0.8704805013594988,
+            -0.23208723979724832
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A380-800",
+        "control": "OWNED",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "EAST",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "VECTORS",
+        "request_since": 365,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "J"
+      },
+      {
+        "callsign": "SWR496",
+        "airline": "Swiss International Air Lines",
+        "aircraft_type": "BCS3",
+        "origin": "EDDF",
+        "destination": "LSZH",
+        "x": -0.20991536628630544,
+        "y": -31.723302044020528,
+        "heading": 322.81442978164694,
+        "speed": 250,
+        "altitude": 15000.0,
+        "assigned_altitude": 15000,
+        "assigned_heading": 322.81442978164694,
+        "phase": "DEPARTURE",
+        "arrival": false,
+        "route": "EDDF · LSZH",
+        "airline_icao": "SWR",
+        "radiotelephony": "SWISS",
+        "registration": "SIM0006",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            2.0985510956824487,
+            -34.76618529156098
+          ],
+          [
+            1.8886905082307393,
+            -34.48955954178458
+          ],
+          [
+            1.6788299207790303,
+            -34.21293379200818
+          ],
+          [
+            1.4689693333273224,
+            -33.93630804223178
+          ],
+          [
+            1.2591087458756147,
+            -33.65968229245538
+          ],
+          [
+            1.0492481584239086,
+            -33.38305654267898
+          ],
+          [
+            0.8393875709722035,
+            -33.10643079290258
+          ],
+          [
+            0.6295269835205003,
+            -32.82980504312618
+          ],
+          [
+            0.4196663960687992,
+            -32.553179293349764
+          ],
+          [
+            0.20980580861709808,
+            -32.27655354357335
+          ],
+          [
+            -5.477883460368316e-05,
+            -31.999927793796946
+          ],
+          [
+            -0.20991536628630544,
+            -31.723302044020528
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "SOUTH",
+            "x": 0.0,
+            "y": -32.0
+          }
+        ],
+        "route_index": 1,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A220-300",
+        "control": "RELEASED",
+        "unit_from": "Frankfurt Tower",
+        "unit_to": "Langen Control",
+        "flow": "DEP",
+        "exit_fix": "SOUTH",
+        "exit_altitude": 10000,
+        "cruise_altitude": 20000,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 215,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "M"
+      },
+      {
+        "callsign": "HVN8056",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "B789",
+        "origin": "VVNB",
+        "destination": "EDDF",
+        "x": -3.654031638412896,
+        "y": -1.5975596344041,
+        "heading": 246.38482730948746,
+        "speed": 230.0,
+        "altitude": 6000,
+        "assigned_altitude": 6000,
+        "assigned_heading": 246.38482730948746,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "VVNB · EDDF",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0007",
+        "assigned_speed": 230,
+        "selected": false,
+        "history": [
+          [
+            -0.4344074724480989,
+            -0.18992496823810323
+          ],
+          [
+            -0.7271005784448991,
+            -0.3178917560713757
+          ],
+          [
+            -1.0197936844416993,
+            -0.44585854390464813
+          ],
+          [
+            -1.312486790438499,
+            -0.5738253317379206
+          ],
+          [
+            -1.6051798964352986,
+            -0.701792119571193
+          ],
+          [
+            -1.8978730024320982,
+            -0.8297589074044655
+          ],
+          [
+            -2.190566108428898,
+            -0.9577256952377379
+          ],
+          [
+            -2.4832592144256975,
+            -1.0856924830710104
+          ],
+          [
+            -2.775952320422497,
+            -1.2136592709042828
+          ],
+          [
+            -3.068645426419297,
+            -1.3416260587375552
+          ],
+          [
+            -3.3613385324160965,
+            -1.4695928465708277
+          ],
+          [
+            -3.654031638412896,
+            -1.5975596344041
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 1,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B787-9",
+        "control": "OWNED",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "NEAST",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "VECTORS",
+        "request_since": 290,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "DLH710",
+        "airline": "Lufthansa",
+        "aircraft_type": "B744",
+        "origin": "EDDF",
+        "destination": "LFMN",
+        "x": 1.2499517481509628,
+        "y": -35.17022514904135,
+        "heading": 338.48174635742265,
+        "speed": 250,
+        "altitude": 14809.166666666546,
+        "assigned_altitude": 15000,
+        "assigned_heading": 338.48174635742265,
+        "phase": "DEPARTURE",
+        "arrival": false,
+        "route": "EDDF · LFMN",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0008",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            2.650914904093986,
+            -38.72345721293585
+          ],
+          [
+            2.523554617190076,
+            -38.40043611621817
+          ],
+          [
+            2.3961943302861655,
+            -38.077415019500485
+          ],
+          [
+            2.268834043382255,
+            -37.7543939227828
+          ],
+          [
+            2.141473756478344,
+            -37.43137282606512
+          ],
+          [
+            2.0141134695744314,
+            -37.10835172934744
+          ],
+          [
+            1.88675318267052,
+            -36.78533063262976
+          ],
+          [
+            1.7593928957666085,
+            -36.46230953591208
+          ],
+          [
+            1.632032608862697,
+            -36.139288439194395
+          ],
+          [
+            1.5046723219587856,
+            -35.81626734247671
+          ],
+          [
+            1.3773120350548742,
+            -35.49324624575903
+          ],
+          [
+            1.2499517481509628,
+            -35.17022514904135
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "SOUTH",
+            "x": 0.0,
+            "y": -32.0
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B747-400",
+        "control": "RELEASED",
+        "unit_from": "Frankfurt Tower",
+        "unit_to": "Langen Control",
+        "flow": "DEP",
+        "exit_fix": "SOUTH",
+        "exit_altitude": 10000,
+        "cruise_altitude": 32000,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 0,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "DLH329",
+        "airline": "Lufthansa",
+        "aircraft_type": "A320",
+        "origin": "ESSA",
+        "destination": "EDDF",
+        "x": -0.5689812756083232,
+        "y": 24.702128279173596,
+        "heading": 178.6804998411923,
+        "speed": 250.0,
+        "altitude": 10000.0,
+        "assigned_altitude": 10000,
+        "assigned_heading": 178.6804998411923,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "ESSA · EDDF",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0009",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            -0.656933863420737,
+            28.52055992141814
+          ],
+          [
+            -0.6489381736196085,
+            28.173429772123182
+          ],
+          [
+            -0.64094248381848,
+            27.826299622828223
+          ],
+          [
+            -0.6329467940173514,
+            27.479169473533265
+          ],
+          [
+            -0.6249511042162229,
+            27.132039324238306
+          ],
+          [
+            -0.6169554144150944,
+            26.784909174943348
+          ],
+          [
+            -0.6089597246139659,
+            26.43777902564839
+          ],
+          [
+            -0.6009640348128373,
+            26.09064887635343
+          ],
+          [
+            -0.5929683450117088,
+            25.743518727058472
+          ],
+          [
+            -0.5849726552105803,
+            25.396388577763513
+          ],
+          [
+            -0.5769769654094518,
+            25.049258428468555
+          ],
+          [
+            -0.5689812756083232,
+            24.702128279173596
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "NORTH",
+            "x": 0.0,
+            "y": 32.0
+          },
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 1,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A320-200",
+        "control": "OWNED",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "NORTH",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 0,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 20,
+        "wake": "M"
+      },
+      {
+        "callsign": "DLH303",
+        "airline": "Lufthansa",
+        "aircraft_type": "A333",
+        "origin": "EDDF",
+        "destination": "EDDH",
+        "x": 19.901444362059983,
+        "y": 7.46392434501409,
+        "heading": 69.44213477634918,
+        "speed": 250.0,
+        "altitude": 5000.0,
+        "assigned_altitude": 5000,
+        "assigned_heading": 69.44213477634918,
+        "phase": "DEPARTURE",
+        "arrival": false,
+        "route": "EDDF · EDDH",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0010",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            16.325229688441514,
+            6.122714267362685
+          ],
+          [
+            16.65034011331592,
+            6.2446424562400855
+          ],
+          [
+            16.975450538190326,
+            6.366570645117486
+          ],
+          [
+            17.300560963064733,
+            6.488498833994886
+          ],
+          [
+            17.62567138793914,
+            6.610427022872287
+          ],
+          [
+            17.950781812813545,
+            6.732355211749687
+          ],
+          [
+            18.275892237687952,
+            6.854283400627088
+          ],
+          [
+            18.601002662562358,
+            6.976211589504488
+          ],
+          [
+            18.926113087436764,
+            7.0981397783818885
+          ],
+          [
+            19.25122351231117,
+            7.220067967259289
+          ],
+          [
+            19.576333937185577,
+            7.341996156136689
+          ],
+          [
+            19.901444362059983,
+            7.46392434501409
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "NORTH",
+            "x": 0.0,
+            "y": 32.0
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A330-300",
+        "control": "OWNED",
+        "unit_from": "Frankfurt Tower",
+        "unit_to": "Langen Control",
+        "flow": "DEP",
+        "exit_fix": "NORTH",
+        "exit_altitude": 10000,
+        "cruise_altitude": 27000,
+        "approach_runway": "",
+        "established": false,
+        "request": "CLIMB",
+        "request_since": 415,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 138,
+        "wake": "H"
+      },
+      {
+        "callsign": "DLH2105",
+        "airline": "Lufthansa",
+        "aircraft_type": "A320",
+        "origin": "EDDB",
+        "destination": "EDDF",
+        "x": 22.575018447004194,
+        "y": 22.54313790539395,
+        "heading": 230.70590352588167,
+        "speed": 250.0,
+        "altitude": 10000.0,
+        "assigned_altitude": 10000,
+        "assigned_heading": 225.0527705468877,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "EDDB · EDDF",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0011",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            25.942566659629705,
+            24.337858953610866
+          ],
+          [
+            25.634002602221038,
+            24.178637428431493
+          ],
+          [
+            25.32543854481237,
+            24.01941590325212
+          ],
+          [
+            25.016874487403705,
+            23.86019437807275
+          ],
+          [
+            24.708310429995038,
+            23.70097285289338
+          ],
+          [
+            24.39974637258637,
+            23.54175132771401
+          ],
+          [
+            24.091182315177704,
+            23.382529802534638
+          ],
+          [
+            23.782618257769037,
+            23.223308277355265
+          ],
+          [
+            23.47405420036037,
+            23.064086752175896
+          ],
+          [
+            23.165490142951704,
+            22.904865226996524
+          ],
+          [
+            22.858075029538963,
+            22.74350935444657
+          ],
+          [
+            22.575018447004194,
+            22.54313790539395
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "NEAST",
+            "x": 22.627,
+            "y": 22.627
+          },
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 1,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A320-200",
+        "control": "OWNED",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "NEAST",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 0,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 211,
+        "wake": "M"
+      },
+      {
+        "callsign": "DLH348",
+        "airline": "Lufthansa",
+        "aircraft_type": "A321",
+        "origin": "EDDF",
+        "destination": "EHAM",
+        "x": 9.562932851053862,
+        "y": 3.5866079387127634,
+        "heading": 69.44213477634918,
+        "speed": 250.0,
+        "altitude": 5000.0,
+        "assigned_altitude": 5000,
+        "assigned_heading": 69.44213477634918,
+        "phase": "DEPARTURE",
+        "arrival": false,
+        "route": "EDDF · EHAM",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0012",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            5.986718177435392,
+            2.245397861061383
+          ],
+          [
+            6.311828602309799,
+            2.3673260499387814
+          ],
+          [
+            6.636939027184205,
+            2.4892542388161796
+          ],
+          [
+            6.962049452058611,
+            2.611182427693578
+          ],
+          [
+            7.287159876933018,
+            2.733110616570976
+          ],
+          [
+            7.612270301807424,
+            2.855038805448374
+          ],
+          [
+            7.93738072668183,
+            2.9769669943257724
+          ],
+          [
+            8.262491151556237,
+            3.0988951832031706
+          ],
+          [
+            8.587601576430643,
+            3.220823372080569
+          ],
+          [
+            8.91271200130505,
+            3.342751560957967
+          ],
+          [
+            9.237822426179456,
+            3.464679749835365
+          ],
+          [
+            9.562932851053862,
+            3.5866079387127634
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "NWEST",
+            "x": -22.627,
+            "y": 22.627
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "Frankfurt Tower",
+        "unit_to": "Langen Control",
+        "flow": "DEP",
+        "exit_fix": "NWEST",
+        "exit_altitude": 10000,
+        "cruise_altitude": 24000,
+        "approach_runway": "",
+        "established": false,
+        "request": "CLIMB",
+        "request_since": 405,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 297,
+        "wake": "M"
+      },
+      {
+        "callsign": "DLH582",
+        "airline": "Lufthansa",
+        "aircraft_type": "A319",
+        "origin": "EGPH",
+        "destination": "EDDF",
+        "x": -27.82691364740227,
+        "y": 32.287031426008845,
+        "heading": 151.7067935636531,
+        "speed": 250.0,
+        "altitude": 10530.0,
+        "assigned_altitude": 10000,
+        "assigned_heading": 151.7067935636531,
+        "phase": "ARRIVAL",
+        "arrival": true,
+        "route": "EGPH · EDDF",
+        "airline_icao": "DLH",
+        "radiotelephony": "LUFTHANSA",
+        "registration": "SIM0013",
+        "assigned_speed": 250,
+        "selected": false,
+        "history": [
+          [
+            -29.321573569520822,
+            35.0594347067615
+          ],
+          [
+            -29.147590529609793,
+            34.740491435311526
+          ],
+          [
+            -28.979326277958762,
+            34.42790202151715
+          ],
+          [
+            -28.81437991296,
+            34.121476342642644
+          ],
+          [
+            -28.64980220203371,
+            33.81573552320368
+          ],
+          [
+            -28.485224491107424,
+            33.50999470376471
+          ],
+          [
+            -28.320646780181136,
+            33.204253884325745
+          ],
+          [
+            -28.156069069254848,
+            32.89851306488678
+          ],
+          [
+            -27.99149135832856,
+            32.59277224544781
+          ],
+          [
+            -27.82691364740227,
+            32.287031426008845
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "NWEST",
+            "x": -22.627,
+            "y": 22.627
+          },
+          {
+            "identifier": "EDDF",
+            "x": 0.0,
+            "y": 0.0
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "07R",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A319-100",
+        "control": "PENDING",
+        "unit_from": "Langen Control",
+        "unit_to": "Frankfurt Tower",
+        "flow": "ARR",
+        "exit_fix": "NWEST",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 0,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 371,
+        "wake": "M"
+      }
+    ],
+    "session": {
+      "config": {
+        "position": "approach",
+        "airport": "EDDF",
+        "mode": "standard",
+        "difficulty": "normal",
+        "density": "high",
+        "seed": 4,
+        "weather": "fair",
+        "time_of_day": "morning",
+        "duration_min": 0,
+        "simulation_date": null,
+        "overrides": {}
+      },
+      "score": 60,
+      "stats": {
+        "handled": 4,
+        "landings": 0,
+        "departures": 0,
+        "handoffs": 4,
+        "separation_lost": 0,
+        "conflict_warning": 1,
+        "go_around": 0,
+        "late_acceptance": 2,
+        "missed_handoff": 0,
+        "wrong_exit": 2,
+        "spacing": 0,
+        "request_ignored": 7,
+        "readback_missed": 0,
+        "lost_aircraft": 0,
+        "wake": 0,
+        "emergencies_handled": 0
+      },
+      "conflict_state": {
+        "DLH2105|DLH582": [
+          "WARNING",
+          420
+        ]
+      },
+      "last_arrival_spawn": 371,
+      "last_departure_spawn": 297,
+      "last_departure_wake": [
+        "M",
+        -10000
+      ],
+      "emergency_at": 11002,
+      "weather_shift_at": -1,
+      "finished": false
+    }
+  },
+  "view": {
+    "radar_range_nm": 10
+  }
+}

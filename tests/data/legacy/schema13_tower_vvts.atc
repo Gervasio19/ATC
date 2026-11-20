@@ -1,0 +1,1337 @@
+{
+  "schema_version": 13,
+  "simulation": {
+    "seed": 5,
+    "simulation_date": "2026-11-16",
+    "game_mode_id": "airport",
+    "difficulty": "Custom",
+    "settings": {
+      "horizontal_separation_nm": 3.0,
+      "vertical_separation_ft": 1000,
+      "prediction_horizon_min": 7.0
+    },
+    "schedule_index": 0,
+    "next_supplemental_seconds": 510,
+    "supplemental_index": 14,
+    "communication_log": [
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC704",
+        "text": "VIETJET 704, Tan Son Nhat Tower, established ILS runway 25L, 5 miles.",
+        "category": "initial_contact",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN4221",
+        "text": "VIETNAM AIRLINES 4221, Tan Son Nhat Tower, stand 1, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN715",
+        "text": "VIETNAM AIRLINES 715, Tan Son Nhat Tower, stand 2, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN146",
+        "text": "VIETNAM AIRLINES 146, Tan Son Nhat Tower, stand 3, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "",
+        "text": "Tan Son Nhat Tower: position open. Runway 25L in use, wind 249° / 07 kt.",
+        "category": "system"
+      },
+      {
+        "time": "07:00:22 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC1929",
+        "text": "VIETJET 1929, Tan Son Nhat Tower, stand 4, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:01:24 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC8770",
+        "text": "VIETJET 8770, Tan Son Nhat Tower, stand 5, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:01:50 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC704",
+        "text": "VIETJET 704, going around, no landing clearance.",
+        "category": "go_around"
+      },
+      {
+        "time": "07:01:50 LT",
+        "speaker": "SYSTEM",
+        "callsign": "VJC704",
+        "text": "VJC704 went around: no landing clearance (-104)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN4221",
+        "text": "HVN4221 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN4221",
+        "text": "VIETNAM AIRLINES 4221, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN715",
+        "text": "HVN715 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN715",
+        "text": "VIETNAM AIRLINES 715, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN146",
+        "text": "HVN146 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN146",
+        "text": "VIETNAM AIRLINES 146, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:31 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN4138",
+        "text": "VIETNAM AIRLINES 4138, Tan Son Nhat Tower, established ILS runway 25L, 10 miles.",
+        "category": "initial_contact",
+        "action": true
+      },
+      {
+        "time": "07:02:40 LT",
+        "speaker": "ATC",
+        "callsign": "VJC704",
+        "text": "VIETJET 704, contact Ho Chi Minh Approach."
+      },
+      {
+        "time": "07:02:42 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC704",
+        "text": "VIETJET 704, contact Ho Chi Minh Approach, good day."
+      },
+      {
+        "time": "07:02:50 LT",
+        "speaker": "SYSTEM",
+        "callsign": "VJC1929",
+        "text": "VJC1929 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:50 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC1929",
+        "text": "VIETJET 1929, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:52 LT",
+        "speaker": "SYSTEM",
+        "callsign": "VJC8770",
+        "text": "VJC8770 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:03:52 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC8770",
+        "text": "VIETJET 8770, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:03:58 LT",
+        "speaker": "PILOT",
+        "callsign": "ANA880",
+        "text": "ALL NIPPON 880, Tan Son Nhat Tower, stand 6, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:04:53 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN813",
+        "text": "VIETNAM AIRLINES 813, Tan Son Nhat Tower, established ILS runway 25L, 10 miles.",
+        "category": "initial_contact",
+        "action": true
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN4221",
+        "text": "HVN4221 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN4221",
+        "text": "VIETNAM AIRLINES 4221, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN715",
+        "text": "HVN715 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN715",
+        "text": "VIETNAM AIRLINES 715, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN146",
+        "text": "HVN146 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN146",
+        "text": "VIETNAM AIRLINES 146, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:20 LT",
+        "speaker": "SYSTEM",
+        "callsign": "VJC1929",
+        "text": "VJC1929 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:20 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC1929",
+        "text": "VIETJET 1929, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:54 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN4138",
+        "text": "VIETNAM AIRLINES 4138, going around, no landing clearance.",
+        "category": "go_around"
+      },
+      {
+        "time": "07:05:54 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN4138",
+        "text": "HVN4138 went around: no landing clearance (-104)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:22 LT",
+        "speaker": "SYSTEM",
+        "callsign": "VJC8770",
+        "text": "VJC8770 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:22 LT",
+        "speaker": "PILOT",
+        "callsign": "VJC8770",
+        "text": "VIETJET 8770, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:26 LT",
+        "speaker": "SYSTEM",
+        "callsign": "ANA880",
+        "text": "ANA880 is still waiting for a reply (-26)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:26 LT",
+        "speaker": "PILOT",
+        "callsign": "ANA880",
+        "text": "ALL NIPPON 880, Tan Son Nhat Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:51 LT",
+        "speaker": "PILOT",
+        "callsign": "CPA2563",
+        "text": "CATHAY 2563, Tan Son Nhat Tower, established ILS runway 25L, 10 miles.",
+        "category": "initial_contact",
+        "action": true
+      },
+      {
+        "time": "07:06:52 LT",
+        "speaker": "ATC",
+        "callsign": "HVN4138",
+        "text": "VIETNAM AIRLINES 4138, contact Ho Chi Minh Approach."
+      },
+      {
+        "time": "07:06:54 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN4138",
+        "text": "VIETNAM AIRLINES 4138, contact Ho Chi Minh Approach, good day."
+      }
+    ],
+    "pending_readbacks": [],
+    "elapsed_seconds": 420,
+    "speed_multiplier": 1,
+    "paused": false,
+    "runway_occupied_by": null,
+    "weather": {
+      "wind": "249° / 07 kt",
+      "visibility": "10 km",
+      "conditions": "VMC"
+    },
+    "weather_preset_id": "fair_b",
+    "active_runways": [
+      "25L"
+    ],
+    "pending_runways": null,
+    "aircraft": [
+      {
+        "callsign": "VJC704",
+        "airline": "VietJet Air",
+        "aircraft_type": "A320",
+        "origin": "VVDL",
+        "destination": "VVTS",
+        "x": -14.363848227038863,
+        "y": -5.407288740383399,
+        "heading": 249.36910294377935,
+        "speed": 200.0,
+        "altitude": 3000.0,
+        "assigned_altitude": 3000,
+        "assigned_heading": 249.36910294377935,
+        "phase": "GO AROUND",
+        "arrival": true,
+        "route": "VVDL · VVTS",
+        "airline_icao": "VJC",
+        "radiotelephony": "VIETJET",
+        "registration": "SIM0001",
+        "assigned_speed": 200,
+        "selected": false,
+        "history": [
+          [
+            -11.504246466296767,
+            -4.33067482488405
+          ],
+          [
+            -11.764210262727866,
+            -4.428548817202173
+          ],
+          [
+            -12.024174059158966,
+            -4.526422809520295
+          ],
+          [
+            -12.284137855590066,
+            -4.624296801838418
+          ],
+          [
+            -12.544101652021165,
+            -4.722170794156541
+          ],
+          [
+            -12.804065448452265,
+            -4.820044786474663
+          ],
+          [
+            -13.064029244883365,
+            -4.917918778792786
+          ],
+          [
+            -13.323993041314464,
+            -5.015792771110909
+          ],
+          [
+            -13.583956837745564,
+            -5.113666763429031
+          ],
+          [
+            -13.843920634176664,
+            -5.211540755747154
+          ],
+          [
+            -14.103884430607764,
+            -5.309414748065277
+          ],
+          [
+            -14.363848227038863,
+            -5.407288740383399
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A320-200",
+        "control": "RELEASED",
+        "unit_from": "Ho Chi Minh Approach",
+        "unit_to": "Ho Chi Minh Approach",
+        "flow": "ARR",
+        "exit_fix": "",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 0,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "M"
+      },
+      {
+        "callsign": "HVN4221",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A359",
+        "origin": "VVTS",
+        "destination": "LFPG",
+        "x": -0.8706730747259902,
+        "y": -1.5884924478890738,
+        "heading": 339.3613812047073,
+        "speed": 23.999999999999993,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 339.3613812047073,
+        "phase": "TAXIING",
+        "arrival": false,
+        "route": "VVTS · LFPG",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0002",
+        "assigned_speed": 30,
+        "selected": false,
+        "history": [
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.846,
+            -1.654
+          ],
+          [
+            -0.8477623624804278,
+            -1.6493208891349338
+          ],
+          [
+            -0.8524619957615688,
+            -1.6368432601614242
+          ],
+          [
+            -0.8600988998434229,
+            -1.6165671130794708
+          ],
+          [
+            -0.8706730747259902,
+            -1.5884924478890738
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "TWS1",
+            "x": -1.075,
+            "y": -1.046
+          },
+          {
+            "identifier": "TWY_25L",
+            "x": 1.172,
+            "y": -0.2
+          },
+          {
+            "identifier": "HS_25L",
+            "x": 1.059,
+            "y": 0.099
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "HOLD SHORT",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A350-900",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Ho Chi Minh Departure",
+        "flow": "DEP",
+        "exit_fix": "320",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 300,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "HVN715",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A359",
+        "origin": "VVTS",
+        "destination": "RCTP",
+        "x": -0.332,
+        "y": -1.461,
+        "heading": 339.36910294377935,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 339.36910294377935,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VVTS · RCTP",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0004",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ],
+          [
+            -0.332,
+            -1.461
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A350-900",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Ho Chi Minh Departure",
+        "flow": "DEP",
+        "exit_fix": "42",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 300,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "HVN146",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A321",
+        "origin": "VVTS",
+        "destination": "VVDN",
+        "x": 0.183,
+        "y": -1.267,
+        "heading": 339.36910294377935,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 339.36910294377935,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VVTS · VVDN",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0006",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ],
+          [
+            0.183,
+            -1.267
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Ho Chi Minh Departure",
+        "flow": "DEP",
+        "exit_fix": "16",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 300,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "M"
+      },
+      {
+        "callsign": "VJC1929",
+        "airline": "VietJet Air",
+        "aircraft_type": "A321",
+        "origin": "VVTS",
+        "destination": "VVCR",
+        "x": 0.698,
+        "y": -1.073,
+        "heading": 339.36910294377935,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 339.36910294377935,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VVTS · VVCR",
+        "airline_icao": "VJC",
+        "radiotelephony": "VIETJET",
+        "registration": "SIM0007",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ],
+          [
+            0.698,
+            -1.073
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Ho Chi Minh Departure",
+        "flow": "DEP",
+        "exit_fix": "65",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 320,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 20,
+        "wake": "M"
+      },
+      {
+        "callsign": "VJC8770",
+        "airline": "VietJet Air",
+        "aircraft_type": "A321",
+        "origin": "VVTS",
+        "destination": "WMKK",
+        "x": 1.213,
+        "y": -0.879,
+        "heading": 339.36910294377935,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 339.36910294377935,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VVTS · WMKK",
+        "airline_icao": "VJC",
+        "radiotelephony": "VIETJET",
+        "registration": "SIM0008",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ],
+          [
+            1.213,
+            -0.879
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Ho Chi Minh Departure",
+        "flow": "DEP",
+        "exit_fix": "212",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 382,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 82,
+        "wake": "M"
+      },
+      {
+        "callsign": "HVN4138",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A321",
+        "origin": "ZGGG",
+        "destination": "VVTS",
+        "x": -1.744559352550646,
+        "y": -0.6562418664808236,
+        "heading": 249.36910294377935,
+        "speed": 200.0,
+        "altitude": 2268.666666666668,
+        "assigned_altitude": 3000,
+        "assigned_heading": 249.36910294377935,
+        "phase": "GO AROUND",
+        "arrival": true,
+        "route": "ZGGG · VVTS",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0009",
+        "assigned_speed": 200,
+        "selected": false,
+        "history": [
+          [
+            0.8957369495222158,
+            0.33780554909895844
+          ],
+          [
+            0.6903655503416438,
+            0.2604850951676414
+          ],
+          [
+            0.47719523726813884,
+            0.18022842146678072
+          ],
+          [
+            0.2562260103017008,
+            0.09703552799637637
+          ],
+          [
+            0.027457869442329655,
+            0.01090641475642834
+          ],
+          [
+            -0.20910918530997452,
+            -0.07815891825306334
+          ],
+          [
+            -0.4534751539552117,
+            -0.1701604710320987
+          ],
+          [
+            -0.705640036493382,
+            -0.2650982435806777
+          ],
+          [
+            -0.9646679632573337,
+            -0.36261988952645524
+          ],
+          [
+            -1.2246317596884377,
+            -0.4604938818445782
+          ],
+          [
+            -1.4845955561195419,
+            -0.558367874162701
+          ],
+          [
+            -1.744559352550646,
+            -0.6562418664808236
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "RELEASED",
+        "unit_from": "Ho Chi Minh Approach",
+        "unit_to": "Ho Chi Minh Approach",
+        "flow": "ARR",
+        "exit_fix": "",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 149,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 149,
+        "wake": "M"
+      },
+      {
+        "callsign": "ANA880",
+        "airline": "All Nippon Airways",
+        "aircraft_type": "B789",
+        "origin": "VVTS",
+        "destination": "RJTT",
+        "x": 1.727,
+        "y": -0.685,
+        "heading": 339.36910294377935,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 339.36910294377935,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VVTS · RJTT",
+        "airline_icao": "ANA",
+        "radiotelephony": "ALL NIPPON",
+        "registration": "SIM0010",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ],
+          [
+            1.727,
+            -0.685
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B787-9",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Ho Chi Minh Departure",
+        "flow": "DEP",
+        "exit_fix": "45",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 386,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 236,
+        "wake": "H"
+      },
+      {
+        "callsign": "HVN813",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A321",
+        "origin": "VVVH",
+        "destination": "VVTS",
+        "x": 4.179183683965637,
+        "y": 1.5739932216737809,
+        "heading": 249.36910294377924,
+        "speed": 160.0,
+        "altitude": 1107,
+        "assigned_altitude": 1107,
+        "assigned_heading": 249.36910294377924,
+        "phase": "APPROACH",
+        "arrival": true,
+        "route": "VVVH · VVTS",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0011",
+        "assigned_speed": 160,
+        "selected": false,
+        "history": [
+          [
+            6.466865092559373,
+            2.435284354073265
+          ],
+          [
+            6.258894055414488,
+            2.3569851602187666
+          ],
+          [
+            6.050923018269603,
+            2.278685966364268
+          ],
+          [
+            5.842951981124718,
+            2.2003867725097694
+          ],
+          [
+            5.634980943979833,
+            2.122087578655271
+          ],
+          [
+            5.4270099068349476,
+            2.0437883848007723
+          ],
+          [
+            5.2190388696900625,
+            1.9654891909462737
+          ],
+          [
+            5.011067832545177,
+            1.8871899970917752
+          ],
+          [
+            4.803096795400292,
+            1.8088908032372766
+          ],
+          [
+            4.595125758255407,
+            1.730591609382778
+          ],
+          [
+            4.387154721110522,
+            1.6522924155282794
+          ],
+          [
+            4.179183683965637,
+            1.5739932216737809
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "Ho Chi Minh Approach",
+        "unit_to": "",
+        "flow": "ARR",
+        "exit_fix": "",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "25L",
+        "established": true,
+        "request": "LANDING",
+        "request_since": 291,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 291,
+        "wake": "M"
+      },
+      {
+        "callsign": "CPA2563",
+        "airline": "Cathay Pacific",
+        "aircraft_type": "B744",
+        "origin": "VHHH",
+        "destination": "VVTS",
+        "x": 9.336033521010174,
+        "y": 3.5155000324899204,
+        "heading": 249.36910294377935,
+        "speed": 180,
+        "altitude": 2862,
+        "assigned_altitude": 2862,
+        "assigned_heading": 249.36910294377935,
+        "phase": "APPROACH",
+        "arrival": true,
+        "route": "VHHH · VVTS",
+        "airline_icao": "CPA",
+        "radiotelephony": "CATHAY",
+        "registration": "SIM0014",
+        "assigned_speed": 180,
+        "selected": false,
+        "history": [
+          [
+            9.803968354586159,
+            3.691673218662542
+          ],
+          [
+            9.570000937798167,
+            3.603586625576231
+          ],
+          [
+            9.336033521010174,
+            3.5155000324899204
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "25L",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B747-400F",
+        "control": "OWNED",
+        "unit_from": "Ho Chi Minh Approach",
+        "unit_to": "",
+        "flow": "ARR",
+        "exit_fix": "",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "25L",
+        "established": true,
+        "request": "LANDING",
+        "request_since": 409,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 409,
+        "wake": "H"
+      }
+    ],
+    "session": {
+      "config": {
+        "position": "tower",
+        "airport": "VVTS",
+        "mode": "realistic",
+        "difficulty": "hard",
+        "density": "high",
+        "seed": 5,
+        "weather": "fair",
+        "time_of_day": "morning",
+        "duration_min": 0,
+        "simulation_date": null,
+        "overrides": {}
+      },
+      "score": -494,
+      "stats": {
+        "handled": 0,
+        "landings": 0,
+        "departures": 0,
+        "handoffs": 0,
+        "separation_lost": 0,
+        "conflict_warning": 0,
+        "go_around": 2,
+        "late_acceptance": 0,
+        "missed_handoff": 0,
+        "wrong_exit": 0,
+        "spacing": 0,
+        "request_ignored": 11,
+        "readback_missed": 0,
+        "lost_aircraft": 0,
+        "wake": 0,
+        "emergencies_handled": 0
+      },
+      "conflict_state": {},
+      "last_arrival_spawn": 409,
+      "last_departure_spawn": -10000,
+      "last_departure_wake": [
+        "M",
+        -10000
+      ],
+      "emergency_at": 3578,
+      "weather_shift_at": 865,
+      "finished": false
+    }
+  },
+  "view": {
+    "radar_range_nm": 10
+  }
+}

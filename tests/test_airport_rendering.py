@@ -203,13 +203,53 @@ class NoticeTests(unittest.TestCase):
                 self.assertIn(key, palette["radar"], name)
 
 
-class LegacyTests(unittest.TestCase):
-    def test_tower_sessions_still_use_the_schematic_map(self):
+class LiveTowerTests(unittest.TestCase):
+    def test_live_tower_sessions_draw_the_surface_their_aircraft_move_on(self):
+        for icao in PLAYABLE:
+            with self.subTest(icao=icao):
+                session = PositionSession(SessionConfig(position="tower", airport=icao, seed=2))
+                radar = RadarView(session, interactive=False)
+                radar.resize(800, 600)
+                self.assertIsNotNone(radar.airport_layer)
+                self.assertIs(radar.airport_layer.surface, session.surface)     # one geometry object
+                self.assertEqual(radar.ladder[0], 1)
+                for plane in session.aircraft:
+                    if plane.movement_domain == "SURFACE":
+                        node = session.surface.nodes[session.surface.stands[session.ground.states[plane.callsign].stand].node]
+                        self.assertAlmostEqual(plane.x, node.x, places=9)
+                        self.assertAlmostEqual(plane.y, node.y, places=9)
+                frame(radar)
+
+    def test_selected_taxiing_aircraft_route_is_drawn_on_the_layout(self):
         session = PositionSession(SessionConfig(position="tower", airport="VVTS", seed=2))
+        plane = next(p for p in session.aircraft if p.phase == "PARKED")
+        session.issue_taxi(plane.callsign)
+        session.tick(20)
+        cleared, beyond = session.ground_route(plane)
+        self.assertGreaterEqual(len(cleared), 2)
+        self.assertAlmostEqual(cleared[0][0], plane.x, places=9)
+        radar = RadarView(session, interactive=False)
+        radar.resize(800, 600)
+        radar.selected = plane.callsign
+        radar.center = [plane.x, plane.y]
+        radar.set_range(1)
+        image = frame(radar)
+        point = radar.to_screen(*cleared[min(3, len(cleared) - 1)])
+        self.assertTrue(0 <= point.x() < 800 and 0 <= point.y() < 600)
+        self.assertIsNotNone(image)
+
+
+class LegacyTests(unittest.TestCase):
+    def test_schematic_layout_sessions_still_use_the_schematic_map(self):
+        # Tower sessions restored from schema-13 saves keep the schematic layout and map.
+        session = PositionSession(SessionConfig(position="tower", airport="VVTS", seed=2), layout="schematic")
         radar = RadarView(session, interactive=False)
         radar.resize(800, 600)
         self.assertIsNone(radar.airport_layer)
         frame(radar)                       # the schematic path still paints without error
+        approach = PositionSession(SessionConfig(position="approach", airport="VVTS", seed=2))
+        radar.set_simulation(approach)
+        self.assertIsNone(radar.airport_layer)
 
 
 class PerformanceTests(unittest.TestCase):

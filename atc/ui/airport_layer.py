@@ -341,18 +341,24 @@ class AirportLayer:
                       QPen(colour("fix_text")), None, "stand")
 
     # ------------------------------------------------------------------ dynamic overlay
-    def paint_active(self, painter, transform: QTransform, colours: dict, active_ends, occupied: bool) -> None:
-        """Outline the runways in use (cheap, so it is drawn every frame)."""
+    def paint_active(self, painter, transform: QTransform, colours: dict, active_ends, occupied) -> None:
+        """Outline the runways in use and the occupied runways (cheap, so it is drawn every frame).
+
+        `occupied` is the set of occupied runway ids, or a bool meaning "the runway in use is occupied"."""
         active = {runway.id for runway in self.surface.runways.values() if set(runway.designators) & set(active_ends)}
-        if not active:
+        if isinstance(occupied, bool):
+            occupied = set(active) if occupied else set()
+        busy = {runway for runway in occupied if runway in self.runway_paths}
+        if not active and not busy:
             return
         painter.save()
         painter.setTransform(transform)
-        pen = QPen(QColor(colours["conflict" if occupied else "boundary"]), 2.2 if occupied else 1.6)
-        pen.setCosmetic(True)
-        painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for runway_id in sorted(active):
+        for runway_id in sorted(active | busy):
+            on = runway_id in busy
+            pen = QPen(QColor(colours["conflict" if on else "boundary"]), 2.2 if on else 1.6)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
             painter.drawPath(self.runway_paths[runway_id])
         painter.restore()
 

@@ -17,7 +17,11 @@ if TYPE_CHECKING:
     from atc.simulation import Simulation
 
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
+# Schema 14 adds the airport layout record of position sessions ("real": the AirportSurface, with its
+# layout_version and the surface state; "schematic": the original constructed layout). Schema 1-13
+# position saves are always restored on the schematic layout, exactly as they were played.
+SCHEMATIC_LAYOUT = {"mode": "schematic"}
 SUPPORTED_VERSIONS = tuple(range(1, SCHEMA_VERSION + 1))
 MAX_SAVE_SIZE_BYTES = 25 * 1024 * 1024
 
@@ -68,6 +72,8 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         raise SaveFormatError("This save belongs to a different kind of session; open it with open_session().")
     session_state = None
     if is_session_save:
+        if save_version < 14 and isinstance(state["session"], dict):
+            state["session"].setdefault("airport_layout", dict(SCHEMATIC_LAYOUT))
         try:
             session_state = simulation.validate_session_state(state["session"])
         except ValueError as error:
@@ -321,6 +327,11 @@ def load_session(simulation: Simulation, path: str | Path) -> dict:
         raise SaveFormatError("Pending readback references an unknown aircraft.")
     if runway_occupied_by is not None and runway_occupied_by not in callsigns:
         raise SaveFormatError("Runway occupancy references an unknown aircraft.")
+    if session_state is not None and hasattr(simulation, "validate_session_references"):
+        try:
+            simulation.validate_session_references(session_state, restored)
+        except ValueError as error:
+            raise SaveFormatError(str(error)) from error
 
     # Commit state only after the whole payload has passed validation.
     simulation.elapsed_seconds = elapsed
@@ -364,8 +375,13 @@ def open_session(path: str | Path):
     state = payload.get("simulation") if isinstance(payload, dict) else None
     session = state.get("session") if isinstance(state, dict) else None
     if isinstance(session, dict):
+        version = payload.get("schema_version")
+        layout = session.get("airport_layout") if type(version) is int and version >= 14 else SCHEMATIC_LAYOUT
+        mode = layout.get("mode") if isinstance(layout, dict) else None
+        if mode not in ("real", "schematic"):
+            raise SaveFormatError("The save does not say which airport layout it uses.")
         try:
-            simulation = PositionSession(SessionConfig.from_dict(session.get("config")))
+            simulation = PositionSession(SessionConfig.from_dict(session.get("config")), layout=mode)
         except (ValueError, TypeError, RuntimeError) as error:
             raise SaveFormatError(f"Invalid saved session configuration: {error}") from error
     else:

@@ -6,11 +6,23 @@ The player chooses one controller position for a shift and is only responsible f
 
 | Position | Core loop | Scored on |
 | --- | --- | --- |
-| Tower | Answer taxi requests, clear take-offs and landings, keep the runway free | Landings, departures, go-arounds, wake spacing, waiting requests |
+| Tower | Answer taxi requests on the real airport layout (runway or stand, re-routes), clear crossings, line-ups, take-offs and landings, hold aircraft, keep runways free | Landings, departures, go-arounds, wake spacing, waiting requests |
 | Approach / Departure | Accept arrivals, build the sequence, clear the ILS, climb departures to their gate | Handoffs, spacing on final, exit gate and level, late acceptance |
 | En-route | Accept from sectors, solve level conflicts, descend arrivals, hand off at the boundary | Handoffs, missed handoffs, exit point and level, separation |
 
 Game mode sets how much the simulation does for the player; difficulty sets pressure; density sets volume. Every setup choice changes rules that the briefing shows in numbers. The first-run tutorial teaches selection, zoom, pan, handoff acceptance, heading and level changes on a quiet Approach session.
+
+## Tower on the real airport layout (increment 3)
+
+State transitions (real-layout Tower):
+
+| Aircraft | Phase sequence | Who moves it on |
+| --- | --- | --- |
+| Departure | `PARKED` → `TAXIING` → (stops at a crossing: request `CROSS`) → `HOLD SHORT` (before the bar, request `TAKEOFF`) → `LINING UP` → `LINED UP` → `TAKEOFF ROLL` → airborne | ATC: taxi (runway), cross, line up, take-off. Line-up + take-off from `HOLD SHORT` is a rolling take-off. |
+| Arrival | `APPROACH`/`FINAL` → `ROLLOUT` (touchdown, runway occupied, exit chosen, compatible stand proposed) → `VACATED` (past the vacating holding point; runway released; request `TAXI_IN`) → `TAXIING` → `AT GATE` | ATC: landing clearance, taxi (stand). |
+| Any taxiing aircraft | `TAXIING` with a hold reason: ATC hold, traffic (60 m), intersection, occupied runway, crossing | ATC: hold position / continue taxi / re-route. Safety stops lift by themselves when the conflict clears; the clearance is never changed by them. |
+
+Runways: occupied from crossing a holding bar or touchdown until the far-side holding point (+40 m) or the take-off transition (300 ft or past the runway end). A crossing, line-up or take-off clearance reserves the runway against other clearances and landings. Stands: proposed automatically only if compatible (estimated wingspan limit); stands of unknown size can be chosen by ATC, incompatible stands are never offered.
 
 ## Current traffic-flow presentation
 
@@ -34,4 +46,4 @@ Single airport, ARR/DEP and FIR positions should have distinct ownership, tasks,
 
 ## Prototype simplifications
 
-The current sample uses synthetic radar coordinates and illustrative flights, deterministic turns/climbs, basic text phraseology, sampled conflict alerts, and initial single-airport taxi/hold-short/takeoff/landing workflows. It does not yet model full taxiway/runway capacity, SIDs/STARs, voice, or adjacent-controller handoff.
+Flights are illustrative, turns/climbs deterministic, phraseology basic text, conflict alerts sampled. Tower movement uses real airport graphs but a gameplay taxi model (no pushback, no ground vehicles, simple conflict rules). SIDs/STARs, voice recognition and adjacent-controller coordination are not modelled.

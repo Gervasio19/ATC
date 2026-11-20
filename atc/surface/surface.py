@@ -182,6 +182,33 @@ class AirportSurface:
     def runway_ends(self) -> list[str]:
         return [end for runway in sorted(self.runways.values(), key=lambda r: r.id) for end in runway.designators]
 
+    # Runway-end geometry for flying and rolling. The reference point of an end is the end of the mapped
+    # centreline (the layout has no displaced-threshold data); the direction is that end's true heading.
+    def threshold_xy(self, designator: str) -> tuple[float, float]:
+        end = self.runway_of_end(designator).ends[designator]
+        return end.x, end.y
+
+    def end_heading(self, designator: str) -> float:
+        return self.runway_of_end(designator).ends[designator].true_heading
+
+    def final_geometry(self, designator: str, x: float, y: float) -> tuple[float, float]:
+        """(distance before the end along the final approach course, offset right of the centreline), NM."""
+        tx, ty = self.threshold_xy(designator)
+        angle = math.radians(self.end_heading(designator))
+        ux, uy = math.sin(angle), math.cos(angle)
+        dx, dy = x - tx, y - ty
+        return -(dx * ux + dy * uy), dx * uy - dy * ux
+
+    def final_point(self, designator: str, distance_nm: float, offset_nm: float = 0.0) -> tuple[float, float]:
+        tx, ty = self.threshold_xy(designator)
+        angle = math.radians(self.end_heading(designator))
+        ux, uy = math.sin(angle), math.cos(angle)
+        return tx - ux * distance_nm + uy * offset_nm, ty - uy * distance_nm - ux * offset_nm
+
+    def end_capability(self, designator: str) -> dict:
+        """The validator's record for this end ({} when absent: nothing is assumed)."""
+        return dict(self.capabilities.get(designator, {}))
+
     def _access_for(self, runway_id: str) -> list[RunwayAccess]:
         return [item for items in self.access.values() for item in items if item.runway == runway_id]
 

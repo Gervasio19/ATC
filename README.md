@@ -82,10 +82,10 @@ See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Nothing here is suitable for r
 
 ## Known limits
 
-- One runway is modelled per airport (the longest with surveyed ends). The taxi layout is a schematic with six stands, not the real airport plan.
+- Tower plays on the real airport layout (OpenStreetMap, validated, labelled approximate) at the 10 airports whose layout passed validation; it is not offered at the other five. Approach and En-route still use one runway per airport (the longest with surveyed ends) with a schematic layout around it.
 - Arrival gates, exit points, the 40 NM terminal ring and the circular en-route area are synthetic; FIR names are labels for the region, not real boundaries.
-- No ground vehicles, no taxi conflict detection, no SID/STAR procedures, no holding patterns.
-- Tower has no local pattern traffic. Runway crossings do not occur because only one runway is modelled.
+- No ground vehicles, no pushback (aircraft start taxiing from the stand), no SID/STAR procedures, no holding patterns. Ground conflicts are handled by simple rules (60 m in trail, one aircraft per intersection).
+- Tower has no local pattern traffic and uses one runway end at a time for arrivals and departures.
 - The player's own transmissions are not spoken, and there is no voice recognition.
 - The legacy authored VVTS scenarios remain loadable from older save files but are no longer offered in the menu.
 

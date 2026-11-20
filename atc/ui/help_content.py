@@ -93,27 +93,48 @@ frequency and will not take instructions.</li>
 """),
     ("Tower", """
 <h2>Airport / Tower</h2>
-<p>You own the runway and the movements to and from it. You do not vector aircraft.</p>
+<p>You own the runways and the movements to and from them. You do not vector aircraft. Aircraft move on
+the real airport layout (OpenStreetMap; runways, taxiways, holding points and stands). Select an aircraft
+to see its taxi route: solid up to where it is cleared, dashed beyond, with a cross at its clearance limit.</p>
 <h3>Departures</h3>
 <ol>
-<li>A parked aircraft requests taxi. Give <b>Taxi to runway</b>.</li>
-<li>At the holding point it reports ready. Give <b>Line up</b> (optional) and then <b>Cleared for take-off</b>.</li>
+<li>A parked aircraft requests taxi. Pick the runway in <b>Taxi to</b> (the runway in use comes first) and
+press <b>Taxi</b>. The shortest valid route is computed for you.</li>
+<li>If the route crosses another runway the aircraft stops at that runway's holding point and asks to cross.
+Give <b>Cross runway</b> when that runway is free.</li>
+<li>At its runway's holding point it stops before the bar and reports ready. Give <b>Line up and wait</b>
+(optional) and then <b>Cleared for take-off</b>.</li>
 <li>After take-off it transfers to Departure automatically.</li>
 </ol>
 <h3>Arrivals</h3>
 <ol>
 <li>Arrivals call established on final. Give <b>Cleared to land</b> while the runway will be free for them.</li>
-<li>After landing the aircraft vacates and requests taxi. Give <b>Taxi to stand</b>.</li>
+<li>After landing the aircraft takes a suitable exit, leaves the runway past the holding point and requests
+taxi. A compatible free stand is proposed first in <b>Taxi to</b>; choose another if you prefer and press
+<b>Taxi</b>.</li>
 </ol>
+<h3>While taxiing</h3>
+<ul>
+<li><b>Hold position</b> stops an aircraft; <b>Continue taxi</b> lets it go on.</li>
+<li><b>Taxi</b> again re-routes it (another runway or stand). A stopped aircraft may turn round if needed.
+Aircraft on or entering a runway cannot be re-routed.</li>
+<li>Aircraft keep 60 m from the taxiing aircraft ahead and enter a taxiway intersection one at a time. When
+one stops for traffic you get a message; resolving the jam (hold, re-route) is your job.</li>
+</ul>
 <h3>Rules</h3>
 <ul>
-<li>One aircraft on the runway at a time. The runway outline turns amber while it is occupied.</li>
-<li>An arrival with no landing clearance, or facing an occupied runway, goes around at about half a mile.
-That costs points.</li>
-<li>You cannot line up or depart an aircraft when an arrival is within 2.5 NM of the runway.</li>
+<li>One aircraft on a runway at a time. A runway is occupied from the moment an aircraft passes its holding
+bar or touches down until it has passed the holding point on the far side or taken off; occupied runways
+are outlined in red.</li>
+<li>A crossing, line-up or take-off clearance reserves the runway: no other clearance onto it is accepted.</li>
+<li>An arrival with no landing clearance, or facing an occupied or reserved runway, goes around at about half
+a mile. That costs points.</li>
+<li>You cannot line up, depart or cross an aircraft when an arrival is within 2.5 NM of that runway.</li>
 <li>Wind decides the runway in use. At higher difficulty the wind can shift and the runway changes.</li>
 </ul>
-<p>The surface layout is a schematic (one runway, a parallel taxiway and six stands), not the real airport plan.</p>
+<p>Tower is available only where the airport layout passed validation; it is labelled approximate. Stand
+sizes are estimated from stand spacing. Sessions restored from older save files keep their schematic
+layout.</p>
 """),
     ("Approach / Departure", """
 <h2>Approach / Departure</h2>

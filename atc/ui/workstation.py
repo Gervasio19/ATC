@@ -24,7 +24,8 @@ COMMAND_LABELS = {
     "accept": "Accept handoff", "resume_route": "Resume route", "approach": "Cleared ILS approach",
     "cancel_approach": "Cancel approach", "handoff": "Handoff", "unable": "Unable", "taxi": "Taxi",
     "lineup": "Line up and wait", "takeoff": "Cleared for take-off", "land": "Cleared to land",
-    "go_around": "Go around",
+    "go_around": "Go around", "cross": "Cross runway", "hold_position": "Hold position",
+    "continue_taxi": "Continue taxi",
 }
 COMMAND_TIPS = {
     "accept": "Take this aircraft onto your frequency", "resume_route": "Return to the planned route",
@@ -33,6 +34,8 @@ COMMAND_TIPS = {
     "handoff": "Transfer the aircraft to the next unit", "unable": "Decline the pilot's request",
     "taxi": "Taxi clearance for this aircraft", "lineup": "Enter the runway and wait",
     "takeoff": "Take-off clearance", "land": "Landing clearance", "go_around": "Instruct a missed approach",
+    "cross": "Clear the aircraft to cross the runway ahead (the runway must be free)",
+    "hold_position": "Stop the aircraft where it is", "continue_taxi": "Cancel the hold and continue the taxi clearance",
 }
 
 
@@ -213,12 +216,16 @@ class Workstation(QWidget):
         self.speed.setSingleStep(10)
         self.speed.setSuffix(" kt")
         self.direct = QComboBox()
+        self.taxi_target = QComboBox()
+        self.taxi_target.setToolTip("Runway or stand for the taxi clearance (real airport layout)")
+        self._taxi_target_key = None
         self.rows = {}
         for index, (name, title, editor, verb, handler) in enumerate((
                 ("heading", "Heading", self.heading, "Turn", self._issue_heading),
                 ("altitude", "Level", self.altitude, "Assign", self._issue_altitude),
                 ("speed", "Speed", self.speed, "Assign", self._issue_speed),
-                ("direct", "Direct to", self.direct, "Direct", self._issue_direct))):
+                ("direct", "Direct to", self.direct, "Direct", self._issue_direct),
+                ("taxi_to", "Taxi to", self.taxi_target, "Taxi", self._taxi))):
             title_label = label(title)
             send = button(verb, handler)
             grid.addWidget(title_label, index, 0)
@@ -244,6 +251,9 @@ class Workstation(QWidget):
             "takeoff": lambda: self._run("takeoff", lambda: self.sim.clear_takeoff(self.selected)),
             "land": lambda: self._run("land", lambda: self.sim.clear_landing(self.selected)),
             "go_around": lambda: self._run("go_around", lambda: self.sim.go_around(self.selected)),
+            "cross": lambda: self._run("cross", lambda: self.sim.clear_crossing(self.selected)),
+            "hold_position": lambda: self._run("hold_position", lambda: self.sim.hold_position(self.selected)),
+            "continue_taxi": lambda: self._run("continue_taxi", lambda: self.sim.continue_taxi(self.selected)),
         }
         for name, handler in handlers.items():
             action = button(COMMAND_LABELS[name], handler, tooltip=COMMAND_TIPS[name])
@@ -299,6 +309,7 @@ class Workstation(QWidget):
         self.selected = None
         self.last_command, self.command_count, self.accept_count = "", 0, 0
         self._controls_for = None
+        self._taxi_target_key = None
         self.comms.reset()
         simulation.drain_events()                 # the opening picture should not replay as a burst of sounds
         self.director.clear()
@@ -510,6 +521,8 @@ class Workstation(QWidget):
         def action() -> str:
             plane = self.sim.get(self.selected)
             options = self.sim.taxi_options(plane)
+            if getattr(self.sim, "real_layout", False):
+                return self.sim.issue_taxi(self.selected, self.taxi_target.currentData() or None)
             if self.sim.is_position_session:
                 return self.sim.issue_taxi(self.selected)
             # Legacy scenario: use the first authored route that starts where the aircraft is.
@@ -705,7 +718,10 @@ class Workstation(QWidget):
             elif plane.flow == "ARR" and sim.position == "enroute":
                 rows.append(f"Deliver to Approach at {level_text(plane.exit_altitude)} or below FL170")
         else:
-            rows.append(f"On the ground · {plane.phase.title()}")
+            rows.append(f"On the ground · {plane.phase.title()}" + (f" · {plane.speed:.0f} kt" if plane.speed >= 1 else ""))
+            ground = sim.ground_status(plane) if hasattr(sim, "ground_status") else ""
+            if ground:
+                rows.append(html.escape(ground))
         if plane.control == "PENDING":
             rows.append(f"<span style='color:{self._colour('handoff')}'>Offered by {html.escape(plane.unit_from)}: accept to take control</span>")
         elif plane.control == "RELEASED":
@@ -721,9 +737,13 @@ class Workstation(QWidget):
         commands = sim.commands_for(plane)
         if "heading" not in commands:
             self._set_heading_preview(None)
+        real_taxi = "taxi" in commands and getattr(sim, "real_layout", False)
         for name, widgets in self.rows.items():
             for widget in widgets:
-                widget.setVisible(name in commands)
+                widget.setVisible(real_taxi if name == "taxi_to" else name in commands)
+        if real_taxi:
+            self.rows["taxi_to"][2].hide()        # the Taxi button below issues the clearance
+            self._fill_taxi_targets(plane)
         primary = self._primary_command(plane, commands)
         for name, action in self.actions.items():
             action.setVisible(name in commands)
@@ -733,7 +753,9 @@ class Workstation(QWidget):
                 restyle(action)
         if "handoff" in commands:
             self.actions["handoff"].setText(f"Handoff to {plane.unit_to}" if plane.unit_to else "Handoff")
-        if "taxi" in commands and sim.is_position_session:
+        if real_taxi:
+            self.actions["taxi"].setText("Taxi (re-route)" if plane.phase == "TAXIING" else "Taxi")
+        elif "taxi" in commands and sim.is_position_session:
             self.actions["taxi"].setText("Taxi to stand" if plane.phase == "VACATED" else f"Taxi to runway {sim.active_runways[0]}")
         if not commands:
             self.command_hint.setText("This aircraft is not under your control." if plane.control != "OWNED"
@@ -756,12 +778,30 @@ class Workstation(QWidget):
             self.direct.clear()
             self.direct.addItems(sim.direct_options(plane))
 
+    def _fill_taxi_targets(self, plane) -> None:
+        """Refill the taxi-target list when the aircraft, its phase or its route changes (not every tick)."""
+        state = self.sim.ground.states.get(plane.callsign)
+        key = (plane.callsign, plane.phase, id(state.route) if state else None, state.stand if state else "",
+               tuple(self.sim.active_runways))
+        if key == self._taxi_target_key:
+            return
+        self._taxi_target_key = key
+        current = self.taxi_target.currentData()
+        self.taxi_target.blockSignals(True)
+        self.taxi_target.clear()
+        for option in self.sim.taxi_options(plane):
+            self.taxi_target.addItem(self.sim.taxi_option_label(option), option)
+        index = self.taxi_target.findData(current)
+        self.taxi_target.setCurrentIndex(index if index >= 0 else 0)
+        self.taxi_target.blockSignals(False)
+
     @staticmethod
     def _primary_command(plane, commands: list[str]) -> str:
         """The single most likely next action, highlighted for the player."""
         if "accept" in commands:
             return "accept"
-        for request, command in (("LANDING", "land"), ("TAXI", "taxi"), ("TAKEOFF", "takeoff"), ("VECTORS", "approach")):
+        for request, command in (("LANDING", "land"), ("TAXI", "taxi"), ("TAKEOFF", "takeoff"), ("VECTORS", "approach"),
+                                 ("CROSS", "cross")):
             if plane.request.startswith(request) and command in commands:
                 return command
         return ""
@@ -820,6 +860,7 @@ class Workstation(QWidget):
                                           (rules["weather_shift"], "wind shifts")) if flag]
         return (f"<h2>{html.escape(sim.station_name)}</h2>"
                 f"<p><b>{profile['label']}</b> at {html.escape(sim.world.name)} ({sim.world.icao}). {sim.runway_text()}</p>"
+                f"<p>{html.escape(sim.layout_text())}</p>"
                 f"<p><b>You are responsible for</b></p><ul>{items(profile['responsibilities'])}</ul>"
                 f"<p><b>Not your job at this position</b></p><ul>{items(profile['not_responsible'])}</ul>"
                 f"<p><b>Objectives</b></p><ul>{items(profile['objectives'])}</ul>"

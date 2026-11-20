@@ -1,6 +1,12 @@
 # Project Context
 
-## Current state (version 0.2.0, 2026-11-17)
+## Current state (2026-11-20)
+
+- Tower plays on the real airport layout (`AirportSurface`, OpenStreetMap) at the 10 Tower-playable airports: smooth taxi along real taxiways, context-based taxi speed, holding before the actual holding bars, runway crossings with clearances, per-runway occupancy, landing exits, stand proposal and assignment, re-routing, ATC hold, 60 m / one-per-intersection safety stops. The radar draws the same surface. Tower is not offered at the five airports whose layout failed validation (VTBS, VHHH, OMDB, KJFK, KATL). Report: `docs/reports/2026-11-20-tower-gameplay.md`.
+- Save schema 14 (airport layout record and surface state). Schema 1–13 saves load as before; schema-13 position saves stay on the schematic layout.
+- Approach and En-route are unchanged (schematic runway) until increment 4.
+
+## Earlier state (version 0.2.0, 2026-11-17)
 
 - The application starts on a main menu. A session is configured in the setup screen (game mode, operational position, airport or sector, difficulty, traffic density, weather, time of day, length, seed, advanced overrides) and then played in a position-specific workstation.
 - Three operational positions are playable on 15 hubs: Airport/Tower, Approach/Departure and En-route/FIR. Each has its own radar scope, traffic generation, aircraft ownership, command set, transfers, objectives and scoring. A session cannot change position; a new session is started from the menu.

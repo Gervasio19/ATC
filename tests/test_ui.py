@@ -441,8 +441,32 @@ class WorkstationTests(unittest.TestCase):
             self.window._pump_audio()
         self.assertIn("handoff", [name for name, _ in backend.tones])
 
+    def test_real_layout_tower_offers_taxi_targets_crossings_and_holds(self):
+        sim = self.start(position="tower", airport="VVNB", seed=4)
+        self.assertIsNotNone(self.workstation.radar.airport_layer)
+        self.assertIs(self.workstation.radar.airport_layer.surface, sim.surface)
+        parked = next(p for p in sim.aircraft if p.phase == "PARKED")
+        self.workstation.select(parked.callsign)
+        self.assertTrue(self.workstation.taxi_target.isVisibleTo(self.workstation))
+        labels = [self.workstation.taxi_target.itemText(i) for i in range(self.workstation.taxi_target.count())]
+        self.assertTrue(labels[0].startswith(f"Runway {sim.active_runways[0]}"))
+        self.workstation.taxi_target.setCurrentIndex(self.workstation.taxi_target.findData("RWY:11L"))
+        self.workstation.actions["taxi"].click()
+        self.assertEqual((parked.phase, parked.surface_runway), ("TAXIING", "11L"))
+        self.assertIn("hold_position", self.visible_actions())
+        for _ in range(2000):
+            if parked.request == "CROSS":
+                break
+            sim.tick()
+        self.workstation._refresh_selected()
+        self.assertIn("cross", self.visible_actions())
+        self.assertIn("holding short runway", self.workstation.detail_label.text())
+        self.workstation.actions["cross"].click()
+        self.assertEqual(parked.request, "")
+
     def test_each_position_shows_only_its_own_controls(self):
-        expectations = {"tower": {"taxi", "lineup", "takeoff", "land", "go_around"},
+        expectations = {"tower": {"taxi", "lineup", "takeoff", "land", "go_around", "cross", "hold_position",
+                                  "continue_taxi"},
                         "approach": {"approach", "cancel_approach", "resume_route", "handoff", "unable", "accept"},
                         "enroute": {"resume_route", "handoff", "unable", "accept"}}
         for position, allowed in expectations.items():

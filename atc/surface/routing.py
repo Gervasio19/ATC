@@ -44,6 +44,7 @@ MAX_DEFLECTION_DEG = 120.0
 MIN_HEADING_EDGE_M = 1.0          # shorter edges (e.g. a stand mapped on the taxilane) have no direction
 HEADING_SAMPLE_M = 15.0
 CROSSING_PENALTY_M = 600.0
+VACATE_BEYOND_M = 100.0           # vacate-only routes continue this far past the holding point
 TAXI_KINDS = ("taxiway", "taxilane")
 
 
@@ -95,26 +96,39 @@ class TaxiRoute:
     stand: str = ""
     start_runway: str = ""                          # to_stand from a landing exit
     landing_end: str = ""                           # direction landed, for the turn off the runway
+    lineup_edges: list = field(default_factory=list)  # departure: edges from the holding point to the entry
 
     def to_dict(self) -> dict:
         return {"layout_version": self.layout_version, "purpose": self.purpose, "nodes": list(self.nodes),
                 "edges": list(self.edges), "runway_end": self.runway_end, "entry_node": self.entry_node,
-                "stand": self.stand, "start_runway": self.start_runway, "landing_end": self.landing_end}
+                "stand": self.stand, "start_runway": self.start_runway, "landing_end": self.landing_end,
+                "lineup_edges": list(self.lineup_edges)}
 
     @classmethod
     def from_dict(cls, surface: AirportSurface, raw: dict) -> "TaxiRoute":
         if raw.get("layout_version") != surface.layout_version:
             raise ValueError("Taxi route was made for a different airport layout version.")
-        lineup = []
+        lineup, lineup_edges = [], list(raw.get("lineup_edges") or [])
         if raw.get("entry_node"):
-            hold = raw["nodes"][-1]
-            edge = next((surface.edges[e] for e in surface.adjacency.get(hold, ())
-                         if surface.edges[e].other(hold) == raw["entry_node"]), None)
-            lineup = list(edge.points_from(hold)) if edge else []
+            current = raw["nodes"][-1]
+            if not lineup_edges:
+                # Dictionaries written before lineup_edges existed only recorded single-edge line-ups.
+                edge = next((surface.edges[e] for e in surface.adjacency.get(current, ())
+                             if surface.edges[e].other(current) == raw["entry_node"]), None)
+                lineup_edges = [edge.id] if edge else []
+            for edge_id in lineup_edges:
+                edge = surface.edges.get(edge_id)
+                if edge is None or current not in (edge.a, edge.b):
+                    raise ValueError("Taxi route line-up does not follow the airport graph.")
+                points = edge.points_from(current)
+                lineup += list(points if not lineup else points[1:])
+                current = edge.other(current)
+            if lineup_edges and current != raw["entry_node"]:
+                raise ValueError("Taxi route line-up does not reach its runway entry.")
         return _assemble(surface, raw["purpose"], list(raw["nodes"]), list(raw["edges"]),
                          runway_end=raw.get("runway_end", ""), entry_node=raw.get("entry_node", ""),
                          stand=raw.get("stand", ""), start_runway=raw.get("start_runway", ""), lineup=lineup,
-                         landing_end=raw.get("landing_end", ""))
+                         landing_end=raw.get("landing_end", ""), lineup_edges=lineup_edges)
 
     @property
     def phrase(self) -> str:
@@ -194,14 +208,17 @@ class TaxiRouter:
         return cached
 
     def _search(self, start: str, *, initial_heading: float | None, initial_c: int, goals: set[str],
-                goal_kind: str, stop_early: bool, stop_at: str | None = None):
+                goal_kind: str, stop_early: bool, stop_at: str | None = None, max_found: int | None = None,
+                avoid: frozenset = frozenset()):
         """Dijkstra from `start` over (node, incoming edge, P, C). Returns {goal: (cost, state)} and parents.
 
         goal_kind "runway": entering a goal runway node (rule 4 applies) reaches that goal.
         goal_kind "stand": arriving at a goal stand node with C empty (rule 6) reaches that goal.
         With `stop_at`, the search is A* towards the goals (straight-line distance to the nearest
         goal never exceeds the remaining taxi length, so the result is still the shortest) and ends
-        when `stop_at` is reached.
+        when `stop_at` is reached. With `max_found` the search ends once that many goals are reached;
+        goals are reached in order of route cost, so these are the nearest ones. Edges in `avoid` (for
+        example taxiway edges where other aircraft stand) are not used.
         """
         heuristic = None
         if stop_at is not None:
@@ -231,7 +248,8 @@ class TaxiRouter:
                 cost = best[state]                   # heap holds cost + heuristic
             if node in goals and state != start_state and node not in found:
                 found[node] = (cost, state)          # first pop is the cheapest state for this node
-                if (stop_early and len(found) == len(goals)) or node == stop_at:
+                if (stop_early and len(found) == len(goals)) or node == stop_at or (
+                        max_found is not None and len(found) >= max_found):
                     break
                 # Keep expanding: a goal for one runway end can be the crossing point on the way to another.
             leaving_runway = node in node_mask
@@ -239,6 +257,8 @@ class TaxiRouter:
             first = incoming is None
             for edge_id, nxt, length, is_stand, nxt_runways, nxt_hold in self._steps(
                     incoming, node, initial_heading if first else None):
+                if avoid and edge_id in avoid:
+                    continue
                 if is_stand and not ((first and node == start) or (not runway_goals and nxt in goals)):
                     continue                                                  # rule 2
                 new_p, new_c = base_p, base_c
@@ -313,14 +333,16 @@ class TaxiRouter:
                 return self._departure(nodes, edges, runway_end, remaining[0])
         return None
 
-    def stand_routes(self, exit_node: str, landing_end: str, stands: list[str] | None = None) -> dict[str, "TaxiRoute"]:
-        """Routes from a landing exit (a runway node) to stands, vacating the landed runway first."""
+    def stand_routes(self, exit_node: str, landing_end: str, stands: list[str] | None = None,
+                     nearest: int | None = None) -> dict[str, "TaxiRoute"]:
+        """Routes from a landing exit (a runway node) to stands, vacating the landed runway first.
+        With `nearest`, only the that many stands nearest by taxi route are searched for."""
         runway = self.surface.runway_of_end(landing_end)
         heading = runway.ends[landing_end].true_heading
         stands = stands or [s.id for s in self.surface.operational_stands()]
         goals = {self.surface.stands[s].node: s for s in stands if self.surface.stands[s].node}
         found, parent = self._search(exit_node, initial_heading=heading, initial_c=self.bit[runway.id],
-                                     goals=set(goals), goal_kind="stand", stop_early=False)
+                                     goals=set(goals), goal_kind="stand", stop_early=False, max_found=nearest)
         routes = {}
         for node, stand_id in goals.items():
             if node in found:
@@ -344,6 +366,86 @@ class TaxiRouter:
         return _assemble(self.surface, "to_stand", nodes, edges, stand=stand, start_runway=runway.id,
                          landing_end=landing_end)
 
+    # ------------------------------------------------------------------ gameplay: routes from a point on the network
+    def arrival_heading(self, edge_id: str, node: str) -> float | None:
+        """Heading of an aircraft arriving at `node` along `edge_id` (None for edges under 1 m)."""
+        return self.arrive.get((edge_id, node))
+
+    def departure_from(self, node: str, heading: float | None, runway_end: str,
+                       avoid: frozenset = frozenset()) -> "TaxiRoute | None":
+        """Shortest route from `node` (reached with `heading`) to the full-length holding point of `runway_end`.
+
+        Same search and rules as to_departure; used to re-route an aircraft that is already taxiing.
+        No holding point passed before `node` counts as protection, so an aircraft between a holding
+        point and a runway never gets a route onto that runway from here (it is refused instead).
+        """
+        candidates = [a.node for a in self.surface.departure_entries(runway_end)]
+        if not candidates or node not in self.surface.nodes:
+            return None
+        found, parent = self._search(node, initial_heading=heading, initial_c=0, goals=set(candidates),
+                                     goal_kind="runway", stop_early=False, avoid=avoid)
+        reachable = [entry for entry in candidates if entry in found]
+        if not reachable:
+            return None
+        nodes, edges = self._unwind(parent, found[reachable[0]][1])
+        return self._departure(nodes, edges, runway_end, reachable[0])
+
+    def stands_from(self, node: str, heading: float | None, stands: list[str],
+                    nearest: int | None = None, avoid: frozenset = frozenset()) -> dict[str, "TaxiRoute"]:
+        """Routes from `node` (reached with `heading`, no runway left to vacate) to each reachable stand
+        (with `nearest`, only to that many stands nearest by taxi route)."""
+        goals = {self.surface.stands[s].node: s for s in stands if self.surface.stands[s].node}
+        goals.pop(node, None)
+        if not goals or node not in self.surface.nodes:
+            return {}
+        found, parent = self._search(node, initial_heading=heading, initial_c=0, goals=set(goals),
+                                     goal_kind="stand", stop_early=True, max_found=nearest, avoid=avoid)
+        routes = {}
+        for goal, stand_id in goals.items():
+            if goal in found:
+                nodes, edges = self._unwind(parent, found[goal][1])
+                routes[stand_id] = _assemble(self.surface, "to_stand", nodes, edges, stand=stand_id)
+        return routes
+
+    def join(self, prefix_nodes: list, prefix_edges: list, route: "TaxiRoute") -> "TaxiRoute":
+        """The part of the current edge still to be taxied (prefix) followed by a new route from its end."""
+        if not prefix_nodes or prefix_nodes[-1] != route.nodes[0]:
+            raise ValueError("A re-route must start where the current edge ends.")
+        return _assemble(self.surface, route.purpose, list(prefix_nodes) + list(route.nodes[1:]),
+                         list(prefix_edges) + list(route.edges), runway_end=route.runway_end,
+                         entry_node=route.entry_node, stand=route.stand, lineup=route.lineup,
+                         lineup_edges=route.lineup_edges)
+
+    def vacate_route(self, exit_node: str, landing_end: str) -> "TaxiRoute | None":
+        """Shortest route from a landing exit to a holding point that vacates the landed runway.
+
+        Used when no stand can be reached from the exit; the aircraft then waits past that holding point.
+        """
+        runway = self.surface.runway_of_end(landing_end)
+        holds = {hold.node for hold in self.surface.holds_protecting(runway.id) if hold.type in ("runway", "ils")}
+        if not holds:
+            return None
+        found, parent = self._search(exit_node, initial_heading=runway.ends[landing_end].true_heading,
+                                     initial_c=self.bit[runway.id], goals=holds, goal_kind="stand",
+                                     stop_early=False)
+        if not found:
+            return None
+        best = min(found, key=lambda node: (found[node][0], node))
+        nodes, edges = self._unwind(parent, found[best][1])
+        # Continue a little past the holding point so the whole aircraft can clear it: follow allowed
+        # steps (first in sorted order, never into a stand or onto a runway) for up to `beyond_m`.
+        beyond = 0.0
+        while beyond < VACATE_BEYOND_M / NM_M:
+            options = [step for step in self._steps(edges[-1] if edges else None, nodes[-1])
+                       if not step[3] and not step[4] and step[1] not in nodes]
+            if not options:
+                break
+            edge_id, nxt, length = options[0][:3]
+            nodes.append(nxt)
+            edges.append(edge_id)
+            beyond += length
+        return _assemble(self.surface, "vacate", nodes, edges, start_runway=runway.id, landing_end=landing_end)
+
     def _departure(self, nodes, edges, end, entry) -> "TaxiRoute":
         runway = self.surface.runway_of_end(end).id
         # Truncate at the last holding point protecting the departure runway before the entry.
@@ -356,7 +458,7 @@ class TaxiRouter:
             lineup += list(points if not lineup else points[1:])
             current = self.surface.edges[edge_id].other(current)
         return _assemble(self.surface, "departure", nodes[:cut + 1], edges[:cut], runway_end=end, entry_node=entry,
-                         lineup=lineup)
+                         lineup=lineup, lineup_edges=lineup_edges)
 
     def _hold_runways(self, node: str) -> frozenset:
         hold = self.surface.holds.get(node)
@@ -364,7 +466,7 @@ class TaxiRouter:
 
 
 def _assemble(surface: AirportSurface, purpose, nodes, edges, *, runway_end="", entry_node="", stand="",
-              start_runway="", lineup=None, landing_end="") -> TaxiRoute:
+              start_runway="", lineup=None, landing_end="", lineup_edges=None) -> TaxiRoute:
     """Polyline, events and crossing records for a node/edge path, in one forward pass."""
     def runway_hold(node):
         hold = surface.holds.get(node)
@@ -412,7 +514,7 @@ def _assemble(surface: AirportSurface, purpose, nodes, edges, *, runway_end="", 
         hold = runway_hold(nodes[-1])
         events.append(RouteEvent("holding_point", along, nodes[-1], surface.runway_of_end(runway_end).id,
                                  hold.ref if hold else ""))
-    else:
+    elif purpose == "to_stand":
         events.append(RouteEvent("stand", along, nodes[-1], ref=stand))
     order = {"taxiway": 0, "vacated": 1, "hold_short": 2, "cross_runway": 3, "holding_point": 4, "stand": 5}
     events.sort(key=lambda e: (e.along_nm, order[e.kind]))           # stable: keeps path order on ties
@@ -421,4 +523,4 @@ def _assemble(surface: AirportSurface, purpose, nodes, edges, *, runway_end="", 
         points = [(start.x, start.y)]
     return TaxiRoute(surface.layout_version, purpose, list(nodes), list(edges), points, along, events, crossings,
                      taxiways, runway_end=runway_end, entry_node=entry_node, lineup=list(lineup or []), stand=stand,
-                     start_runway=start_runway, landing_end=landing_end)
+                     start_runway=start_runway, landing_end=landing_end, lineup_edges=list(lineup_edges or []))

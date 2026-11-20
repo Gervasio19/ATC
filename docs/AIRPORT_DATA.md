@@ -5,8 +5,8 @@ statuses mean. Code: `atc/airportdata/` (Qt-free). Tools: `tools/import_osm_airp
 `tools/validate_airports.py`, `tools/plot_airport_layout.py`. Data: `data/airports/<ICAO>.json`.
 Latest report: `docs/reports/2026-11-19-airport-validation.md` (plots in `docs/reports/assets/airport-validation/`).
 
-Status of this component (2026-11-19): import and validation only. The game does not read these files
-yet; rendering and gameplay integration are the next increment.
+Status of this component (2026-11-20): imported, validated, rendered on the radar and used by Tower
+gameplay at the 10 Tower-playable airports (aircraft taxi, hold, cross and occupy runways on these graphs).
 
 ## Pipeline
 
@@ -233,11 +233,12 @@ Performance on this machine (8 cores): a single departure route takes 6–8 ms m
 RJTT and YSSY (p95 ≤ 38 ms, max 64 ms); one all-ends search from a stand takes about 110 ms at EDDF.
 The full coverage test runs in about one minute in parallel.
 
-## Saves (planned with gameplay integration)
+## Saves
 
-New saves will record the `layout_version`. A save whose layout version is no longer shipped is refused
-for Tower with an explanation; aircraft positions are never migrated into a different layout. Schema 13
-saves keep using the original schematic layout, labelled legacy.
+Schema-14 Tower saves record the `layout_version` and store taxi routes as node and edge ids of that
+layout. A save whose layout version is no longer shipped is refused with an explanation; aircraft
+positions are never migrated into a different layout. Schema-13 saves keep using the original schematic
+layout. Routes loaded from a save are re-checked with `safety.check_route`.
 
 ## Open items
 

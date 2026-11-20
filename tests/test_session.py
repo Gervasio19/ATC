@@ -7,7 +7,7 @@ import unittest
 from atc.aviation_data import great_circle_nm
 from atc.config import DENSITIES, SessionConfig, hubs
 from atc.persistence import SaveFormatError, load_session, open_session, save_session
-from atc.session import PositionSession
+from atc.session import PositionSession, tower_layout_status
 from atc.simulation import Simulation
 
 
@@ -122,6 +122,11 @@ class TrafficGenerationTests(unittest.TestCase):
     def test_every_generated_flight_is_plausible_on_all_hubs_and_positions(self):
         for hub in hubs():
             for position in ("tower", "approach", "enroute"):
+                if position == "tower" and not tower_layout_status(hub["icao"])[0]:
+                    # Tower needs a validated airport layout; the classification is not overridden.
+                    with self.assertRaisesRegex(ValueError, "failed validation"):
+                        session(position=position, airport=hub["icao"])
+                    continue
                 sim = session(position=position, airport=hub["icao"], density="high", mode="arcade", seed=9)
                 seen = {}
                 for _ in range(8):
@@ -241,7 +246,10 @@ class PositionScopeTests(unittest.TestCase):
         self.assertEqual(plane.request, "TAKEOFF")
         self.assertIn("ready for departure", sim.communication_log[-1]["text"])
         sim.line_up(plane.callsign)
-        self.assertEqual(sim.runway_occupied_by, plane.callsign)
+        # Occupancy starts when the aircraft physically passes the holding bar, not with the clearance.
+        self.assertIsNone(sim.runway_occupied_by)
+        self.assertTrue(run_until(sim, lambda: sim.runway_occupied_by == plane.callsign, 60))
+        self.assertTrue(run_until(sim, lambda: plane.phase == "LINED UP", 120))
         sim.clear_takeoff(plane.callsign)
         self.assertTrue(run_until(sim, lambda: plane.movement_domain == "AIR"))
         self.assertTrue(run_until(sim, lambda: plane.control == "RELEASED"))

@@ -1,0 +1,994 @@
+{
+  "schema_version": 13,
+  "simulation": {
+    "seed": 3,
+    "simulation_date": "2026-11-16",
+    "game_mode_id": "airport",
+    "difficulty": "Custom",
+    "settings": {
+      "horizontal_separation_nm": 3.0,
+      "vertical_separation_ft": 1000,
+      "prediction_horizon_min": 10.0
+    },
+    "schedule_index": 0,
+    "next_supplemental_seconds": 548,
+    "supplemental_index": 8,
+    "communication_log": [
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "THA898",
+        "text": "THAI 898, Suvarnabhumi Tower, established ILS runway 19, 5 miles.",
+        "category": "initial_contact",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN896",
+        "text": "VIETNAM AIRLINES 896, Suvarnabhumi Tower, stand 1, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "PILOT",
+        "callsign": "THA6196",
+        "text": "THAI 6196, Suvarnabhumi Tower, stand 2, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:00:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "",
+        "text": "Suvarnabhumi Tower: position open. Runway 19 in use, wind 194° / 07 kt.",
+        "category": "system"
+      },
+      {
+        "time": "07:00:22 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN7919",
+        "text": "VIETNAM AIRLINES 7919, Suvarnabhumi Tower, stand 3, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:01:51 LT",
+        "speaker": "PILOT",
+        "callsign": "THA898",
+        "text": "THAI 898, going around, no landing clearance.",
+        "category": "go_around"
+      },
+      {
+        "time": "07:01:51 LT",
+        "speaker": "SYSTEM",
+        "callsign": "THA898",
+        "text": "THA898 went around: no landing clearance (-80)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:01:52 LT",
+        "speaker": "PILOT",
+        "callsign": "MAS351",
+        "text": "MALAYSIAN 351, Suvarnabhumi Tower, stand 4, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN896",
+        "text": "HVN896 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN896",
+        "text": "VIETNAM AIRLINES 896, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "SYSTEM",
+        "callsign": "THA6196",
+        "text": "THA6196 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:30 LT",
+        "speaker": "PILOT",
+        "callsign": "THA6196",
+        "text": "THAI 6196, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:49 LT",
+        "speaker": "ATC",
+        "callsign": "THA898",
+        "text": "THAI 898, contact Bangkok Approach."
+      },
+      {
+        "time": "07:02:50 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN7919",
+        "text": "HVN7919 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:02:50 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN7919",
+        "text": "VIETNAM AIRLINES 7919, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:02:51 LT",
+        "speaker": "PILOT",
+        "callsign": "THA898",
+        "text": "THAI 898, contact Bangkok Approach, good day."
+      },
+      {
+        "time": "07:03:27 LT",
+        "speaker": "PILOT",
+        "callsign": "THA7995",
+        "text": "THAI 7995, Suvarnabhumi Tower, stand 5, request taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:04:20 LT",
+        "speaker": "SYSTEM",
+        "callsign": "MAS351",
+        "text": "MAS351 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:04:20 LT",
+        "speaker": "PILOT",
+        "callsign": "MAS351",
+        "text": "MALAYSIAN 351, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN896",
+        "text": "HVN896 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN896",
+        "text": "VIETNAM AIRLINES 896, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "SYSTEM",
+        "callsign": "THA6196",
+        "text": "THA6196 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:00 LT",
+        "speaker": "PILOT",
+        "callsign": "THA6196",
+        "text": "THAI 6196, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:20 LT",
+        "speaker": "SYSTEM",
+        "callsign": "HVN7919",
+        "text": "HVN7919 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:20 LT",
+        "speaker": "PILOT",
+        "callsign": "HVN7919",
+        "text": "VIETNAM AIRLINES 7919, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:05:55 LT",
+        "speaker": "SYSTEM",
+        "callsign": "THA7995",
+        "text": "THA7995 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:05:55 LT",
+        "speaker": "PILOT",
+        "callsign": "THA7995",
+        "text": "THAI 7995, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      },
+      {
+        "time": "07:06:12 LT",
+        "speaker": "PILOT",
+        "callsign": "THA811",
+        "text": "THAI 811, Suvarnabhumi Tower, established ILS runway 19, 10 miles.",
+        "category": "initial_contact",
+        "action": true
+      },
+      {
+        "time": "07:06:50 LT",
+        "speaker": "SYSTEM",
+        "callsign": "MAS351",
+        "text": "MAS351 is still waiting for a reply (-20)",
+        "category": "penalty"
+      },
+      {
+        "time": "07:06:50 LT",
+        "speaker": "PILOT",
+        "callsign": "MAS351",
+        "text": "MALAYSIAN 351, Suvarnabhumi Tower, still waiting, requests taxi.",
+        "category": "request",
+        "action": true
+      }
+    ],
+    "pending_readbacks": [],
+    "elapsed_seconds": 420,
+    "speed_multiplier": 1,
+    "paused": false,
+    "runway_occupied_by": null,
+    "weather": {
+      "wind": "194° / 07 kt",
+      "visibility": "10 km",
+      "conditions": "VMC"
+    },
+    "weather_preset_id": "fair_b",
+    "active_runways": [
+      "19"
+    ],
+    "pending_runways": null,
+    "aircraft": [
+      {
+        "callsign": "THA898",
+        "airline": "Thai Airways International",
+        "aircraft_type": "A359",
+        "origin": "EKCH",
+        "destination": "VTBS",
+        "x": -3.800660243688206,
+        "y": -14.887477975380024,
+        "heading": 194.32116101522047,
+        "speed": 200.0,
+        "altitude": 3000.0,
+        "assigned_altitude": 3000,
+        "assigned_heading": 194.32116101522047,
+        "phase": "GO AROUND",
+        "arrival": true,
+        "route": "EKCH · VTBS",
+        "airline_icao": "THA",
+        "radiotelephony": "THAI",
+        "registration": "SIM0001",
+        "assigned_speed": 200,
+        "selected": false,
+        "history": [
+          [
+            -3.0448475491268665,
+            -11.926875515773792
+          ],
+          [
+            -3.1135577940869883,
+            -12.196021193919814
+          ],
+          [
+            -3.18226803904711,
+            -12.465166872065835
+          ],
+          [
+            -3.250978284007232,
+            -12.734312550211856
+          ],
+          [
+            -3.3196885289673537,
+            -13.003458228357877
+          ],
+          [
+            -3.3883987739274755,
+            -13.272603906503898
+          ],
+          [
+            -3.4571090188875973,
+            -13.541749584649919
+          ],
+          [
+            -3.525819263847719,
+            -13.81089526279594
+          ],
+          [
+            -3.594529508807841,
+            -14.080040940941961
+          ],
+          [
+            -3.6632397537679626,
+            -14.349186619087982
+          ],
+          [
+            -3.7319499987280844,
+            -14.618332297234003
+          ],
+          [
+            -3.800660243688206,
+            -14.887477975380024
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A350-900",
+        "control": "RELEASED",
+        "unit_from": "Bangkok Approach",
+        "unit_to": "Bangkok Approach",
+        "flow": "ARR",
+        "exit_fix": "",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 0,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "HVN896",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A321",
+        "origin": "VTBS",
+        "destination": "VVNB",
+        "x": 0.8031538461538462,
+        "y": -1.6237692307692309,
+        "heading": 284.2500326978036,
+        "speed": 23.999999999999993,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 284.2500326978036,
+        "phase": "TAXIING",
+        "arrival": false,
+        "route": "VTBS · VVNB",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0002",
+        "assigned_speed": 30,
+        "selected": false,
+        "history": [
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.871,
+            -1.641
+          ],
+          [
+            0.8661538461538463,
+            -1.6397692307692309
+          ],
+          [
+            0.8532307692307693,
+            -1.6364871794871796
+          ],
+          [
+            0.8322307692307693,
+            -1.6311538461538462
+          ],
+          [
+            0.8031538461538462,
+            -1.6237692307692309
+          ]
+        ],
+        "flight_plan": [
+          {
+            "identifier": "TWS1",
+            "x": 0.241,
+            "y": -1.481
+          },
+          {
+            "identifier": "TWY_19",
+            "x": 0.848,
+            "y": 0.898
+          },
+          {
+            "identifier": "HS_19",
+            "x": 0.538,
+            "y": 0.977
+          }
+        ],
+        "route_index": 0,
+        "navigation_mode": "ROUTE",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "HOLD SHORT",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Bangkok Departure",
+        "flow": "DEP",
+        "exit_fix": "32",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "",
+        "request_since": 300,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "M"
+      },
+      {
+        "callsign": "THA6196",
+        "airline": "Thai Airways International",
+        "aircraft_type": "B789",
+        "origin": "VTBS",
+        "destination": "ZSPD",
+        "x": 1.007,
+        "y": -1.109,
+        "heading": 284.32116101522047,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 284.32116101522047,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VTBS · ZSPD",
+        "airline_icao": "THA",
+        "radiotelephony": "THAI",
+        "registration": "SIM0004",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ],
+          [
+            1.007,
+            -1.109
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B787-9",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Bangkok Departure",
+        "flow": "DEP",
+        "exit_fix": "44",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 300,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 0,
+        "wake": "H"
+      },
+      {
+        "callsign": "HVN7919",
+        "airline": "Vietnam Airlines",
+        "aircraft_type": "A321",
+        "origin": "VTBS",
+        "destination": "VVTS",
+        "x": 1.143,
+        "y": -0.576,
+        "heading": 284.32116101522047,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 284.32116101522047,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VTBS · VVTS",
+        "airline_icao": "HVN",
+        "radiotelephony": "VIETNAM AIRLINES",
+        "registration": "SIM0005",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ],
+          [
+            1.143,
+            -0.576
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A321-200",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Bangkok Departure",
+        "flow": "DEP",
+        "exit_fix": "116",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 320,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 20,
+        "wake": "M"
+      },
+      {
+        "callsign": "MAS351",
+        "airline": "Malaysia Airlines",
+        "aircraft_type": "B738",
+        "origin": "VTBS",
+        "destination": "WMKK",
+        "x": 1.279,
+        "y": -0.043,
+        "heading": 284.32116101522047,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 284.32116101522047,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VTBS · WMKK",
+        "airline_icao": "MAS",
+        "radiotelephony": "MALAYSIAN",
+        "registration": "SIM0006",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ],
+          [
+            1.279,
+            -0.043
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B737-800",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Bangkok Departure",
+        "flow": "DEP",
+        "exit_fix": "175",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 410,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 110,
+        "wake": "M"
+      },
+      {
+        "callsign": "THA7995",
+        "airline": "Thai Airways International",
+        "aircraft_type": "B788",
+        "origin": "VTBS",
+        "destination": "YPPH",
+        "x": 1.415,
+        "y": 0.49,
+        "heading": 284.32116101522047,
+        "speed": 0,
+        "altitude": 0,
+        "assigned_altitude": 0,
+        "assigned_heading": 284.32116101522047,
+        "phase": "PARKED",
+        "arrival": false,
+        "route": "VTBS · YPPH",
+        "airline_icao": "THA",
+        "radiotelephony": "THAI",
+        "registration": "SIM0007",
+        "assigned_speed": 0,
+        "selected": false,
+        "history": [
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ],
+          [
+            1.415,
+            0.49
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "SURFACE",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "B787-8",
+        "control": "OWNED",
+        "unit_from": "",
+        "unit_to": "Bangkok Departure",
+        "flow": "DEP",
+        "exit_fix": "163",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "",
+        "established": false,
+        "request": "TAXI",
+        "request_since": 355,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 205,
+        "wake": "H"
+      },
+      {
+        "callsign": "THA811",
+        "airline": "Thai Airways International",
+        "aircraft_type": "A359",
+        "origin": "LTFM",
+        "destination": "VTBS",
+        "x": 1.9984981729950735,
+        "y": 7.828471089279661,
+        "heading": 194.32116101522047,
+        "speed": 180,
+        "altitude": 2241,
+        "assigned_altitude": 2241,
+        "assigned_heading": 194.32116101522047,
+        "phase": "APPROACH",
+        "arrival": true,
+        "route": "LTFM · VTBS",
+        "airline_icao": "THA",
+        "radiotelephony": "THAI",
+        "registration": "SIM0008",
+        "assigned_speed": 180,
+        "selected": false,
+        "history": [
+          [
+            2.555051157172068,
+            10.008551082262432
+          ],
+          [
+            2.4932119367079575,
+            9.766319971931013
+          ],
+          [
+            2.431372716243847,
+            9.524088861599594
+          ],
+          [
+            2.3695334957797365,
+            9.281857751268175
+          ],
+          [
+            2.307694275315626,
+            9.039626640936756
+          ],
+          [
+            2.2458550548515155,
+            8.797395530605337
+          ],
+          [
+            2.184015834387405,
+            8.555164420273918
+          ],
+          [
+            2.1221766139232945,
+            8.3129333099425
+          ],
+          [
+            2.060337393459184,
+            8.07070219961108
+          ],
+          [
+            1.9984981729950735,
+            7.828471089279661
+          ]
+        ],
+        "flight_plan": [],
+        "route_index": 0,
+        "navigation_mode": "VECTOR",
+        "movement_domain": "AIR",
+        "surface_destination_phase": "PARKED",
+        "landing_cleared": false,
+        "surface_runway": "19",
+        "sector_owner": "",
+        "handoff_to": null,
+        "aircraft_variant_id": "A350-900",
+        "control": "OWNED",
+        "unit_from": "Bangkok Approach",
+        "unit_to": "",
+        "flow": "ARR",
+        "exit_fix": "",
+        "exit_altitude": 0,
+        "cruise_altitude": 0,
+        "approach_runway": "19",
+        "established": true,
+        "request": "LANDING",
+        "request_since": 370,
+        "emergency": "",
+        "pending_error": "",
+        "entered_at": 370,
+        "wake": "H"
+      }
+    ],
+    "session": {
+      "config": {
+        "position": "tower",
+        "airport": "VTBS",
+        "mode": "standard",
+        "difficulty": "normal",
+        "density": "medium",
+        "seed": 3,
+        "weather": "fair",
+        "time_of_day": "morning",
+        "duration_min": 0,
+        "simulation_date": null,
+        "overrides": {}
+      },
+      "score": -260,
+      "stats": {
+        "handled": 0,
+        "landings": 0,
+        "departures": 0,
+        "handoffs": 0,
+        "separation_lost": 0,
+        "conflict_warning": 0,
+        "go_around": 1,
+        "late_acceptance": 0,
+        "missed_handoff": 0,
+        "wrong_exit": 0,
+        "spacing": 0,
+        "request_ignored": 9,
+        "readback_missed": 0,
+        "lost_aircraft": 0,
+        "wake": 0,
+        "emergencies_handled": 0
+      },
+      "conflict_state": {},
+      "last_arrival_spawn": 370,
+      "last_departure_spawn": -10000,
+      "last_departure_wake": [
+        "M",
+        -10000
+      ],
+      "emergency_at": 6103,
+      "weather_shift_at": -1,
+      "finished": false
+    }
+  },
+  "view": {
+    "radar_range_nm": 10
+  }
+}

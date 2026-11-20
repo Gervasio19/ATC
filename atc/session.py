@@ -6,12 +6,19 @@ commands apply, how transfers work and how the session is scored.
 """
 from __future__ import annotations
 
+import json
 import math
 import random
+from functools import lru_cache
 
+from atc.airportdata.schema import layout_path
 from atc.config import SessionConfig, profiles
 from atc.navigation import Waypoint, bearing_to
 from atc.simulation import Aircraft, Conflict, Simulation
+from atc.surface.ground import GROUND_PHASES, KT_MS, GroundControl, GroundState, TaxiPerformance
+from atc.surface.routing import TaxiRouter
+from atc.surface.safety import check_route
+from atc.surface.surface import NM_M, SurfaceUnavailable, load_surface
 from atc.traffic import TrafficModel
 from atc.traffic_management import _SPACING_NM, ArrivalSlot
 from atc.world import OCTANT_SPOKEN, OCTANTS, TAXI_SPEED_KT, TMA_RADIUS_NM, build_world, octant_for, unit
@@ -23,16 +30,74 @@ STAT_KEYS = ("handled", "landings", "departures", "handoffs", "separation_lost",
 REQUEST_TEXT = {
     "TAXI": "Requests taxi", "TAKEOFF": "Ready for departure", "LANDING": "Needs landing clearance",
     "TAXI_IN": "Vacated, requests taxi to stand", "CLIMB": "Requests higher", "VECTORS": "Requests approach clearance",
+    "CROSS": "Holding short, requests to cross the runway",
 }
+LAYOUT_MODES = ("real", "schematic")
+CROSSING_CLEARANCE_NM = 0.4
+STAND_CHOICES = 20               # stands offered to ATC after landing: the nearest by taxi route      # a crossing clearance is given when the holding point is this close (or reached)
 
 
 def angle_difference(a: float, b: float) -> float:
     return abs((a - b + 180) % 360 - 180)
 
 
+@lru_cache(maxsize=None)
+def tower_layout_status(icao: str) -> tuple[bool, str, str]:
+    """(Tower playable on the real layout, validation status, reason) from the shipped layout file.
+
+    Reads the importer's classification as it is; nothing here changes it.
+    """
+    path = layout_path(icao)
+    if not path.exists():
+        return False, "missing", f"{icao}: no airport layout is shipped."
+    try:
+        validation = json.loads(path.read_text(encoding="utf-8"))["validation"]
+    except (OSError, ValueError, KeyError) as error:
+        return False, "malformed", f"{icao}: the airport layout cannot be read ({error})."
+    if validation.get("tower_playable"):
+        return True, validation.get("status", ""), ""
+    return False, validation.get("status", ""), (
+        f"Tower is not available at {icao}: its airport layout failed validation "
+        f"({validation.get('status', 'unknown').replace('_', ' ')}). Approach and En-route remain available.")
+
+
+_SURFACES: dict = {}
+
+
+def surface_for(icao: str, world) -> tuple:
+    """Shared, read-only AirportSurface and TaxiRouter per airport (same projection as the radar world)."""
+    key = (icao, round(world.latitude, 9), round(world.longitude, 9))
+    if key not in _SURFACES:
+        surface = load_surface(icao, world.project)
+        _SURFACES[key] = (surface, TaxiRouter(surface), {})
+    return _SURFACES[key]
+
+
+@lru_cache(maxsize=1)
+def taxi_performance() -> TaxiPerformance:
+    return TaxiPerformance.from_profile(profiles()["surface_movement"])
+
+
 class PositionSession(Simulation):
-    def __init__(self, config: SessionConfig) -> None:
+    def __init__(self, config: SessionConfig, layout: str | None = None) -> None:
+        """`layout` is "real" (the AirportSurface: new Tower sessions) or "schematic" (the original
+        constructed layout: Approach and En-route, and Tower sessions restored from schema-13 saves).
+        Left as None it is chosen for a new session; Tower is refused where the layout failed validation."""
         self.config = config
+        if layout is None:
+            layout = "schematic"
+            if config.position == "tower":
+                playable, _, reason = tower_layout_status(config.airport)
+                if not playable:
+                    raise ValueError(reason)
+                layout = "real"
+        if layout not in LAYOUT_MODES:
+            raise ValueError(f"Unknown airport layout mode: {layout}.")
+        if layout == "real" and config.position != "tower":
+            raise ValueError("Real-layout gameplay is available for Tower sessions.")
+        if layout == "real" and not tower_layout_status(config.airport)[0]:
+            raise ValueError(tower_layout_status(config.airport)[2])
+        self.layout_mode = layout
         self.rules = config.rules()
         data = profiles()
         self.profile = data["positions"][config.position]
@@ -70,9 +135,135 @@ class PositionSession(Simulation):
     def _load_airport(self) -> None:
         self.world = build_world(self.airport_database, self.hub)
         self.airport = self.world.airport_dict()
-        self.runway_headings = dict(self.world.headings)
-        self.active_runways = [self.world.runway_ends[0]]
         self.navigation_points = dict(self.world.points)
+        self.surface = self.router = self.ground = None
+        self._taxi_cache: dict = {}
+        if self.layout_mode == "real":
+            try:
+                self.surface, self.router, self._exit_cache = surface_for(self.hub["icao"], self.world)
+            except SurfaceUnavailable as error:
+                raise ValueError(str(error)) from error
+            self.ground = GroundControl(self.surface, self.router, taxi_performance())
+            self.runway_headings = {end: self.surface.end_heading(end) for end in self.surface.runway_ends()}
+            self.active_runways = [self._wind_runway(None)]
+        else:
+            self.runway_headings = dict(self.world.headings)
+            self.active_runways = [self.world.runway_ends[0]]
+
+    # ------------------------------------------------------------------ runway geometry (one source per layout)
+    @property
+    def real_layout(self) -> bool:
+        return self.ground is not None
+
+    @property
+    def radar_surface(self):
+        """The AirportSurface the radar draws (real-layout sessions only)."""
+        return self.surface if self.real_layout else None
+
+    def final_geometry(self, end: str, x: float, y: float) -> tuple[float, float]:
+        return (self.surface if self.real_layout else self.world).final_geometry(end, x, y)
+
+    def final_point(self, end: str, distance_nm: float, offset_nm: float = 0.0) -> tuple[float, float]:
+        return (self.surface if self.real_layout else self.world).final_point(end, distance_nm, offset_nm)
+
+    def threshold_point(self, end: str) -> tuple[float, float]:
+        if self.real_layout:
+            return self.surface.threshold_xy(end)
+        point = self.world.threshold(end)
+        return point.x, point.y
+
+    def runway_length_nm(self, end: str) -> float:
+        return self.surface.runway_of_end(end).length_nm if self.real_layout else self.world.runway_length_nm
+
+    def runway_id(self, end: str) -> str:
+        return self.surface.runway_of_end(end).id if self.real_layout else "RWY"
+
+    def opposite_end(self, end: str) -> str:
+        if self.real_layout:
+            return next(other for other in self.surface.runway_of_end(end).designators if other != end)
+        return self.world.opposite(end)
+
+    def runway_name(self, runway_id: str) -> str:
+        """How a runway is named on the radio: its end in use, else its first designator."""
+        if not self.real_layout:
+            return self.active_runways[0]
+        runway = self.surface.runways[runway_id]
+        return next((end for end in self.active_runways if end in runway.designators), runway.designators[0])
+
+    # ------------------------------------------------------------------ runway in use (real layout)
+    def _wind_runway(self, wind_from_deg: float | None) -> str:
+        """Runway end for the wind, with the existing rule (largest headwind component) over the ends the
+        validated layout can use for both departures and arrivals. Ties (parallel runways) go to the
+        runway the schematic world used, then the longest runway, then the designator."""
+        ends = self.surface.runway_ends()
+        both = [end for end in ends if self.surface.end_capability(end).get("departure")
+                and self.surface.end_capability(end).get("arrival")]
+        candidates = both or ends
+
+        def key(end):
+            # Headwind fraction to two decimals: parallel runways (true headings a few tenths of a degree
+            # apart) tie and the tie-break decides, instead of survey noise.
+            score = 0.0 if wind_from_deg is None else math.cos(math.radians(self.runway_headings[end] - wind_from_deg))
+            return (-round(score, 2), 0 if end in self.world.runway_ends else 1,
+                    -self.surface.runway_of_end(end).length_nm, end)
+        return min(candidates, key=key)
+
+    def _request_weather_runway(self) -> None:
+        if not self.real_layout:
+            super()._request_weather_runway()
+            return
+        best = self._wind_runway(self.weather_state["wind_direction_deg"])
+        if self._active_runway_occupant():
+            self.pending_runways = [best]
+        else:
+            self.active_runways = [best]
+            self.pending_runways = None
+        self._sync_occupancy()
+
+    def _apply_pending_runways(self) -> None:
+        if not self.real_layout:
+            super()._apply_pending_runways()
+            return
+        if self.pending_runways is not None and not self._active_runway_occupant():
+            self.active_runways = self.pending_runways
+            self.pending_runways = None
+        self._sync_occupancy()
+
+    def _active_runway_occupant(self) -> str | None:
+        return self.ground.occupant(self.runway_id(self.active_runways[0])) if self.active_runways else None
+
+    def _sync_occupancy(self) -> None:
+        """`runway_occupied_by` (shown by the interface and saved for compatibility) is the occupant of
+        the runway in use; the per-runway state lives in GroundControl.runway_occupancy."""
+        if self.real_layout:
+            self.runway_occupied_by = self._active_runway_occupant()
+
+    def runway_occupancy(self) -> dict[str, str]:
+        if self.real_layout:
+            return dict(self.ground.runway_occupancy)
+        return {"RWY": self.runway_occupied_by} if self.runway_occupied_by else {}
+
+    def _runway_user(self, runway_id: str, exclude: str = "") -> tuple[str, str] | None:
+        """Who has the runway: ("occupied", callsign) or ("reserved", callsign) by an outstanding
+        crossing, line-up or take-off clearance. Used by every runway clearance check."""
+        occupant = self.ground.occupant(runway_id)
+        if occupant and occupant != exclude:
+            return "occupied", occupant
+        holder = self.ground.cleared_crossing_holder(runway_id, exclude)
+        if holder:
+            return "reserved", holder
+        for plane in self.aircraft:
+            state = self.ground.states.get(plane.callsign)
+            if (plane.callsign != exclude and state and state.route and state.route.purpose == "departure"
+                    and state.clearance in ("lineup", "takeoff") and self.runway_id(state.route.runway_end) == runway_id):
+                return "reserved", plane.callsign
+        return None
+
+    def _runway_user_text(self, runway_id: str, user: tuple[str, str]) -> str:
+        kind, callsign = user
+        if kind == "occupied":
+            return f"Runway occupied by {callsign}."
+        return f"Runway {self.runway_name(runway_id)} is reserved for {callsign}, who holds a clearance onto it."
 
     def _configure_mode(self, game_mode_id: str) -> None:
         if game_mode_id != self.profile["legacy_mode"]:
@@ -116,6 +307,16 @@ class PositionSession(Simulation):
         if self.position == "enroute":
             return self.hub["fir_label"]
         return f"Runway {self.active_runways[0]} in use, wind {self.weather['wind']}."
+
+    def layout_text(self) -> str:
+        """One line on the airport layout in use, for the briefing and the status bar."""
+        if self.real_layout:
+            status = "approximate" if self.surface.approximate else "verified"
+            return (f"Airport layout {self.surface.layout_version} (OpenStreetMap, {status}); "
+                    f"{len(self.surface.runways)} runways, {len(self.surface.operational_stands())} operational stands.")
+        if self.position == "tower":
+            return "Schematic airport layout (legacy session)."
+        return ""
 
     # ------------------------------------------------------------------ messaging and scoring
     def _pilot(self, plane: Aircraft, text: str, category: str = "radio", *, action: bool = False, delay: int = 0) -> None:
@@ -162,6 +363,8 @@ class PositionSession(Simulation):
             return
         for _ in range(seconds * self.speed_multiplier):
             self.elapsed_seconds += self.STEP_SECONDS
+            if self.real_layout:
+                self._ground_step()
             for plane in list(self.aircraft):
                 self._move(plane)
             self._process_readbacks()
@@ -188,6 +391,8 @@ class PositionSession(Simulation):
         if plane.movement_domain == "SURFACE":
             if plane.phase == "TAKEOFF ROLL":
                 self._takeoff_roll(plane)
+            elif self.real_layout:
+                pass                    # moved along its taxi route by _ground_step
             elif plane.phase == "ROLLOUT":
                 self._rollout(plane)
             elif plane.phase == "TAXIING":
@@ -205,17 +410,17 @@ class PositionSession(Simulation):
             return
         self._navigate(plane)
         self._integrate(plane)
-        if plane.phase == "DEPARTURE" and self.runway_occupied_by == plane.callsign:
-            along, _ = self.world.final_geometry(plane.surface_runway, plane.x, plane.y)
-            if plane.altitude >= 300 or -along > self.world.runway_length_nm:
-                self._release_runway()
+        if plane.phase == "DEPARTURE" and self._holds_runway(plane):
+            along, _ = self.final_geometry(plane.surface_runway, plane.x, plane.y)
+            if plane.altitude >= 300 or -along > self.runway_length_nm(plane.surface_runway):
+                self._release_runway(plane)
         self._record_history(plane)
 
     # ------------------------------------------------------------------ approach and runway flying
     def _fly_approach(self, plane: Aircraft) -> None:
         runway = plane.approach_runway
         course = self.runway_headings[runway]
-        along, offset = self.world.final_geometry(runway, plane.x, plane.y)
+        along, offset = self.final_geometry(runway, plane.x, plane.y)
         glide = max(0.0, along * GLIDE_FT_PER_NM)
         variant = self.aircraft_variants.get(plane.aircraft_variant_id, {})
         approach_speed = variant.get("approach_speed_kt", 140)
@@ -243,11 +448,18 @@ class PositionSession(Simulation):
         if plane.control != "OWNED":
             return
         if along <= 0.45:
-            blocked = self.runway_occupied_by not in (None, plane.callsign)
+            if self.real_layout:
+                blocked = self._runway_user(self.runway_id(runway), plane.callsign) is not None
+            else:
+                blocked = self.runway_occupied_by not in (None, plane.callsign)
             if not plane.landing_cleared or blocked:
                 reason = "runway occupied" if blocked else "no landing clearance"
                 self._go_around(plane, reason, penalise=True)
                 return
+        if along <= 0.06 and self.real_layout:
+            if not self._touchdown(plane, runway, along):
+                self._go_around(plane, "no usable runway exit", penalise=False)
+            return
         if along <= 0.06:
             threshold = self.world.threshold(runway)
             plane.x, plane.y, plane.altitude = threshold.x, threshold.y, 0
@@ -297,6 +509,169 @@ class PositionSession(Simulation):
             plane.assigned_altitude, plane.assigned_speed = 5000, 220
             plane.assigned_heading = self.runway_headings[plane.surface_runway]
 
+    # ------------------------------------------------------------------ real layout: landing and exits
+    def _wingspan(self, plane: Aircraft) -> float:
+        return float(self.aircraft_variants.get(plane.aircraft_variant_id, {}).get("wingspan_m", 80.0))
+
+    def _category(self, plane: Aircraft) -> str:
+        return self.aircraft_variants.get(plane.aircraft_variant_id, {}).get("category", "")
+
+    def _ordered_exits(self, end: str, touchdown_m: float, speed_kt: float) -> list:
+        """Exits for a landing on `end`: those the aircraft reaches at the nominal rollout deceleration
+        first (nearest first), then nearer ones from the farthest back (harder braking)."""
+        perf = self.ground.perf
+        decel = perf.rollout_decel_kt_s * KT_MS
+        v0, ve = speed_kt * KT_MS, perf.speed_kt["runway_exit"] * KT_MS
+        need = touchdown_m + max(0.0, v0 * v0 - ve * ve) / (2 * decel)
+        exits = [access for access in self.surface.exits(end) if access.along_m[end] > touchdown_m + 50]
+        far = [access for access in exits if access.along_m[end] >= need]
+        near = [access for access in exits if access.along_m[end] < need][::-1]
+        return far + near
+
+    def _exit_available(self, end: str) -> bool:
+        """At least one exit of this landing direction leads off the runway past its holding point."""
+        if end not in self._exit_cache:
+            self._exit_cache[end] = any(self.router.vacate_route(access.node, end) is not None
+                                        for access in self.surface.exits(end))
+        return self._exit_cache[end]
+
+    def _exit_plan(self, plane: Aircraft, end: str, touchdown_m: float):
+        """Route off the runway: to the nearest compatible free stand (proposed, not yet assigned) through
+        the first suitable exit, or, when no compatible stand can be reached, just past the vacating
+        holding point. Incompatible stands are never proposed."""
+        compatible, _ = self.ground.stand_options(self._wingspan(plane), exclude=plane.callsign)
+        exits = self._ordered_exits(end, touchdown_m, plane.speed)
+        # Prefer an exit whose way off the runway is not blocked by other traffic, so the arrival can
+        # always clear the runway; if every exit is blocked, the first usable one is taken and ATC must act.
+        first = None
+        if compatible:
+            for access in exits:
+                routes = self.router.stand_routes(access.node, end, stands=compatible, nearest=1)
+                if routes:
+                    route = min(routes.values(), key=lambda item: (round(item.length_nm, 9), item.stand))
+                    if not self._exit_blocked(plane, route, end):
+                        return route
+                    first = first or route
+        if first is not None:
+            return first
+        for access in exits:
+            route = self.router.vacate_route(access.node, end)
+            if route is not None:
+                if not self._exit_blocked(plane, route, end):
+                    return route
+                first = first or route
+        return first
+
+    def _exit_blocked(self, plane: Aircraft, route, end: str) -> bool:
+        info = self.ground._build(route, end)
+        if info.vacate_s is None:
+            return False
+        perf = self.ground.perf
+        upto = min(info.path.length, info.vacate_s + perf.vacate_stop_m / NM_M)
+        reach = max(perf.on_path_m, perf.separation_m) / NM_M
+        others = [other for other in self.aircraft if other is not plane and other.movement_domain == "SURFACE"
+                  and other.phase not in ("PARKED", "AT GATE")]
+        s = info.prefix
+        while s <= upto + 1e-12 and others:
+            x, y = info.path.point_at(s)
+            if any(math.hypot(other.x - x, other.y - y) < reach for other in others):
+                return True
+            s += 10.0 / NM_M
+        return False
+
+    def _touchdown(self, plane: Aircraft, runway: str, along: float) -> bool:
+        runway_id = self.runway_id(runway)
+        if self.ground.occupant(runway_id) not in (None, plane.callsign):
+            return False
+        touchdown_nm = max(0.0, -along)
+        route = self._exit_plan(plane, runway, touchdown_nm * NM_M)
+        if route is None:
+            return False
+        course = self.runway_headings[runway]
+        self.ground.assign(plane.callsign, route, progress=touchdown_nm, rollout_end=runway, clearance="")
+        state = self.ground.states[plane.callsign]
+        state.stand, state.stand_assigned = route.stand, False
+        plane.x, plane.y = self.ground.position(plane.callsign)
+        plane.altitude, plane.heading, plane.assigned_heading = 0, course, course
+        plane.movement_domain, plane.phase = "SURFACE", "ROLLOUT"
+        plane.navigation_mode, plane.flight_plan, plane.route_index = "VECTOR", [], 0
+        plane.landing_cleared = False
+        plane.surface_runway, plane.approach_runway, plane.established = runway, "", False
+        plane.assigned_altitude = 0
+        self.ground.occupy(runway_id, plane.callsign)
+        self._sync_occupancy()
+        return True
+
+    def _taxi_cap(self, plane: Aircraft, kind: str) -> float:
+        return self.ground.perf.base_speed(kind, self._category(plane))
+
+    def _ground_step(self) -> None:
+        for kind, callsign, value in self.ground.step(self.aircraft, self._taxi_cap):
+            plane = self.get(callsign)
+            if plane is None:
+                continue
+            if kind == "vacated":
+                self._apply_pending_runways()
+                if plane.phase == "ROLLOUT":
+                    state = self.ground.states[callsign]
+                    plane.phase = "TAXIING" if state.stand_assigned else "VACATED"
+                    plane.request, plane.request_since = "TAXI_IN", self.elapsed_seconds
+                    self._handled(plane, "landings")
+                    self._pilot(plane, f"runway {self.runway_name(value)} vacated, request taxi to stand.", "request",
+                                action=True)
+                    if state.route.purpose == "vacate":
+                        self._system(f"{callsign}: no compatible free stand could be reached from its exit; "
+                                     "it waits clear of the runway.", "system", callsign)
+            elif kind == "enter_runway":
+                self._sync_occupancy()
+            elif kind == "path_end":
+                state = self.ground.states.get(callsign)
+                if value == "departure" and state and state.clearance == "takeoff":
+                    self._begin_takeoff_roll(plane)
+            elif kind == "stopped":
+                self._ground_stopped(plane, value)
+        self._sync_occupancy()
+
+    def _ground_stopped(self, plane: Aircraft, reason: str) -> None:
+        state = self.ground.states[plane.callsign]
+        if reason == "holding_point":
+            plane.phase, plane.request_since = "HOLD SHORT", self.elapsed_seconds
+            plane.request = "TAKEOFF"
+            self._pilot(plane, f"holding short runway {plane.surface_runway}, ready for departure.", "request", action=True)
+        elif reason == "end" and state.route.purpose == "departure":
+            plane.phase = "LINED UP"
+        elif reason == "stand":
+            plane.phase, plane.request, plane.request_since = "AT GATE", "", self.elapsed_seconds
+        elif reason.startswith("crossing:"):
+            runway = reason.split(":", 1)[1]
+            plane.request, plane.request_since = "CROSS", self.elapsed_seconds
+            self._pilot(plane, f"holding short runway {self.runway_name(runway)}, request crossing.", "request",
+                        action=True)
+        elif reason.startswith(("traffic:", "intersection:")):
+            other = reason.split(":", 1)[1]
+            where = "at the intersection " if reason.startswith("intersection:") else ""
+            self._system(f"{plane.callsign} holding position {where}for traffic {other}.", "system", plane.callsign)
+        elif reason.startswith("runway_occupied:"):
+            runway = reason.split(":", 1)[1]
+            self._system(f"{plane.callsign} holding short: runway {self.runway_name(runway)} is occupied by "
+                         f"{self.ground.occupant(runway)}.", "system", plane.callsign)
+
+    def _begin_takeoff_roll(self, plane: Aircraft) -> None:
+        runway = plane.surface_runway
+        course = self.runway_headings[runway]
+        plane.phase, plane.request = "TAKEOFF ROLL", ""
+        plane.heading = plane.assigned_heading = course
+        plane.navigation_mode, plane.flight_plan, plane.route_index = "VECTOR", [], 0
+        if self.ground.occupant(self.runway_id(runway)) != plane.callsign:
+            self.ground.occupy(self.runway_id(runway), plane.callsign)
+        self.ground.forget(plane.callsign)
+        self._sync_occupancy()
+
+    def _holds_runway(self, plane: Aircraft) -> bool:
+        if self.real_layout:
+            return self.ground.occupant(self.runway_id(plane.surface_runway)) == plane.callsign
+        return self.runway_occupied_by == plane.callsign
+
     def _taxi_complete(self, plane: Aircraft) -> None:
         plane.speed, plane.assigned_speed = 0, 0
         plane.phase = plane.surface_destination_phase
@@ -305,14 +680,19 @@ class PositionSession(Simulation):
             plane.request = "TAKEOFF"
             self._pilot(plane, f"holding short runway {plane.surface_runway}, ready for departure.", "request", action=True)
 
-    def _release_runway(self) -> None:
-        self.runway_occupied_by = None
+    def _release_runway(self, plane: Aircraft | None = None) -> None:
+        if self.real_layout:
+            if plane is not None:
+                self.ground.release_all(plane.callsign)
+        else:
+            self.runway_occupied_by = None
         self._apply_pending_runways()
 
     def _on_short_final(self, runway: str, within_nm: float) -> Aircraft | None:
+        ends = self.surface.runway_of_end(runway).designators if self.real_layout else (runway,)
         for plane in self.aircraft:
-            if plane.movement_domain == "AIR" and plane.established and plane.approach_runway == runway:
-                along, _ = self.world.final_geometry(runway, plane.x, plane.y)
+            if plane.movement_domain == "AIR" and plane.established and plane.approach_runway in ends:
+                along, _ = self.final_geometry(plane.approach_runway, plane.x, plane.y)
                 if along <= within_nm:
                     return plane
         return None
@@ -353,7 +733,7 @@ class PositionSession(Simulation):
             if self.position == "approach":
                 if plane.flow == "ARR":
                     if plane.established:
-                        along, _ = self.world.final_geometry(plane.approach_runway, plane.x, plane.y)
+                        along, _ = self.final_geometry(plane.approach_runway, plane.x, plane.y)
                         if along <= 8:
                             self._check_spacing(plane, along)
                             self._transfer(plane, self.hub["tower_name"], kind="handoffs")
@@ -441,7 +821,7 @@ class PositionSession(Simulation):
         for other in self.aircraft:
             if other is plane or other.approach_runway != plane.approach_runway or not other.established:
                 continue
-            other_along, _ = self.world.final_geometry(other.approach_runway, other.x, other.y)
+            other_along, _ = self.final_geometry(other.approach_runway, other.x, other.y)
             if other_along < along and (ahead is None or other_along > ahead[1]):
                 ahead = (other, other_along)
         if ahead is None:
@@ -697,6 +1077,9 @@ class PositionSession(Simulation):
 
     # --- tower
     def _free_stand(self) -> str | None:
+        if self.real_layout:
+            compatible, unknown = self.ground.stand_options(0.0)
+            return (compatible or unknown or [None])[0]
         for stand in self.world.stands:
             point = self.navigation_points[stand]
             if all(math.hypot(plane.x - point.x, plane.y - point.y) > 0.15 for plane in self.aircraft):
@@ -708,10 +1091,12 @@ class PositionSession(Simulation):
         distance = 9.5 if prefill is None else 4.0 + prefill * 6.0
         for other in self.aircraft:
             if other.established and other.approach_runway == runway:
-                along, _ = self.world.final_geometry(runway, other.x, other.y)
+                along, _ = self.final_geometry(runway, other.x, other.y)
                 if abs(along - distance) < 4.0:
                     return None
-        x, y = self.world.final_point(runway, distance)
+        if self.real_layout and not self._exit_available(runway):
+            return None
+        x, y = self.final_point(runway, distance)
         plane = self._aircraft(rng, option, variant, x=x, y=y, heading=self.runway_headings[runway], speed=180,
                                altitude=int(distance * GLIDE_FT_PER_NM), assigned_altitude=int(distance * GLIDE_FT_PER_NM),
                                phase="APPROACH", arrival=True, flow="ARR", approach_runway=runway, established=True,
@@ -722,7 +1107,46 @@ class PositionSession(Simulation):
                     "initial_contact", action=True, delay=0 if prefill is not None else 2)
         return plane
 
+    def stand_label(self, stand_id: str) -> str:
+        stand = self.surface.stands[stand_id]
+        name = stand.ref or f"unnamed {stand.id.rsplit('-', 1)[-1][-6:]}"
+        return f"{name} (gate {stand.gate})" if stand.gate else name
+
+    def _parked_heading(self, stand_id: str) -> float | None:
+        stand = self.surface.stands[stand_id]
+        for edge_id in self.surface.adjacency.get(stand.node, ()):
+            if self.surface.edges[edge_id].kind == "stand":
+                return self.router.arrival_heading(edge_id, stand.node)
+        return None
+
+    def _spawn_tower_departure_real(self, rng, option, variant, prefill) -> Aircraft | None:
+        """Departure parked at a free stand compatible with its wingspan, with a taxi route to the runway."""
+        compatible, _ = self.ground.stand_options(float(variant.get("wingspan_m", 80.0)))
+        if not compatible:
+            return None
+        order = sorted(compatible)
+        rng.shuffle(order)
+        runway = self.active_runways[0]
+        stand_id = next((stand for stand in order[:8] if self.router.to_departure(stand, runway) is not None), None)
+        if stand_id is None:
+            return None
+        node = self.surface.nodes[self.surface.stands[stand_id].node]
+        heading = self._parked_heading(stand_id)
+        if heading is None:
+            heading = (self.runway_headings[runway] + 270) % 360
+        plane = self._aircraft(rng, option, variant, x=node.x, y=node.y, heading=heading, speed=0,
+                               altitude=0, assigned_altitude=0, phase="PARKED", arrival=False, flow="DEP",
+                               movement_domain="SURFACE", assigned_speed=0, request="TAXI",
+                               request_since=self.elapsed_seconds, exit_fix=str(round(option.bearing) % 360),
+                               unit_to=self.hub["departure_name"])
+        self.ground.states[plane.callsign] = GroundState(stand=stand_id)
+        self._pilot(plane, f"{self.station_name}, stand {self.stand_label(stand_id)}, request taxi.", "request",
+                    action=True, delay=0 if prefill is not None else 2)
+        return plane
+
     def _spawn_tower_departure(self, rng, option, variant, prefill) -> Aircraft | None:
+        if self.real_layout:
+            return self._spawn_tower_departure_real(rng, option, variant, prefill)
         stand = self._free_stand()
         if stand is None:
             return None
@@ -769,7 +1193,7 @@ class PositionSession(Simulation):
         gate = self.world.gate(option.bearing)
         cruise = self._cruise_level(option.bearing, variant, option.distance_nm, rng)
         if prefill is None:
-            x, y = self.world.final_point(runway, -(self.world.runway_length_nm + 1.0))
+            x, y = self.final_point(runway, -(self.runway_length_nm(runway) + 1.0))
             altitude, assigned, heading, speed = 1500, 5000, course, 190
         else:
             distance = 8.0 + prefill * 22.0
@@ -890,7 +1314,12 @@ class PositionSession(Simulation):
         if plane in self.aircraft:
             self.aircraft.remove(plane)
         self.pending_readbacks = [item for item in self.pending_readbacks if item["callsign"] != plane.callsign]
-        if self.runway_occupied_by == plane.callsign:
+        if self.real_layout:
+            released = self.ground.release_all(plane.callsign)
+            self.ground.forget(plane.callsign)
+            if released:
+                self._apply_pending_runways()
+        elif self.runway_occupied_by == plane.callsign:
             self._release_runway()
 
     def _cleanup(self) -> None:
@@ -1105,7 +1534,233 @@ class PositionSession(Simulation):
         return min(self.world.stands, key=lambda name: math.hypot(plane.x - self.navigation_points[name].x,
                                                                     plane.y - self.navigation_points[name].y))
 
+    # --- real-layout taxi instructions
+    def _route_candidates(self, plane: Aircraft, stands: list[str]) -> dict:
+        """Routes from where the aircraft can start a new route to each of `stands` (cached per position)."""
+        state = self.ground.states.get(plane.callsign)
+        if state is None:
+            return {}
+        if state.route is None:
+            return {}
+        starts = self.ground.reroute_start(plane.callsign, allow_turnaround=plane.speed == 0)
+        key = (plane.callsign, id(state.route), round(state.progress_nm, 7), plane.speed == 0, tuple(stands))
+        if key in self._taxi_cache:
+            return self._taxi_cache[key]
+        found = {}
+        avoid = self.ground.edges_in_use(plane.callsign)
+        # First around the edges where other aircraft stand, then (for stands still unreached) through them.
+        for blocked in (avoid, frozenset()):
+            for index, (node, heading, prefix_nodes, prefix_edges, progress) in enumerate(starts):
+                wanted = [s for s in stands if s not in found]
+                if not wanted:
+                    break
+                if blocked and index == 0 and set(prefix_edges) & blocked:
+                    continue
+                for stand, route in self.router.stands_from(node, heading, wanted, nearest=STAND_CHOICES,
+                                                            avoid=blocked).items():
+                    joined = self.router.join(prefix_nodes, prefix_edges, route)
+                    if not check_route(self.surface, joined):
+                        found[stand] = (joined, progress)
+        if len(self._taxi_cache) > 64:
+            self._taxi_cache.clear()
+        self._taxi_cache[key] = found
+        return found
+
+    def _stand_choices(self, plane: Aircraft) -> list[str]:
+        """Stand options for an arrival: the proposed stand first, then reachable compatible free stands by
+        taxi distance, then reachable stands whose size is unknown. Incompatible stands are never offered."""
+        state = self.ground.states[plane.callsign]
+        compatible, unknown = self.ground.stand_options(self._wingspan(plane), exclude=plane.callsign)
+        options = []
+        if state.stand and state.route and state.route.purpose == "to_stand" and state.stand in compatible + unknown:
+            options.append(f"STAND:{state.stand}")
+        reachable = self._route_candidates(plane, [s for s in compatible + unknown if s != state.stand])
+        ranked = sorted(reachable, key=lambda stand: (stand in unknown, round(reachable[stand][0].length_nm, 9), stand))
+        options += [f"STAND:{stand}" for stand in ranked if stand in compatible][:15]
+        options += [f"STAND:{stand}" for stand in ranked if stand in unknown][:5]
+        return options
+
+    def _departure_ends(self) -> list[str]:
+        ends = [end for end in self.surface.runway_ends() if self.surface.end_capability(end).get("departure")]
+        return sorted(ends, key=lambda end: (end not in self.active_runways, end))
+
+    def _taxi_options_real(self, plane: Aircraft) -> list[str]:
+        state = self.ground.states.get(plane.callsign)
+        if state is None or plane.movement_domain != "SURFACE":
+            return []
+        if plane.flow == "DEP":
+            if plane.phase in ("PARKED", "TAXIING") or (plane.phase == "HOLD SHORT"):
+                return [f"RWY:{end}" for end in self._departure_ends()]
+            return []
+        if plane.phase in ("VACATED", "TAXIING"):
+            return self._stand_choices(plane)
+        return []
+
+    def taxi_option_label(self, option: str) -> str:
+        kind, _, target = option.partition(":")
+        if kind == "RWY":
+            return f"Runway {target}" + (" (in use)" if target in self.active_runways else "")
+        if kind == "STAND" and self.real_layout:
+            stand = self.surface.stands[target]
+            size = stand.size.max_wingspan_m
+            note = " · size unknown" if size is None else ""
+            return f"Stand {self.stand_label(target)}{note}"
+        return option
+
+    def _issue_taxi_real(self, plane: Aircraft, option: str | None) -> str:
+        options = self._taxi_options_real(plane)
+        if not options:
+            raise ValueError(f"{plane.callsign} is not waiting for a taxi clearance.")
+        option = option or options[0]
+        if option not in options:
+            raise ValueError(f"{self.taxi_option_label(option)} is not available for {plane.callsign}.")
+        kind, _, target = option.partition(":")
+        state = self.ground.states[plane.callsign]
+        if kind == "RWY" and plane.phase == "PARKED":
+            route = self.router.to_departure(state.stand, target)
+            if route is None:
+                raise ValueError(f"No valid taxi route from stand {self.stand_label(state.stand)} to runway {target}.")
+            progress = 0.0
+        elif kind == "RWY":
+            route, progress = self._reroute_departure(plane, target)
+        elif target == state.stand and state.route and state.route.purpose == "to_stand" and not state.stand_assigned:
+            route, progress = state.route, state.progress_nm          # the proposed stand: keep the route
+        else:
+            found = self._route_candidates(plane, [target]).get(target)
+            if found is None:
+                raise ValueError(f"No valid taxi route from here to stand {self.stand_label(target)}.")
+            route, progress = found
+        if route is not state.route:
+            stand, assigned = state.stand, state.stand_assigned
+            self.ground.assign(plane.callsign, route, progress=progress)          # a new route has no rollout part
+            state = self.ground.states[plane.callsign]
+            state.stand, state.stand_assigned = stand, assigned
+        state.clearance, state.atc_hold, state.crossings = "taxi", False, []
+        plane.request, plane.pending_error = "", ""
+        plane.navigation_mode = "VECTOR"
+        if kind == "RWY":
+            plane.surface_runway, plane.phase = target, "TAXIING"
+            crossings = [self.runway_name(item[0]) for item in route.crossings]
+            hold = "".join(f", hold short runway {name}" for name in crossings)
+            via = f" via {route.phrase}" if route.phrase else ""
+            return f"{plane.spoken_callsign}, taxi to holding point runway {target}{via}{hold}."
+        state.stand, state.stand_assigned = target, True
+        plane.phase = "TAXIING"
+        route_now = self.ground.states[plane.callsign].route
+        crossings = [self.runway_name(item[0]) for item in route_now.crossings]
+        hold = "".join(f", hold short runway {name}" for name in crossings)
+        via = f" via {route_now.phrase}" if route_now.phrase else ""
+        return f"{plane.spoken_callsign}, taxi to stand {self.stand_label(target)}{via}{hold}."
+
+    def _reroute_departure(self, plane: Aircraft, runway_end: str):
+        starts = self.ground.reroute_start(plane.callsign, allow_turnaround=plane.speed == 0)
+        if not starts:
+            raise ValueError(f"{plane.callsign} cannot be re-routed while on or entering a runway.")
+        avoid = self.ground.edges_in_use(plane.callsign)
+        # Prefer a route around the edges where other aircraft are (this is how a controller resolves a
+        # head-on meeting), forward first, then turning round; then the plain shortest route.
+        for blocked in (avoid, frozenset()):
+            for index, (node, heading, prefix_nodes, prefix_edges, progress) in enumerate(starts):
+                if blocked and index == 0 and set(prefix_edges) & blocked:
+                    continue                 # carrying on along an edge another aircraft is on
+                route = self.router.departure_from(node, heading, runway_end, avoid=blocked)
+                if route is None:
+                    continue
+                joined = self.router.join(prefix_nodes, prefix_edges, route)
+                if not check_route(self.surface, joined):
+                    return joined, progress
+        raise ValueError(f"No valid taxi route from {plane.callsign}'s position to runway {runway_end}.")
+
+    def clear_crossing(self, callsign: str) -> str:
+        plane = self._owned(callsign)
+        if not self.real_layout or plane.movement_domain != "SURFACE" or plane.phase != "TAXIING":
+            raise ValueError("Crossing clearances apply to taxiing aircraft on the airport layout.")
+        upcoming = self.ground.upcoming_crossing(callsign, CROSSING_CLEARANCE_NM)
+        if upcoming is None:
+            raise ValueError(f"{callsign} has no runway crossing close ahead.")
+        runway = upcoming[0]
+        user = self._runway_user(runway, callsign)
+        if user is not None:
+            raise ValueError(self._runway_user_text(runway, user))
+        for end in self.surface.runways[runway].designators:
+            traffic = self._on_short_final(end, 2.5)
+            if traffic is not None:
+                raise ValueError(f"Cannot clear the crossing: {traffic.callsign} is on short final runway {end}.")
+        self.ground.states[callsign].crossings.append(runway)
+        self._resolve(plane, "CROSS")
+        return f"{plane.spoken_callsign}, cross runway {self.runway_name(runway)}."
+
+    def hold_position(self, callsign: str) -> str:
+        plane = self._owned(callsign)
+        state = self.ground.states.get(callsign) if self.real_layout else None
+        if state is None or plane.phase not in ("TAXIING", "VACATED") or state.atc_hold:
+            raise ValueError("Hold position applies to an aircraft taxiing on the airport layout.")
+        state.atc_hold = True
+        state.atc_hold_nm = state.progress_nm + self.ground.perf.braking_nm(plane.speed)
+        return f"{plane.spoken_callsign}, hold position."
+
+    def continue_taxi(self, callsign: str) -> str:
+        plane = self._owned(callsign)
+        state = self.ground.states.get(callsign) if self.real_layout else None
+        if state is None or not state.atc_hold:
+            raise ValueError(f"{callsign} is not holding position on your instruction.")
+        state.atc_hold = False
+        return f"{plane.spoken_callsign}, continue taxi."
+
+    def ground_status(self, plane: Aircraft) -> str:
+        """What the aircraft is doing on the surface, for the selected-aircraft panel."""
+        if not self.real_layout or plane.movement_domain != "SURFACE":
+            return ""
+        state = self.ground.states.get(plane.callsign)
+        if state is None:
+            return ""
+        parts = []
+        if state.stand:
+            stand = self.stand_label(state.stand)
+            if plane.phase in ("PARKED", "AT GATE"):
+                parts.append(f"Stand {stand}")
+            else:
+                parts.append(f"Stand {stand} {'assigned' if state.stand_assigned else 'proposed'}")
+        if state.route and plane.flow == "DEP":
+            parts.append(f"Runway {state.route.runway_end}" + (f" via {state.route.phrase}" if state.route.phrase else ""))
+        if state.crossings:
+            parts.append("cleared to cross " + ", ".join(self.runway_name(r) for r in state.crossings))
+        reason = state.hold_reason
+        text = {"atc": "holding position (ATC)", "awaiting_taxi": "waiting for taxi clearance"}.get(reason, "")
+        if reason.startswith("crossing:"):
+            text = f"holding short runway {self.runway_name(reason.split(':', 1)[1])}"
+        elif reason.startswith("traffic:"):
+            text = f"holding for traffic {reason.split(':', 1)[1]}"
+        elif reason.startswith("intersection:"):
+            text = f"holding at intersection for {reason.split(':', 1)[1]}"
+        elif reason.startswith("runway_occupied:"):
+            text = f"holding: runway {self.runway_name(reason.split(':', 1)[1])} occupied"
+        elif state.atc_hold:
+            text = "holding position (ATC)"
+        if text:
+            parts.append(text)
+        return " · ".join(parts)
+
+    def ground_route(self, plane: Aircraft) -> tuple[list, list]:
+        """Points of the remaining taxi path: (within the clearance limit, beyond it), for the radar."""
+        if not self.real_layout:
+            return [], []
+        state, info = self.ground.states.get(plane.callsign), self.ground.info(plane.callsign)
+        if state is None or info is None:
+            return [], []
+        limit, _ = self.ground.limit(plane, state, info)
+        path = info.path
+
+        def section(a, b):
+            if b <= a:
+                return []
+            inner = [point for point, s in zip(path.points, path.cum) if a < s < b]
+            return [path.point_at(a), *inner, path.point_at(b)]
+        return section(state.progress_nm, limit), section(limit, path.length)
+
     def taxi_options(self, plane: Aircraft) -> list[str]:
+        if self.real_layout:
+            return self._taxi_options_real(plane)
         runway = self.active_runways[0]
         if plane.phase == "PARKED":
             return [f"{self._nearest_stand(plane)}_TO_HS_{runway}"]
@@ -1118,6 +1773,8 @@ class PositionSession(Simulation):
 
     def issue_taxi(self, callsign: str, route_id: str | None = None) -> str:
         plane = self._owned(callsign)
+        if self.real_layout:
+            return self._issue_taxi_real(plane, route_id)
         options = self.taxi_options(plane) if self.position == "tower" else []
         if not options:
             raise ValueError(f"{plane.callsign} is not waiting for a taxi clearance.")
@@ -1144,7 +1801,11 @@ class PositionSession(Simulation):
         runway = plane.surface_runway
         if runway not in self.active_runways:
             raise ValueError(f"Runway {runway} is no longer in use. Re-taxi {plane.callsign} to runway {self.active_runways[0]}.")
-        if self.runway_occupied_by not in (None, plane.callsign):
+        if self.real_layout:
+            user = self._runway_user(self.runway_id(runway), plane.callsign)
+            if user is not None:
+                raise ValueError(self._runway_user_text(self.runway_id(runway), user))
+        elif self.runway_occupied_by not in (None, plane.callsign):
             raise ValueError(f"Runway occupied by {self.runway_occupied_by}.")
         if plane.phase != "LINED UP":
             traffic = self._on_short_final(runway, 2.5)
@@ -1157,6 +1818,11 @@ class PositionSession(Simulation):
         if self.position != "tower" or plane.phase != "HOLD SHORT":
             raise ValueError("Line-up requires an aircraft holding short of the runway.")
         runway = self._runway_checks(plane, "line up")
+        if self.real_layout:
+            # Occupancy starts when the aircraft physically passes the holding bar (GroundControl).
+            self.ground.states[callsign].clearance = "lineup"
+            plane.phase, plane.request = "LINING UP", ""
+            return f"{plane.spoken_callsign}, runway {runway}, line up and wait."
         threshold = self.world.threshold(runway)
         plane.x, plane.y, plane.heading = threshold.x, threshold.y, self.runway_headings[runway]
         plane.assigned_heading, plane.phase, plane.request = plane.heading, "LINED UP", ""
@@ -1165,14 +1831,25 @@ class PositionSession(Simulation):
 
     def clear_takeoff(self, callsign: str) -> str:
         plane = self._owned(callsign)
-        if self.position != "tower" or plane.phase not in ("HOLD SHORT", "LINED UP"):
+        allowed = ("HOLD SHORT", "LINED UP", "LINING UP") if self.real_layout else ("HOLD SHORT", "LINED UP")
+        if self.position != "tower" or plane.phase not in allowed:
             raise ValueError("Take-off clearance requires an aircraft holding short or lined up.")
+        if plane.phase == "LINING UP" and self.ground.states[callsign].clearance == "takeoff":
+            raise ValueError(f"{callsign} is already cleared for take-off.")
         runway = self._runway_checks(plane, "clear for take-off")
         if self.rules["wake_rules"]:
             lead_wake, lead_time = self.last_departure_wake
             if lead_wake in ("H", "J") and plane.wake not in ("H", "J") and self.elapsed_seconds - lead_time < 120:
                 self._award("wake", plane.callsign,
                             f"{plane.callsign} cleared for take-off less than 2 minutes behind a heavy departure")
+        if self.real_layout:
+            self.last_departure_wake = [plane.wake, self.elapsed_seconds]
+            if plane.phase == "LINED UP":
+                self._begin_takeoff_roll(plane)
+            else:
+                self.ground.states[callsign].clearance = "takeoff"
+                plane.phase, plane.request = "LINING UP", ""
+            return f"{plane.spoken_callsign}, wind {self.wind_phrase()}, runway {runway}, cleared for take-off."
         threshold = self.world.threshold(runway)
         plane.x, plane.y, plane.heading = threshold.x, threshold.y, self.runway_headings[runway]
         plane.assigned_heading, plane.phase, plane.request = plane.heading, "TAKEOFF ROLL", ""
@@ -1187,8 +1864,14 @@ class PositionSession(Simulation):
             raise ValueError("Landing clearance requires an arrival established on final.")
         if plane.landing_cleared:
             raise ValueError(f"{callsign} is already cleared to land.")
-        along, _ = self.world.final_geometry(plane.approach_runway, plane.x, plane.y)
-        if self.runway_occupied_by not in (None, plane.callsign) and along < 2.0:
+        along, _ = self.final_geometry(plane.approach_runway, plane.x, plane.y)
+        if self.real_layout:
+            if not self._exit_available(plane.approach_runway):
+                raise ValueError(f"Runway {plane.approach_runway} has no usable exit on this airport layout.")
+            user = self._runway_user(self.runway_id(plane.approach_runway), plane.callsign)
+            if user is not None and along < 2.0:
+                raise ValueError(self._runway_user_text(self.runway_id(plane.approach_runway), user))
+        elif self.runway_occupied_by not in (None, plane.callsign) and along < 2.0:
             raise ValueError(f"Runway occupied by {self.runway_occupied_by}.")
         plane.landing_cleared, plane.phase, plane.request = True, "FINAL", ""
         return f"{plane.spoken_callsign}, wind {self.wind_phrase()}, runway {plane.approach_runway}, cleared to land."
@@ -1211,6 +1894,24 @@ class PositionSession(Simulation):
         if plane.control != "OWNED":
             return []
         commands: list[str] = []
+        if self.position == "tower" and self.real_layout and plane.movement_domain == "SURFACE":
+            state = self.ground.states.get(plane.callsign)
+            if plane.phase in ("PARKED", "VACATED"):
+                commands.append("taxi")
+            elif plane.phase == "TAXIING":
+                commands.append("taxi")
+                if self.ground.upcoming_crossing(plane.callsign, CROSSING_CLEARANCE_NM):
+                    commands.append("cross")
+            elif plane.phase == "HOLD SHORT":
+                if plane.surface_runway not in self.active_runways:
+                    commands.append("taxi")
+                commands += ["lineup", "takeoff"]
+            elif plane.phase in ("LINED UP", "LINING UP"):
+                if not (state and state.clearance == "takeoff"):
+                    commands.append("takeoff")
+            if plane.phase in ("TAXIING", "VACATED") and state is not None:
+                commands.append("continue_taxi" if state.atc_hold else "hold_position")
+            return commands
         if self.position == "tower":
             if plane.movement_domain == "SURFACE":
                 if plane.phase in ("PARKED", "VACATED") or (plane.phase == "HOLD SHORT" and self.taxi_options(plane)):
@@ -1272,12 +1973,12 @@ class PositionSession(Simulation):
         if self.position == "enroute":
             return []
         runway = self.active_runways[0]
-        threshold = self.world.threshold(runway)
+        tx, ty = self.threshold_point(runway)
         rows = []
         for plane in self.aircraft:
             if plane.movement_domain != "AIR" or plane.flow != "ARR" or plane.phase == "GO AROUND":
                 continue
-            distance = math.hypot(plane.x - threshold.x, plane.y - threshold.y)
+            distance = math.hypot(plane.x - tx, plane.y - ty)
             eta = distance / max(120.0, plane.speed) * 60.0
             rows.append((eta, plane))
         rows.sort(key=lambda row: row[0])
@@ -1329,8 +2030,17 @@ class PositionSession(Simulation):
             "last_arrival_spawn": self.last_arrival_spawn, "last_departure_spawn": self.last_departure_spawn,
             "last_departure_wake": list(self.last_departure_wake), "emergency_at": self.emergency_at,
             "weather_shift_at": self.weather_shift_at, "finished": self.finished,
+            "airport_layout": self.layout_record(),
         }
+        if self.real_layout:
+            state["session"]["surface"] = self.ground.to_dict([plane.callsign for plane in self.aircraft])
         return state
+
+    def layout_record(self) -> dict:
+        """Which airport layout the session plays on (schema 14). Geometry itself is never saved."""
+        if self.real_layout:
+            return {"mode": "real", "icao": self.surface.icao, "layout_version": self.surface.layout_version}
+        return {"mode": "schematic"}
 
     def validate_session_state(self, raw) -> dict:
         """Check saved session extras without mutating anything; raise ValueError when unusable."""
@@ -1355,7 +2065,63 @@ class PositionSession(Simulation):
         if (not isinstance(wake, list) or len(wake) != 2 or wake[0] not in ("L", "M", "H", "J")
                 or type(wake[1]) is not int or type(raw.get("finished")) is not bool):
             raise ValueError("Invalid session runway state.")
+        layout, expected = raw.get("airport_layout"), self.layout_record()
+        if layout != expected:
+            if (isinstance(layout, dict) and layout.get("mode") == "real" and expected["mode"] == "real"
+                    and layout.get("icao") == expected["icao"]):
+                raise ValueError(
+                    f"This Tower save was made on airport layout {layout.get('layout_version')}; the installed "
+                    f"layout of {expected['icao']} is {expected['layout_version']}. Aircraft positions are never "
+                    "moved to a different layout, so this save cannot be opened.")
+            if isinstance(layout, dict) and layout.get("mode") == "schematic" and expected["mode"] == "real":
+                raise ValueError("This save uses the schematic airport layout; open it with open_session(), "
+                                 "which restores it on that layout.")
+            raise ValueError("The saved airport layout does not match this session.")
+        if self.real_layout:
+            try:
+                parsed = self.ground.parse(raw.get("surface"))
+            except ValueError as error:
+                raise ValueError(f"Saved airport surface state is unusable: {error}") from error
+            return {**raw, "_ground": parsed}
+        if "surface" in raw:
+            raise ValueError("A schematic-layout save cannot carry airport surface state.")
         return raw
+
+    def validate_session_references(self, raw: dict, aircraft: list[Aircraft]) -> None:
+        """Cross-check the surface block against the restored aircraft (nothing is changed)."""
+        if not self.real_layout:
+            return
+        states, occupancy = raw["_ground"]
+        by_callsign = {plane.callsign: plane for plane in aircraft}
+        for callsign in states:
+            if callsign not in by_callsign:
+                raise ValueError(f"Surface state refers to an unknown aircraft {callsign}.")
+        for runway, callsign in occupancy.items():
+            plane = by_callsign.get(callsign)
+            if plane is None:
+                raise ValueError(f"Runway {runway} is occupied by an unknown aircraft.")
+        for plane in aircraft:
+            state = states.get(plane.callsign)
+            if plane.movement_domain != "SURFACE":
+                if state is not None:
+                    raise ValueError(f"{plane.callsign} is airborne but has surface state.")
+                continue
+            if plane.phase not in GROUND_PHASES:
+                raise ValueError(f"{plane.callsign} has an unknown surface phase {plane.phase}.")
+            if plane.phase == "TAKEOFF ROLL":
+                if state is not None or occupancy.get(self.runway_id(plane.surface_runway)) != plane.callsign:
+                    raise ValueError(f"{plane.callsign} is rolling without holding its runway.")
+                continue
+            if state is None:
+                raise ValueError(f"{plane.callsign} is on the surface without surface state.")
+            if plane.phase == "PARKED" and (state.route is not None or not state.stand):
+                raise ValueError(f"{plane.callsign} is parked without a stand.")
+            if plane.phase != "PARKED" and state.route is None:
+                raise ValueError(f"{plane.callsign} is moving without a taxi route.")
+            if plane.phase == "ROLLOUT" and not state.route.start_runway:
+                raise ValueError(f"{plane.callsign} is rolling out without a landing runway.")
+            if state.route is not None and state.route.purpose == "departure" and state.route.runway_end != plane.surface_runway:
+                raise ValueError(f"{plane.callsign}: departure route and assigned runway disagree.")
 
     def restore_session_state(self, raw: dict) -> None:
         self.score = raw["score"]
@@ -1367,4 +2133,8 @@ class PositionSession(Simulation):
         self.emergency_at = raw["emergency_at"]
         self.weather_shift_at = raw["weather_shift_at"]
         self.finished = raw["finished"]
+        if self.real_layout:
+            self.ground.restore(*raw["_ground"])
+            self._taxi_cache = {}
+            self._sync_occupancy()
         self.events = []

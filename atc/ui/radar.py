@@ -31,8 +31,8 @@ class RadarView(QWidget):
                         "heading_vector_minutes": 2, "show_all_heading_vectors": False}
         # Heading being prepared in the command panel for the selected aircraft (not yet transmitted).
         self.heading_preview: int | None = None
-        # Real airport layout (atc.surface). Only set explicitly; Tower sessions keep the schematic map
-        # until aircraft move on the real layout (gameplay integration).
+        # Real airport layout (atc.surface): attached by set_simulation for real-layout sessions (the same
+        # AirportSurface the aircraft move on), or explicitly with set_surface.
         self.airport_layer: AirportLayer | None = None
         self.show_predictions = True
         self.default_range = 40.0
@@ -68,6 +68,12 @@ class RadarView(QWidget):
         self.ladder = zoom_ladder(self.default_range)
         rules = getattr(simulation, "rules", None)
         self.show_predictions = True if rules is None else bool(rules["show_predictions"])
+        surface = getattr(simulation, "radar_surface", None)
+        if surface is None:
+            self.airport_layer = None
+            self.ladder = zoom_ladder(self.default_range)
+        elif self.airport_layer is None or self.airport_layer.surface is not surface:
+            self.set_surface(surface)
         if reset:
             self.reset_view()
         self.update()
@@ -395,14 +401,35 @@ class RadarView(QWidget):
             painter.restore()
             transform = layer.transform(self.width(), self.height(), self.center, self.scale())
             layer.paint_active(painter, transform, self.colours, getattr(sim, "active_runways", ()),
-                               bool(getattr(sim, "runway_occupied_by", None)))
+                               self._occupied_runways())
             return
         pixmap, offset = layer.static_pixmap(self.size(), self.devicePixelRatioF(), self.center, self.scale(),
                                              self.colours, self.display)
         painter.drawPixmap(offset, pixmap)
         transform = layer.transform(self.width(), self.height(), self.center, self.scale())
         layer.paint_active(painter, transform, self.colours, getattr(sim, "active_runways", ()),
-                           bool(getattr(sim, "runway_occupied_by", None)))
+                           self._occupied_runways())
+
+    def _occupied_runways(self):
+        """Runway ids occupied now (real-layout sessions), else whether the single runway is occupied."""
+        sim = self.simulation
+        if hasattr(sim, "runway_occupancy") and getattr(sim, "real_layout", False):
+            return set(sim.runway_occupancy())
+        return bool(getattr(sim, "runway_occupied_by", None))
+
+    def _draw_ground_route(self, painter: QPainter, plane) -> None:
+        """Remaining taxi route of the selected aircraft: solid up to its clearance limit, dashed beyond."""
+        cleared, beyond = self.simulation.ground_route(plane)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for points, style, width in ((cleared, Qt.PenStyle.SolidLine, 2.0), (beyond, Qt.PenStyle.DashLine, 1.2)):
+            if len(points) >= 2:
+                painter.setPen(self._pen("route", width, style))
+                painter.drawPolyline(QPolygonF([self.to_screen(x, y) for x, y in points]))
+        if cleared:
+            limit = self.to_screen(*cleared[-1])
+            painter.setPen(self._pen("route", 2.0))
+            painter.drawLine(QPointF(limit.x() - 5, limit.y() - 5), QPointF(limit.x() + 5, limit.y() + 5))
+            painter.drawLine(QPointF(limit.x() - 5, limit.y() + 5), QPointF(limit.x() + 5, limit.y() - 5))
 
     def _draw_surface_notices(self, painter: QPainter) -> None:
         """Approximate-data notice (top left) and map attribution (bottom left, above the range)."""
@@ -674,6 +701,8 @@ class RadarView(QWidget):
                     trail.setAlpha(25 + 14 * age)
                     painter.setBrush(trail)
                     painter.drawEllipse(self.to_screen(hx, hy), 1.5, 1.5)
+            if selected and plane.movement_domain == "SURFACE" and getattr(sim, "real_layout", False):
+                self._draw_ground_route(painter, plane)
             if selected and plane.navigation_mode == "ROUTE" and plane.flight_plan:
                 route = [point] + [self.to_screen(fix.x, fix.y) for fix in plane.flight_plan[plane.route_index:]]
                 painter.setPen(self._pen("route", 1.2, Qt.PenStyle.DashLine))
