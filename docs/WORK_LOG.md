@@ -1,5 +1,15 @@
 # Work Log
 
+## 2026-11-20 — Rendering & gameplay milestone, increment 4: Approach on the real runway geometry
+
+- Finding: the bundled data has no ILS / navigation-aid records (no frequencies, localizer courses, glide slopes). Per the approved rules nothing is derived from runway geometry: no ILS is reported anywhere on real geometry, phraseology says "straight-in approach", no glide path or deviation is shown, and the scope says why. `navigation.IlsRecord` / `bundled_ils_records` (returns `[]`) is the tested integration point for a future sourced dataset (blocker for an operational ILS display; not imported).
+- Approach uses `AirportSurface` runway geometry (threshold = mapped runway end, course = end true heading, touchdown reference = standard aiming-point rule, FAF/IF on the real centreline) at 14 hubs; per-runway exclusion from the existing `runway_comparisons` (VHHH 07C/25C, 07L/25R; KJFK 04L/22R; KATL 09L/27R). OMDB (no runway passed) keeps the schematic runway with an explicit warning. Classifications and layout data unchanged.
+- Hybrid runway selection shared by Tower and Approach: existing wind rule proposes over usable ends; ATC override from the top-bar selector, kept through wind changes, waits while the runway is occupied; `runway_override` saved in schema 14.
+- Radar Approach scope on real runways (excluded dotted), centrelines, touchdown reference, data notices; panel shows approach type and glide-path availability.
+- Fixed while testing: the runway selector was routed through the per-aircraft command path and refused without a selected aircraft.
+- Tests: new `tests/test_approach.py` (18), scope and selector tests; `python -m pytest -q tests`: 276 passed, 1,140 subtests. Schema-13 fixtures still continue bit-identically.
+- Report: `docs/reports/2026-11-20-approach-integration.md`.
+
 ## 2026-11-20 — Rendering & gameplay milestone, increment 3: Tower gameplay on the airport surface
 
 - Live Tower sessions play on the real `AirportSurface` at the 10 Tower-playable airports; the radar draws the same surface object the aircraft move on. Tower is refused (greyed out in setup, with the validation reason) at the five `critical_failure` airports; classifications unchanged. Approach and En-route unchanged.

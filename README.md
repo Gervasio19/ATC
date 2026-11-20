@@ -82,7 +82,7 @@ See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Nothing here is suitable for r
 
 ## Known limits
 
-- Tower plays on the real airport layout (OpenStreetMap, validated, labelled approximate) at the 10 airports whose layout passed validation; it is not offered at the other five. Approach and En-route still use one runway per airport (the longest with surveyed ends) with a schematic layout around it.
+- Tower plays on the real airport layout (OpenStreetMap, validated, labelled approximate) at the 10 airports whose layout passed validation; it is not offered at the other five. Approach uses the real runway geometry where it passed validation (all hubs except OMDB, which keeps a schematic runway with a warning). No ILS data is bundled, so approaches are straight-in approaches on the runway centreline and no glide path is shown.
 - Arrival gates, exit points, the 40 NM terminal ring and the circular en-route area are synthetic; FIR names are labels for the region, not real boundaries.
 - No ground vehicles, no pushback (aircraft start taxiing from the stand), no SID/STAR procedures, no holding patterns. Ground conflicts are handled by simple rules (60 m in trail, one aircraft per intersection).
 - Tower has no local pattern traffic and uses one runway end at a time for arrivals and departures.

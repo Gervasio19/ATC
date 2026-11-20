@@ -24,6 +24,13 @@ State transitions (real-layout Tower):
 
 Runways: occupied from crossing a holding bar or touchdown until the far-side holding point (+40 m) or the take-off transition (300 ft or past the runway end). A crossing, line-up or take-off clearance reserves the runway against other clearances and landings. Stands: proposed automatically only if compatible (estimated wingspan limit); stands of unknown size can be chosen by ATC, incompatible stands are never offered.
 
+## Approach on real runways (increment 4)
+
+The runway in use is proposed by the wind and can be overridden by the player (top bar), in Tower and in
+Approach. Approach clearances are straight-in approaches on the real runway centreline: no ILS is claimed
+and no glide path is displayed because no ILS data is bundled. Runways whose geometry failed validation
+are shown dotted and cannot be used.
+
 ## Current traffic-flow presentation
 
 The approach workstation shows a live arrival order with approximate runway ETA and any sequencing delay. The prototype uses a coarse wake-category matrix, estimated constant-speed time to the field and larger spacing when visibility drops. Tower view shows the same arrival order beside runway occupancy. This gives the player an actionable picture; the model is an estimate and does not claim real-world separation standards.

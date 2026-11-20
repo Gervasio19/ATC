@@ -239,6 +239,31 @@ class LiveTowerTests(unittest.TestCase):
         self.assertIsNotNone(image)
 
 
+class ApproachScopeTests(unittest.TestCase):
+    def test_approach_scope_draws_the_real_runways_and_states_missing_data(self):
+        for icao in ("VVTS", "KJFK"):
+            with self.subTest(icao=icao):
+                session = PositionSession(SessionConfig(position="approach", airport=icao, seed=2))
+                session.aircraft = []
+                radar = RadarView(session, interactive=False)
+                radar.resize(800, 600)
+                radar.set_range(5)
+                self.assertIsNone(radar.airport_layer)                 # the scope draws runways, not the apron
+                image = frame(radar)
+                runway_colour = QColor(radar.colours["runway"])
+                for end in session.usable_ends:
+                    if end != session.surface.runway_of_end(end).designators[0]:
+                        continue
+                    a = session.threshold_point(end)
+                    b = session.threshold_point(session.opposite_end(end))
+                    middle = radar.to_screen((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                    pixel = image.pixelColor(int(round(middle.x())), int(round(middle.y())))
+                    near = max(abs(pixel.red() - runway_colour.red()), abs(pixel.green() - runway_colour.green()),
+                               abs(pixel.blue() - runway_colour.blue()))
+                    self.assertLess(near, 60, f"{icao} {end}")
+                self.assertTrue(session.approach_notices())
+
+
 class LegacyTests(unittest.TestCase):
     def test_schematic_layout_sessions_still_use_the_schematic_map(self):
         # Tower sessions restored from schema-13 saves keep the schematic layout and map.

@@ -29,7 +29,7 @@ COMMAND_LABELS = {
 }
 COMMAND_TIPS = {
     "accept": "Take this aircraft onto your frequency", "resume_route": "Return to the planned route",
-    "approach": "Clear the arrival to intercept the ILS for the runway in use",
+    "approach": "Clear the arrival for the approach to the runway in use (an ILS only where navigation data has one)",
     "cancel_approach": "Cancel the approach clearance and keep the aircraft on vectors",
     "handoff": "Transfer the aircraft to the next unit", "unable": "Decline the pilot's request",
     "taxi": "Taxi clearance for this aircraft", "lineup": "Enter the runway and wait",
@@ -106,6 +106,10 @@ class Workstation(QWidget):
         row.addWidget(self.difficulty_chip)
         self.environment_label = label("", "muted")
         row.addWidget(self.environment_label)
+        self.runway_select = QComboBox()
+        self.runway_select.setToolTip("Runway in use: automatic from the wind, or chosen by you")
+        self.runway_select.activated.connect(self._runway_selected)
+        row.addWidget(self.runway_select)
         row.addStretch(1)
         self.score_label = label("SCORE 0", "score")
         self.score_label.setToolTip("Points for aircraft handled minus penalties. Open Debrief for the breakdown.")
@@ -377,6 +381,32 @@ class Workstation(QWidget):
         self.altitude.clear()
         for value in sim.altitude_options():
             self.altitude.addItem(level_text(value), value)
+        self._fill_runway_select()
+
+    def _fill_runway_select(self) -> None:
+        """Runway selector (real runway geometry only): "Auto" follows the wind proposal."""
+        sim = self.sim
+        choices = sim.runway_choices() if hasattr(sim, "runway_choices") else []
+        self.runway_select.blockSignals(True)
+        self.runway_select.clear()
+        self.runway_select.setVisible(bool(choices))
+        if choices:
+            self.runway_select.addItem(f"RWY auto (wind: {sim.proposed_runway()})", None)
+            for end in choices:
+                self.runway_select.addItem(f"RWY {end}", end)
+            self.runway_select.setCurrentIndex(max(0, self.runway_select.findData(sim.runway_override)))
+        self.runway_select.blockSignals(False)
+
+    def _runway_selected(self, index: int) -> None:
+        """Runway choice is not tied to a selected aircraft, so it does not go through _run."""
+        end = self.runway_select.itemData(index)
+        try:
+            self._status(self.sim.set_runway(end))
+        except ValueError as error:
+            self._status(str(error), error=True)
+        self._fill_runway_select()
+        self._controls_for = None
+        self._refresh()
 
     # ------------------------------------------------------------------ clock
     def _tick(self) -> None:
@@ -598,7 +628,11 @@ class Workstation(QWidget):
         else:
             runway = " / ".join(sim.active_runways)
             occupied = f" · occupied by {sim.runway_occupied_by}" if sim.runway_occupied_by else ""
-            self.environment_label.setText(f"RWY {runway}{occupied} · wind {sim.weather['wind']} · {sim.weather['conditions']}")
+            pending = f" → {sim.pending_runways[0]} when vacated" if sim.pending_runways else ""
+            self.environment_label.setText(f"RWY {runway}{pending}{occupied} · wind {sim.weather['wind']} · {sim.weather['conditions']}")
+            if self.runway_select.isVisible() and hasattr(sim, "proposed_runway"):
+                if self.runway_select.itemText(0) != f"RWY auto (wind: {sim.proposed_runway()})":
+                    self._fill_runway_select()
         self._refresh_attention()
         self._refresh_strips()
         self._refresh_selected()
@@ -706,12 +740,20 @@ class Workstation(QWidget):
             if plane.navigation_mode == "ROUTE" and plane.route_index < len(plane.flight_plan):
                 navigation = f"Direct {plane.flight_plan[plane.route_index].identifier}"
             elif plane.established:
-                navigation = f"Established ILS {plane.approach_runway}"
+                kind = sim.approach_kind(plane.approach_runway) if hasattr(sim, "approach_kind") else "ILS"
+                navigation = f"Established {kind} {plane.approach_runway}"
             elif plane.approach_runway:
-                navigation = f"Cleared ILS {plane.approach_runway}, not yet established"
+                kind = sim.approach_kind(plane.approach_runway) if hasattr(sim, "approach_kind") else "ILS"
+                navigation = f"Cleared {kind} {plane.approach_runway}, not yet established"
             else:
                 navigation = f"On heading {plane.assigned_heading:03.0f}°"
             rows.append(f"{navigation} · {math.hypot(plane.x, plane.y):.0f} NM from field")
+            glide = sim.glide_path(plane) if hasattr(sim, "glide_path") and plane.approach_runway else None
+            if glide is not None:
+                side = "above" if glide["deviation_ft"] >= 0 else "below"
+                rows.append(f"Glide path {glide['angle_deg']:.1f}° (ILS data): {abs(glide['deviation_ft']):.0f} ft {side}")
+            elif plane.approach_runway and getattr(sim, "real_runways", False):
+                rows.append("No glide-path data for this runway")
             if plane.exit_fix and plane.flow in ("DEP", "OVF") and sim.position != "tower":
                 rows.append(f"Exit: <b>{plane.exit_fix}</b>"
                             + (f" at or above {level_text(plane.exit_altitude)}" if plane.flow == "DEP" and sim.position == "approach" else ""))
@@ -753,6 +795,9 @@ class Workstation(QWidget):
                 restyle(action)
         if "handoff" in commands:
             self.actions["handoff"].setText(f"Handoff to {plane.unit_to}" if plane.unit_to else "Handoff")
+        if "approach" in commands and hasattr(sim, "approach_kind"):
+            runway = sim.active_runways[0]
+            self.actions["approach"].setText(f"Cleared {sim.approach_kind(runway)} approach {runway}")
         if real_taxi:
             self.actions["taxi"].setText("Taxi (re-route)" if plane.phase == "TAXIING" else "Taxi")
         elif "taxi" in commands and sim.is_position_session:

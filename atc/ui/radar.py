@@ -480,7 +480,72 @@ class RadarView(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPolygon(self._runway_polygon(world, 0.11))
 
+    def _map_approach_real(self, painter: QPainter) -> None:
+        """Approach scope on the real runway geometry (AirportSurface): every runway as mapped, the
+        extended centreline of each usable end, the gameplay FAF/IF on the centreline in use and the
+        touchdown reference. No glide path is drawn: none comes from navigation data."""
+        sim = self.simulation
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
+        origin = self.to_screen(0, 0)
+        radius = TMA_RADIUS_NM * self.scale()
+        painter.drawEllipse(origin, radius, radius)
+        active = sim.active_runways[0]
+        for end in sim.usable_ends:
+            self._centreline_xy(painter, sim, end, 16 if end == active else 6, end == active)
+        for runway in sim.surface.runways.values():
+            a, b = (runway.ends[end] for end in runway.designators)
+            excluded = runway.id in sim.excluded_runways
+            painter.setPen(self._pen("unowned" if excluded else "runway", 1.5 if excluded else 3,
+                                     Qt.PenStyle.DotLine if excluded else Qt.PenStyle.SolidLine))
+            self._line(painter, (a.x, a.y), (b.x, b.y))
+        x, y, _ = sim.touchdown_point(active)
+        point = self.to_screen(x, y)
+        painter.setPen(self._pen("route", 1.5))
+        painter.drawLine(QPointF(point.x() - 4, point.y()), QPointF(point.x() + 4, point.y()))
+        if not self.display.get("show_fixes", True):
+            return
+        painter.setFont(self._font(8))
+        for name in OCTANTS:
+            fix = sim.navigation_points[name]
+            self._fix(painter, fix.x, fix.y, name)
+        for label in ("FAF", "IF"):
+            fix = sim.navigation_points[f"{label}_{active}"]
+            self._fix(painter, fix.x, fix.y, label, diamond=True)
+        tx, ty = sim.threshold_point(active)
+        painter.setPen(self._pen("fix_text"))
+        self._text(painter, tx, ty, active)
+
+    def _centreline_xy(self, painter: QPainter, sim, end: str, length: float, active: bool) -> None:
+        """Same styling as the schematic centreline, on the real runway end and heading."""
+        painter.setPen(self._pen("boundary" if active else "centerline", 1.2 if active else 1, Qt.PenStyle.DashLine))
+        self._line(painter, sim.threshold_point(end), sim.final_point(end, length))
+        painter.setPen(self._pen("boundary" if active else "centerline", 1))
+        for distance in range(2, int(length) + 1, 2):
+            self._line(painter, sim.final_point(end, distance, -0.25), sim.final_point(end, distance, 0.25))
+
+    def _draw_data_notices(self, painter: QPainter) -> None:
+        """Missing or unreliable runway / navigation data, stated on the scope (top left)."""
+        notices = self.simulation.approach_notices() if hasattr(self.simulation, "approach_notices") else []
+        if not notices or self.airport_layer is not None:
+            return
+        painter.setFont(self._font(8))
+        metrics = QFontMetricsF(painter.font())
+        y = 48.0                                   # below the centred conflict banner
+        for notice in notices[:4]:
+            width = min(self.width() * 0.45, metrics.horizontalAdvance(notice) + 16)
+            rect = QRectF(10, y, width, metrics.height() + 8)
+            painter.setBrush(QColor(self.colours["banner_bg"]))
+            painter.setPen(self._pen("inferred", 1))
+            painter.drawRoundedRect(rect, 4, 4)
+            painter.drawText(rect.adjusted(8, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                             metrics.elidedText(notice, Qt.TextElideMode.ElideRight, int(width) - 16))
+            y += metrics.height() + 12
+
     def _map_approach(self, painter: QPainter) -> None:
+        if getattr(self.simulation, "real_runways", False):
+            self._map_approach_real(painter)
+            return
         sim, world = self.simulation, self.simulation.world
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
@@ -778,6 +843,8 @@ class RadarView(QWidget):
         c = self.colours
         if self.airport_layer is not None:
             self._draw_surface_notices(painter)
+        else:
+            self._draw_data_notices(painter)
         painter.setFont(self._font(9, bold=True))
         painter.setPen(self._pen("grid_text"))
         painter.drawText(14, self.height() - 14, self.zoom_text())

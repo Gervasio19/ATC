@@ -13,6 +13,7 @@ from functools import lru_cache
 
 from atc.airportdata.schema import layout_path
 from atc.config import SessionConfig, profiles
+from atc import navigation
 from atc.navigation import Waypoint, bearing_to
 from atc.simulation import Aircraft, Conflict, Simulation
 from atc.surface.ground import GROUND_PHASES, KT_MS, GroundControl, GroundState, TaxiPerformance
@@ -42,18 +43,52 @@ def angle_difference(a: float, b: float) -> float:
 
 
 @lru_cache(maxsize=None)
+def _layout_validation(icao: str) -> tuple[dict | None, str]:
+    """The `validation` block of the shipped layout file (None and a reason when unreadable)."""
+    path = layout_path(icao)
+    if not path.exists():
+        return None, f"{icao}: no airport layout is shipped."
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["validation"], ""
+    except (OSError, ValueError, KeyError) as error:
+        return None, f"{icao}: the airport layout cannot be read ({error})."
+
+
+@lru_cache(maxsize=None)
+def runway_geometry_checks(icao: str) -> dict[str, bool]:
+    """runway id -> True when every geometry comparison of that runway against the reference passed
+    (the validator's `runway_comparisons`; existing data-quality classification, read only)."""
+    validation, _ = _layout_validation(icao)
+    result: dict[str, bool] = {}
+    for item in (validation or {}).get("runway_comparisons", []):
+        result[item["runway"]] = result.get(item["runway"], True) and bool(item.get("pass"))
+    return result
+
+
+@lru_cache(maxsize=None)
+def approach_layout_status(icao: str) -> tuple[bool, str]:
+    """(Approach can use the real runway geometry, reason when not): at least one runway passed every
+    geometry check and has an end the validator found usable for arrivals."""
+    validation, reason = _layout_validation(icao)
+    if validation is None:
+        return False, reason
+    capabilities = validation.get("inventory", {}).get("runway_end_capabilities", {})
+    checks = runway_geometry_checks(icao)
+    if any(checks.get(record.get("runway")) and record.get("arrival") for record in capabilities.values()):
+        return True, ""
+    return False, (f"No runway of {icao} passed the runway geometry checks, so its real runway geometry is "
+                   "not used: the Approach scope shows the schematic runway (position unverified).")
+
+
+@lru_cache(maxsize=None)
 def tower_layout_status(icao: str) -> tuple[bool, str, str]:
     """(Tower playable on the real layout, validation status, reason) from the shipped layout file.
 
     Reads the importer's classification as it is; nothing here changes it.
     """
-    path = layout_path(icao)
-    if not path.exists():
-        return False, "missing", f"{icao}: no airport layout is shipped."
-    try:
-        validation = json.loads(path.read_text(encoding="utf-8"))["validation"]
-    except (OSError, ValueError, KeyError) as error:
-        return False, "malformed", f"{icao}: the airport layout cannot be read ({error})."
+    validation, problem = _layout_validation(icao)
+    if validation is None:
+        return False, "missing" if "no airport layout" in problem else "malformed", problem
     if validation.get("tower_playable"):
         return True, validation.get("status", ""), ""
     return False, validation.get("status", ""), (
@@ -91,12 +126,16 @@ class PositionSession(Simulation):
                 if not playable:
                     raise ValueError(reason)
                 layout = "real"
+            elif config.position == "approach" and approach_layout_status(config.airport)[0]:
+                layout = "real"
         if layout not in LAYOUT_MODES:
             raise ValueError(f"Unknown airport layout mode: {layout}.")
-        if layout == "real" and config.position != "tower":
-            raise ValueError("Real-layout gameplay is available for Tower sessions.")
-        if layout == "real" and not tower_layout_status(config.airport)[0]:
+        if layout == "real" and config.position == "enroute":
+            raise ValueError("Real airport layouts are used by Tower and Approach sessions.")
+        if layout == "real" and config.position == "tower" and not tower_layout_status(config.airport)[0]:
             raise ValueError(tower_layout_status(config.airport)[2])
+        if layout == "real" and config.position == "approach" and not approach_layout_status(config.airport)[0]:
+            raise ValueError(approach_layout_status(config.airport)[1])
         self.layout_mode = layout
         self.rules = config.rules()
         data = profiles()
@@ -138,22 +177,67 @@ class PositionSession(Simulation):
         self.navigation_points = dict(self.world.points)
         self.surface = self.router = self.ground = None
         self._taxi_cache: dict = {}
+        self.runway_override: str | None = None
+        self.usable_ends: list[str] = []
+        self.excluded_runways: dict[str, str] = {}
+        self.ils: dict = {}
+        self.ils_rejected: dict[str, str] = {}
         if self.layout_mode == "real":
             try:
                 self.surface, self.router, self._exit_cache = surface_for(self.hub["icao"], self.world)
             except SurfaceUnavailable as error:
                 raise ValueError(str(error)) from error
-            self.ground = GroundControl(self.surface, self.router, taxi_performance())
+            if self.config.position == "tower":
+                self.ground = GroundControl(self.surface, self.router, taxi_performance())
             self.runway_headings = {end: self.surface.end_heading(end) for end in self.surface.runway_ends()}
+            self._classify_runways()
             self.active_runways = [self._wind_runway(None)]
         else:
             self.runway_headings = dict(self.world.headings)
             self.active_runways = [self.world.runway_ends[0]]
 
+    def _classify_runways(self) -> None:
+        """Which runway ends may be used, from the existing data-quality records; ILS from navigation data."""
+        checks = runway_geometry_checks(self.hub["icao"])
+        for runway in self.surface.runways.values():
+            if not checks.get(runway.id):
+                self.excluded_runways[runway.id] = "runway geometry failed validation against the reference"
+        ends = [end for end in self.surface.runway_ends() if self.runway_id(end) not in self.excluded_runways]
+        both = [end for end in ends if self.surface.end_capability(end).get("arrival")
+                and self.surface.end_capability(end).get("departure")]
+        arrival = [end for end in ends if self.surface.end_capability(end).get("arrival")]
+        self.usable_ends = both or arrival
+        for end in ends:
+            if end not in self.usable_ends:
+                self.excluded_runways.setdefault(f"end {end}", "the layout has no usable arrival and departure "
+                                                               "access for this direction")
+        # Approach fixes on the real extended centreline (gameplay fixes at 6 and 12 NM, as before).
+        for end in self.usable_ends:
+            for label, distance in (("FAF", 6.0), ("IF", 12.0)):
+                x, y = self.surface.final_point(end, distance)
+                self.navigation_points[f"{label}_{end}"] = Waypoint(f"{label}_{end}", round(x, 3), round(y, 3))
+        for record in navigation.bundled_ils_records(self.hub["icao"]):
+            end = record.runway_end
+            if end not in self.runway_headings:
+                self.ils_rejected[end] = "ILS record for a runway end that is not in the airport layout"
+            elif angle_difference(record.localizer_course_deg, self.runway_headings[end]) > 5.0:
+                self.ils_rejected[end] = (f"ILS localizer course {record.localizer_course_deg:.0f}° does not match "
+                                          f"the runway heading {self.runway_headings[end]:.0f}°")
+            elif end not in self.usable_ends:
+                self.ils_rejected[end] = "ILS for a runway that is not usable on this layout"
+            else:
+                self.ils[end] = record
+
     # ------------------------------------------------------------------ runway geometry (one source per layout)
     @property
     def real_layout(self) -> bool:
+        """Tower ground movement on the AirportSurface."""
         return self.ground is not None
+
+    @property
+    def real_runways(self) -> bool:
+        """Runway geometry comes from the AirportSurface (real-layout Tower and Approach)."""
+        return self.surface is not None
 
     @property
     def radar_surface(self):
@@ -161,31 +245,40 @@ class PositionSession(Simulation):
         return self.surface if self.real_layout else None
 
     def final_geometry(self, end: str, x: float, y: float) -> tuple[float, float]:
-        return (self.surface if self.real_layout else self.world).final_geometry(end, x, y)
+        return (self.surface if self.real_runways else self.world).final_geometry(end, x, y)
 
     def final_point(self, end: str, distance_nm: float, offset_nm: float = 0.0) -> tuple[float, float]:
-        return (self.surface if self.real_layout else self.world).final_point(end, distance_nm, offset_nm)
+        return (self.surface if self.real_runways else self.world).final_point(end, distance_nm, offset_nm)
 
     def threshold_point(self, end: str) -> tuple[float, float]:
-        if self.real_layout:
+        if self.real_runways:
             return self.surface.threshold_xy(end)
         point = self.world.threshold(end)
         return point.x, point.y
 
     def runway_length_nm(self, end: str) -> float:
-        return self.surface.runway_of_end(end).length_nm if self.real_layout else self.world.runway_length_nm
+        return self.surface.runway_of_end(end).length_nm if self.real_runways else self.world.runway_length_nm
 
     def runway_id(self, end: str) -> str:
-        return self.surface.runway_of_end(end).id if self.real_layout else "RWY"
+        return self.surface.runway_of_end(end).id if self.real_runways else "RWY"
+
+    def touchdown_point(self, end: str) -> tuple[float, float, float]:
+        """(x, y, distance from the threshold in m) of the touchdown reference: the standard aiming-point
+        distance for the runway length (ICAO Annex 14 rule: <800 m 150 m, <1200 m 250 m, <2400 m 300 m,
+        else 400 m) from the mapped runway end. Not surveyed markings; displaced thresholds are unknown."""
+        length_m = self.runway_length_nm(end) * NM_M
+        aim = 150.0 if length_m < 800 else 250.0 if length_m < 1200 else 300.0 if length_m < 2400 else 400.0
+        x, y = self.final_point(end, -aim / NM_M)
+        return x, y, aim
 
     def opposite_end(self, end: str) -> str:
-        if self.real_layout:
+        if self.real_runways:
             return next(other for other in self.surface.runway_of_end(end).designators if other != end)
         return self.world.opposite(end)
 
     def runway_name(self, runway_id: str) -> str:
         """How a runway is named on the radio: its end in use, else its first designator."""
-        if not self.real_layout:
+        if not self.real_runways:
             return self.active_runways[0]
         runway = self.surface.runways[runway_id]
         return next((end for end in self.active_runways if end in runway.designators), runway.designators[0])
@@ -195,10 +288,7 @@ class PositionSession(Simulation):
         """Runway end for the wind, with the existing rule (largest headwind component) over the ends the
         validated layout can use for both departures and arrivals. Ties (parallel runways) go to the
         runway the schematic world used, then the longest runway, then the designator."""
-        ends = self.surface.runway_ends()
-        both = [end for end in ends if self.surface.end_capability(end).get("departure")
-                and self.surface.end_capability(end).get("arrival")]
-        candidates = both or ends
+        candidates = self.usable_ends or self.surface.runway_ends()
 
         def key(end):
             # Headwind fraction to two decimals: parallel runways (true headings a few tenths of a degree
@@ -208,11 +298,39 @@ class PositionSession(Simulation):
                     -self.surface.runway_of_end(end).length_nm, end)
         return min(candidates, key=key)
 
+    def proposed_runway(self) -> str:
+        """The runway end the wind proposes (existing rule) over the usable ends of the real layout."""
+        return self._wind_runway(self.weather_state["wind_direction_deg"])
+
+    def runway_choices(self) -> list[str]:
+        return list(self.usable_ends) if self.real_runways else []
+
+    def set_runway(self, end: str | None) -> str:
+        """ATC runway selection: `end` overrides the wind proposal; None returns to the proposal.
+
+        The change waits while the runway in use is occupied (as wind changes always have)."""
+        if not self.real_runways or self.position == "enroute":
+            raise ValueError("Runway selection needs the real airport layout (Tower or Approach).")
+        if end is not None and end not in self.usable_ends:
+            reason = self.excluded_runways.get(self.runway_id(end)) if end in self.runway_headings else None
+            reason = reason or self.excluded_runways.get(f"end {end}") or "it is not a runway end of this airport"
+            raise ValueError(f"Runway {end} cannot be selected: {reason}.")
+        self.runway_override = end
+        self._request_weather_runway()
+        target = (self.pending_runways or self.active_runways)[0]
+        how = "selected by ATC" if end else "by wind (automatic)"
+        waiting = " once the runway in use is vacated" if self.pending_runways else ""
+        text = f"Runway {target} {how}{waiting}. Wind proposes {self.proposed_runway()}."
+        self._system(text, "system")
+        return text
+
     def _request_weather_runway(self) -> None:
-        if not self.real_layout:
+        if not self.real_runways:
             super()._request_weather_runway()
             return
-        best = self._wind_runway(self.weather_state["wind_direction_deg"])
+        best = self.runway_override or self._wind_runway(self.weather_state["wind_direction_deg"])
+        if best == self.active_runways[0] and not self.pending_runways:
+            return
         if self._active_runway_occupant():
             self.pending_runways = [best]
         else:
@@ -221,7 +339,7 @@ class PositionSession(Simulation):
         self._sync_occupancy()
 
     def _apply_pending_runways(self) -> None:
-        if not self.real_layout:
+        if not self.real_runways:
             super()._apply_pending_runways()
             return
         if self.pending_runways is not None and not self._active_runway_occupant():
@@ -230,6 +348,8 @@ class PositionSession(Simulation):
         self._sync_occupancy()
 
     def _active_runway_occupant(self) -> str | None:
+        if self.ground is None:
+            return self.runway_occupied_by
         return self.ground.occupant(self.runway_id(self.active_runways[0])) if self.active_runways else None
 
     def _sync_occupancy(self) -> None:
@@ -314,9 +434,63 @@ class PositionSession(Simulation):
             status = "approximate" if self.surface.approximate else "verified"
             return (f"Airport layout {self.surface.layout_version} (OpenStreetMap, {status}); "
                     f"{len(self.surface.runways)} runways, {len(self.surface.operational_stands())} operational stands.")
+        if self.real_runways:
+            return (f"Runway geometry from airport layout {self.surface.layout_version} "
+                    f"(OpenStreetMap, {self.surface.status.replace('_', ' ')}).")
         if self.position == "tower":
             return "Schematic airport layout (legacy session)."
+        if self.position == "approach":
+            return "Schematic runway (one runway placed at the airport reference point; position unverified)."
         return ""
+
+    def approach_kind(self, end: str) -> str:
+        """"ILS" only where navigation data provides an ILS for that end; otherwise a straight-in approach
+        flown on the runway centreline. Schematic sessions keep their original wording."""
+        if not self.real_runways or end in self.ils:
+            return "ILS"
+        return "straight-in"
+
+    def _established_text(self, runway: str) -> str:
+        if not self.real_runways or runway in self.ils:
+            return f"established ILS runway {runway}"
+        return f"established on final runway {runway}"
+
+    def approach_notices(self) -> list[str]:
+        """Warnings about missing or unreliable runway and navigation data (shown on the radar)."""
+        if self.position == "enroute":
+            return []
+        if not self.real_runways:
+            if self.position == "approach" and self.layout_mode == "schematic":
+                reason = approach_layout_status(self.hub["icao"])[1]
+                return [reason or "Schematic runway: position unverified (session uses the original layout)."]
+            return []
+        notes = []
+        if self.surface.status != "verified":
+            notes.append(f"Runway geometry from OpenStreetMap, {self.surface.status.replace('_', ' ')}: "
+                         "not checked against an official publication.")
+        for runway, reason in sorted(self.excluded_runways.items()):
+            notes.append(f"Runway {runway} not available: {reason}.")
+        missing = [end for end in self.usable_ends if end not in self.ils]
+        if missing:
+            notes.append("No ILS data for runway " + ", ".join(missing) + ": approaches are runway-aligned "
+                         "straight-in approaches; no glide path or glide-slope deviation is shown.")
+        for end, reason in sorted(self.ils_rejected.items()):
+            notes.append(f"ILS data for {end} not used: {reason}.")
+        return notes
+
+    def glide_path(self, plane: Aircraft) -> dict | None:
+        """Glide path of the aircraft's approach from ILS data (angle and threshold crossing height from
+        the navigation source, never assumed): reference height and deviation at its position. None when
+        the data needed is missing."""
+        record = self.ils.get(plane.approach_runway) if self.real_runways else None
+        if record is None or record.glide_slope_deg is None or record.threshold_crossing_height_ft is None:
+            return None
+        along, offset = self.final_geometry(plane.approach_runway, plane.x, plane.y)
+        if along <= 0:
+            return None
+        height = record.threshold_crossing_height_ft + math.tan(math.radians(record.glide_slope_deg)) * along * NM_M / 0.3048
+        return {"angle_deg": record.glide_slope_deg, "path_ft": height, "deviation_ft": plane.altitude - height,
+                "distance_nm": along, "offset_nm": offset, "source": record.source}
 
     # ------------------------------------------------------------------ messaging and scoring
     def _pilot(self, plane: Aircraft, text: str, category: str = "radio", *, action: bool = False, delay: int = 0) -> None:
@@ -430,7 +604,7 @@ class PositionSession(Simulation):
                 plane.established = True
                 plane.phase = "APPROACH"
                 plane.navigation_mode = "VECTOR"
-                self._pilot(plane, f"established ILS runway {runway}.", "radio")
+                self._pilot(plane, f"{self._established_text(runway)}.", "radio")
             return
         plane.assigned_heading = (course - max(-30.0, min(30.0, offset * 25.0))) % 360
         if plane.altitude > glide:
@@ -689,7 +863,7 @@ class PositionSession(Simulation):
         self._apply_pending_runways()
 
     def _on_short_final(self, runway: str, within_nm: float) -> Aircraft | None:
-        ends = self.surface.runway_of_end(runway).designators if self.real_layout else (runway,)
+        ends = self.surface.runway_of_end(runway).designators if self.real_runways else (runway,)
         for plane in self.aircraft:
             if plane.movement_domain == "AIR" and plane.established and plane.approach_runway in ends:
                 along, _ = self.final_geometry(plane.approach_runway, plane.x, plane.y)
@@ -1103,7 +1277,7 @@ class PositionSession(Simulation):
                                assigned_speed=180, request="LANDING", request_since=self.elapsed_seconds,
                                unit_from=self.hub["approach_name"])
         self.last_arrival_spawn = self.elapsed_seconds
-        self._pilot(plane, f"{self.station_name}, established ILS runway {runway}, {distance:.0f} miles.",
+        self._pilot(plane, f"{self.station_name}, {self._established_text(runway)}, {distance:.0f} miles.",
                     "initial_contact", action=True, delay=0 if prefill is not None else 2)
         return plane
 
@@ -1512,14 +1686,18 @@ class PositionSession(Simulation):
         plane.request = ""
         return f"{plane.spoken_callsign}, unable at this time, maintain present clearance."
 
-    def clear_approach(self, callsign: str) -> str:
+    def clear_approach(self, callsign: str, runway: str | None = None) -> str:
         plane = self._owned(callsign)
         if self.position != "approach" or plane.flow != "ARR" or plane.movement_domain != "AIR":
             raise ValueError("Approach clearance applies to arrivals under Approach control.")
-        runway = self.active_runways[0]
+        runway = runway or self.active_runways[0]
+        if self.real_runways and runway not in self.usable_ends:
+            raise ValueError(f"No approach to runway {runway}: it is not usable on this airport layout.")
+        if not self.real_runways and runway != self.active_runways[0]:
+            raise ValueError(f"Runway {runway} is not in use.")
         plane.approach_runway, plane.established = runway, False
         self._resolve(plane, "VECTORS")
-        return f"{plane.spoken_callsign}, cleared ILS approach runway {runway}."
+        return f"{plane.spoken_callsign}, cleared {self.approach_kind(runway)} approach runway {runway}."
 
     def cancel_approach(self, callsign: str) -> str:
         plane = self._owned(callsign)
@@ -2032,13 +2210,15 @@ class PositionSession(Simulation):
             "weather_shift_at": self.weather_shift_at, "finished": self.finished,
             "airport_layout": self.layout_record(),
         }
+        if self.real_runways:
+            state["session"]["runway_override"] = self.runway_override
         if self.real_layout:
             state["session"]["surface"] = self.ground.to_dict([plane.callsign for plane in self.aircraft])
         return state
 
     def layout_record(self) -> dict:
         """Which airport layout the session plays on (schema 14). Geometry itself is never saved."""
-        if self.real_layout:
+        if self.real_runways:
             return {"mode": "real", "icao": self.surface.icao, "layout_version": self.surface.layout_version}
         return {"mode": "schematic"}
 
@@ -2077,6 +2257,12 @@ class PositionSession(Simulation):
                 raise ValueError("This save uses the schematic airport layout; open it with open_session(), "
                                  "which restores it on that layout.")
             raise ValueError("The saved airport layout does not match this session.")
+        override = raw.get("runway_override")
+        if self.real_runways:
+            if override is not None and override not in self.usable_ends:
+                raise ValueError("The saved runway selection is not a usable runway of this airport layout.")
+        elif "runway_override" in raw:
+            raise ValueError("A schematic-layout save cannot carry a runway selection.")
         if self.real_layout:
             try:
                 parsed = self.ground.parse(raw.get("surface"))
@@ -2084,7 +2270,7 @@ class PositionSession(Simulation):
                 raise ValueError(f"Saved airport surface state is unusable: {error}") from error
             return {**raw, "_ground": parsed}
         if "surface" in raw:
-            raise ValueError("A schematic-layout save cannot carry airport surface state.")
+            raise ValueError("This save carries airport surface state that this session does not use.")
         return raw
 
     def validate_session_references(self, raw: dict, aircraft: list[Aircraft]) -> None:
@@ -2133,6 +2319,8 @@ class PositionSession(Simulation):
         self.emergency_at = raw["emergency_at"]
         self.weather_shift_at = raw["weather_shift_at"]
         self.finished = raw["finished"]
+        if self.real_runways:
+            self.runway_override = raw.get("runway_override")
         if self.real_layout:
             self.ground.restore(*raw["_ground"])
             self._taxi_cache = {}

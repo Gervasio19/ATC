@@ -4,7 +4,7 @@
 
 - Tower plays on the real airport layout (`AirportSurface`, OpenStreetMap) at the 10 Tower-playable airports: smooth taxi along real taxiways, context-based taxi speed, holding before the actual holding bars, runway crossings with clearances, per-runway occupancy, landing exits, stand proposal and assignment, re-routing, ATC hold, 60 m / one-per-intersection safety stops. The radar draws the same surface. Tower is not offered at the five airports whose layout failed validation (VTBS, VHHH, OMDB, KJFK, KATL). Report: `docs/reports/2026-11-20-tower-gameplay.md`.
 - Save schema 14 (airport layout record and surface state). Schema 1–13 saves load as before; schema-13 position saves stay on the schematic layout.
-- Approach and En-route are unchanged (schematic runway) until increment 4.
+- Approach uses the real runway geometry at 14 hubs (OMDB keeps the schematic runway with a warning), with wind-proposed runway selection and ATC override (shared with Tower), runways that failed validation excluded, and explicit warnings. There is no ILS data in the bundled navigation data, so no ILS or glide path is shown anywhere on real geometry. Report: `docs/reports/2026-11-20-approach-integration.md`. En-route unchanged.
 
 ## Earlier state (version 0.2.0, 2026-11-17)
 

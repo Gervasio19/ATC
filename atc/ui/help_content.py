@@ -145,9 +145,20 @@ layout.</p>
 <li>Descend it and use headings and speeds to build a line of aircraft towards the final approach.</li>
 <li>Aim it at the extended centreline (the dashed line from the runway), at 4,000 ft or below by the
 <b>IF</b> marker, on a heading within about 30 degrees of the runway direction, then give
-<b>Cleared ILS</b>. It captures the approach when it reaches the centreline.</li>
+<b>Cleared approach</b>. It captures the approach when it reaches the centreline.</li>
 <li>Once established and inside 8 NM it transfers to Tower automatically.</li>
 </ol>
+<h3>Runways and approach data</h3>
+<ul>
+<li>Runways are drawn where they really are, from the airport layout. The runway in use follows the wind
+(<b>RWY auto</b> in the top bar); choose another runway there to override it. Approach clearances are
+for the runway in use. The change waits while that runway is occupied.</li>
+<li>Runways whose geometry failed validation are dotted and cannot be selected. Where no runway passed
+(OMDB) the scope keeps the old schematic runway and says its position is unverified.</li>
+<li>The bundled navigation data contains no ILS data. Approaches are therefore straight-in approaches on
+the runway centreline: no ILS is claimed and no glide path or glide-slope deviation is shown. Warnings at
+the top left list what data is missing.</li>
+</ul>
 <p>Keep the required spacing between successive arrivals on final (3 NM, more behind heavy aircraft in
 Realistic mode).</p>
 <h3>Departures</h3>

@@ -464,6 +464,26 @@ class WorkstationTests(unittest.TestCase):
         self.workstation.actions["cross"].click()
         self.assertEqual(parked.request, "")
 
+    def test_runway_selector_overrides_the_wind_proposal(self):
+        sim = self.start(position="approach", airport="YSSY", seed=4)
+        select = self.workstation.runway_select
+        self.assertTrue(select.isVisibleTo(self.workstation))
+        self.assertIn(f"auto (wind: {sim.proposed_runway()})", select.itemText(0))
+        other = next(end for end in sim.usable_ends if end != sim.active_runways[0])
+        index = select.findData(other)
+        select.setCurrentIndex(index)
+        select.activated.emit(index)
+        self.assertEqual((sim.runway_override, sim.active_runways[0]), (other, other))
+        plane = next(p for p in sim.aircraft if p.flow == "ARR" and p.control == "OWNED")
+        self.workstation.select(plane.callsign)
+        if "approach" in sim.commands_for(plane):
+            self.assertEqual(self.workstation.actions["approach"].text(), f"Cleared straight-in approach {other}")
+        select.activated.emit(0)
+        self.assertIsNone(sim.runway_override)
+        schematic = self.start(position="enroute", seed=4)
+        self.assertFalse(self.workstation.runway_select.isVisibleTo(self.workstation))
+        self.assertEqual(schematic.runway_choices(), [])
+
     def test_each_position_shows_only_its_own_controls(self):
         expectations = {"tower": {"taxi", "lineup", "takeoff", "land", "go_around", "cross", "hold_position",
                                   "continue_taxi"},

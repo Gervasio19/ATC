@@ -36,3 +36,30 @@ def turn_delta(current: float, target: float) -> float:
 
 def turn_direction(current: float, target: float) -> str:
     return "left" if turn_delta(current, target) < 0 else "right"
+
+
+@dataclass(frozen=True)
+class IlsRecord:
+    """ILS parameters for one runway end, exactly as given by a navigation data source.
+
+    Nothing here is ever derived from runway geometry: frequency, localizer course and glide-slope
+    values must come from the source. `glide_slope_deg` / `threshold_crossing_height_ft` may be absent
+    (localizer only); then no glide path is shown.
+    """
+    icao: str
+    runway_end: str
+    frequency_mhz: float
+    localizer_course_deg: float          # true course
+    glide_slope_deg: float | None = None
+    threshold_crossing_height_ft: float | None = None
+    source: str = ""
+
+
+def bundled_ils_records(icao: str) -> list[IlsRecord]:
+    """ILS records in the bundled navigation data for `icao`.
+
+    The bundled navigation data (data/navigation_points.json and the OurAirports airport and runway
+    snapshot in data/aviation.sqlite3) contains no ILS, localizer or glide-slope records, so this returns
+    an empty list for every airport. It is the single place a future, sourced ILS dataset plugs in.
+    """
+    return []

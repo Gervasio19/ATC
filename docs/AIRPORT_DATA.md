@@ -7,6 +7,10 @@ Latest report: `docs/reports/2026-11-19-airport-validation.md` (plots in `docs/r
 
 Status of this component (2026-11-20): imported, validated, rendered on the radar and used by Tower
 gameplay at the 10 Tower-playable airports (aircraft taxi, hold, cross and occupy runways on these graphs).
+Approach uses the runway geometry of every airport where at least one runway passed the geometry checks
+(14 of 15; not OMDB); runways that failed them are excluded per runway (VHHH 07C/25C and 07L/25R, KJFK
+04L/22R, KATL 09L/27R). The runway-end position is the end of the mapped centreline (no displaced
+thresholds in the data).
 
 ## Pipeline
 
