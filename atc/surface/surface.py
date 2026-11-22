@@ -162,6 +162,13 @@ class AirportSurface:
     polygons: dict = field(default_factory=dict)       # "aprons"/"terminals" -> list of point tuples
     gates: list = field(default_factory=list)
     operational_basis: str = ""
+    # Operational blocks from the airport's capabilities (atc/surface/capabilities.py), set by the session
+    # (and the coverage tools) before routers are built: mapped runways taxi routes never enter, taxi edges
+    # closed to routes, extra separation-envelope margin per runway (m), and notices.
+    blocked_runways: frozenset = frozenset()
+    blocked_edges: frozenset = frozenset()
+    runway_uncertainty_m: dict = field(default_factory=dict)
+    block_notes: tuple = ()
 
     # ------------------------------------------------------------------ status
     @property

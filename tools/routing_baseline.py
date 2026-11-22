@@ -1,6 +1,6 @@
 """Regenerate the reviewed routing baseline (tests/data/routing_baseline.json).
 
-    python tools/routing_baseline.py            # all Tower-playable airports
+    python tools/routing_baseline.py            # every airport where Tower may operate
 
 Runs atc.surface.coverage for every airport whose layout allows Tower play, in parallel, prints a
 summary and writes the baseline: the exact stand/runway-end pairs and exit/stand pairs that have no
@@ -20,14 +20,17 @@ sys.path.insert(0, str(ROOT))
 
 from atc.airportdata.schema import load_layout  # noqa: E402
 from atc.config import hubs  # noqa: E402
+from atc.surface.capabilities import capabilities_from_validation  # noqa: E402
 from atc.surface.coverage import baseline_view, merge, plan_tasks, run_task  # noqa: E402
 
 BASELINE = ROOT / "tests" / "data" / "routing_baseline.json"
 
 
 def playable() -> list[str]:
+    """Airports where Tower may operate (available or restricted; atc/surface/capabilities.py)."""
     return [hub["icao"] for hub in hubs()
-            if (layout := load_layout(hub["icao"])) and layout["validation"]["tower_playable"]]
+            if (layout := load_layout(hub["icao"]))
+            and capabilities_from_validation(hub["icao"], layout["validation"], runways=layout["runways"]).tower.usable]
 
 
 def main() -> None:

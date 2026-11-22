@@ -124,7 +124,7 @@ class TrafficGenerationTests(unittest.TestCase):
             for position in ("tower", "approach", "enroute"):
                 if position == "tower" and not tower_layout_status(hub["icao"])[0]:
                     # Tower needs a validated airport layout; the classification is not overridden.
-                    with self.assertRaisesRegex(ValueError, "failed validation"):
+                    with self.assertRaisesRegex(ValueError, "Tower is not available"):
                         session(position=position, airport=hub["icao"])
                     continue
                 sim = session(position=position, airport=hub["icao"], density="high", mode="arcade", seed=9)

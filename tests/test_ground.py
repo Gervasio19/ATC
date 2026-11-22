@@ -9,12 +9,19 @@ import unittest
 from atc.airportdata.schema import load_layout
 from atc.config import SessionConfig, hubs
 from atc.persistence import SaveFormatError, load_session, open_session, save_session
-from atc.session import PositionSession, taxi_performance, tower_layout_status
+from atc.session import PositionSession, airport_capabilities, runway_geometry_checks, taxi_performance, tower_layout_status
 from atc.surface.ground import GroundPath, GroundState, TaxiPerformance
 from atc.surface.safety import check_route
 from atc.surface.surface import INCOMPATIBLE, NM_M
 
 PLAYABLE = [hub["icao"] for hub in hubs() if load_layout(hub["icao"])["validation"]["tower_playable"]]
+TOWER = [hub["icao"] for hub in hubs() if tower_layout_status(hub["icao"])[0]]       # available or restricted
+RESTRICTED = ("VTBS", "VHHH", "KJFK", "KATL")
+# The importer's classification, which this milestone must not change.
+CLASSIFICATION = {"VVTS": "approximate", "VVNB": "approximate", "WSSS": "approximate", "VTBS": "critical_failure",
+                  "VHHH": "critical_failure", "RJTT": "approximate", "VIDP": "approximate", "EGLL": "approximate",
+                  "EDDF": "approximate", "OMDB": "critical_failure", "KJFK": "critical_failure",
+                  "KATL": "critical_failure", "YSSY": "approximate", "FAOR": "approximate", "SBGR": "approximate"}
 LEGACY = Path(__file__).parent / "data" / "legacy"
 
 
@@ -329,8 +336,14 @@ class CrossingTests(unittest.TestCase):
         self.assertTrue(run_until(sim, lambda: plane.request == "CROSS", 2000))
         info = sim.ground.info(plane.callsign)
         hold_s = next(item[1] for item in info.crossings if item[0] == self.runway)
-        self.assertAlmostEqual((hold_s - sim.ground.states[plane.callsign].progress_nm) * NM_M,
-                               sim.ground.perf.hold_stop_m, places=6)
+        # 10 m before the holding point, or earlier where that point is inside the runway's separation
+        # envelope (this one is): the protected holding point.
+        progress = sim.ground.states[plane.callsign].progress_nm
+        protected = sim.ground.hold_point(info, self.runway, hold_s, sim._footprint(plane))
+        self.assertAlmostEqual(progress, protected, places=9)
+        self.assertLessEqual((hold_s - progress) * NM_M, sim.ground.perf.hold_stop_m + 400.0)
+        self.assertGreaterEqual((hold_s - progress) * NM_M, sim.ground.perf.hold_stop_m - 1e-6)
+        self.assertTrue(sim.ground.outside_runway_envelope(sim.ground.pose_of(plane), sim._footprint(plane), self.runway))
         sim.tick(60)
         self.assertEqual(plane.speed, 0)
         self.assertIsNone(sim.ground.occupant(self.runway))
@@ -515,36 +528,120 @@ class SafetyTests(unittest.TestCase):
 
 
 class AirportCoverageTests(unittest.TestCase):
-    def test_every_tower_playable_airport_runs_departures_and_arrivals_on_its_layout(self):
-        self.assertEqual(len(PLAYABLE), 10)
-        for icao in PLAYABLE:
+    def test_every_tower_airport_runs_departures_and_arrivals_on_its_layout(self):
+        self.assertEqual(len(TOWER), 14)
+        self.assertEqual(sorted(set(TOWER) - set(PLAYABLE)), sorted(RESTRICTED))
+        for icao in TOWER:
             with self.subTest(icao=icao):
                 sim = quiet(tower(icao, seed=4))
                 self.assertEqual(sim.layout_mode, "real")
-                self.assertTrue(set(sim.active_runways) <= set(sim.surface.runway_ends()))
+                self.assertTrue(set(sim.active_runways) <= set(sim.usable_ends))
                 departure = sim.spawn("departure")
                 self.assertIsNotNone(departure)
                 self.assertTrue(depart_to_holding_point(sim, departure))
+                self.assertNotIn(sim.runway_id(departure.surface_runway), sim.excluded_runways)
                 sim.clear_takeoff(departure.callsign)
                 self.assertTrue(run_until(sim, lambda: departure.control == "RELEASED", 600))
                 arrival = sim.spawn("arrival")
+                self.assertIn(arrival.approach_runway, sim.usable_ends)
                 sim.clear_landing(arrival.callsign)
                 self.assertTrue(run_until(sim, lambda: arrival.phase == "VACATED", 900))
                 sim.issue_taxi(arrival.callsign)
+                stand = sim.ground.states[arrival.callsign].stand
+                self.assertNotEqual(sim.surface.stands[stand].size.accepts(sim._wingspan(arrival)), INCOMPATIBLE)
                 self.assertTrue(run_until(sim, lambda: arrival.phase == "AT GATE", 4000, answer_crossings(sim, arrival)))
                 self.assertEqual(sim.ground.runway_occupancy, {})
 
-    def test_classification_is_respected(self):
+    def test_classification_is_unchanged_and_tower_capability_is_per_runway(self):
         for hub in hubs():
-            playable, status, reason = tower_layout_status(hub["icao"])
-            self.assertEqual(playable, hub["icao"] in PLAYABLE)
-            if not playable:
-                self.assertEqual(status, "critical_failure")
-                with self.assertRaisesRegex(ValueError, "failed validation"):
-                    tower(hub["icao"])
-                # Approach and En-route stay available there.
-                PositionSession(SessionConfig(position="approach", airport=hub["icao"], seed=1))
+            icao = hub["icao"]
+            with self.subTest(icao=icao):
+                validation = load_layout(icao)["validation"]
+                self.assertEqual(validation["status"], CLASSIFICATION[icao])          # data classification untouched
+                self.assertEqual(validation["tower_playable"], CLASSIFICATION[icao] != "critical_failure")
+                capability = airport_capabilities(icao)
+                failing = {runway for runway, ok in runway_geometry_checks(icao).items() if not ok}
+                self.assertEqual(set(capability.excluded_runways), failing)
+                if icao in RESTRICTED:
+                    self.assertEqual(capability.tower.state, "restricted")
+                    self.assertEqual(capability.ground.state, "available")
+                    # Only runway-local findings: every taxi-network check passed.
+                    self.assertTrue(all(item["code"] in ("runway_geometry", "runway_missing")
+                                        for item in validation["critical"]))
+                    self.assertIn("uses runway", tower_layout_status(icao)[2])
+                elif icao == "OMDB":
+                    self.assertEqual(capability.tower.state, "unavailable")
+                    self.assertIn("no runway passed every geometry check", capability.tower.reason)
+                else:
+                    self.assertEqual(capability.tower.state, "available")
+                    self.assertEqual(capability.excluded_runways, {})
+                self.assertEqual(capability.geometry, "unverified_real")         # nothing is official yet
+        with self.assertRaisesRegex(ValueError, "Tower is not available at OMDB: no runway passed"):
+            tower("OMDB")
+        PositionSession(SessionConfig(position="approach", airport="OMDB", seed=1))   # Approach stays available
         self.assertEqual(tower_layout_status("ZZZZ")[:2], (False, "missing"))
+        self.assertEqual(airport_capabilities("VTBS").missing_runways, ("02L/20R",))
+
+    def test_restricted_airports_never_use_an_excluded_runway_for_take_off_or_landing(self):
+        for icao in ("VHHH", "KJFK", "KATL"):
+            with self.subTest(icao=icao):
+                sim = quiet(tower(icao, seed=4))
+                excluded = set(sim.excluded_runways)
+                self.assertTrue(excluded)
+                self.assertFalse({sim.runway_id(end) for end in sim.usable_ends} & excluded)
+                for end in sim.surface.runway_ends():
+                    if sim.runway_id(end) in excluded:
+                        with self.assertRaisesRegex(ValueError, "cannot be selected"):
+                            sim.set_runway(end)
+                plane = sim.spawn("departure")
+                offered = {option[4:] for option in sim.taxi_options(plane)}
+                self.assertTrue(offered)
+                self.assertFalse({sim.runway_id(end) for end in offered} & excluded)
+                for end in sim.surface.runway_ends():
+                    if sim.runway_id(end) in excluded:
+                        with self.assertRaises(ValueError):
+                            sim.issue_taxi(plane.callsign, f"RWY:{end}")
+                self.assertTrue(any(f"Runway {runway} not available" in note for note in sim.approach_notices()
+                                    for runway in excluded))
+        sim = quiet(tower("VTBS", seed=4))
+        self.assertTrue(any("02L/20R is not in the airport layout" in note for note in sim.approach_notices()))
+        self.assertIn("Tower restricted", sim.layout_text())
+
+    def test_an_excluded_runway_is_still_a_runway_for_crossings(self):
+        # KATL: departures to 09R cross 09L/27R, whose geometry failed validation.
+        sim = quiet(tower("KATL", seed=4))
+        self.assertIn("09L/27R", sim.excluded_runways)
+        sim.active_runways = ["09R"]
+        plane = None
+        for _ in range(12):
+            candidate = sim.spawn("departure")
+            stand = sim.ground.states[candidate.callsign].stand
+            route = sim.router.to_departure(stand, "09R")
+            if route is not None and "09L/27R" in [item[0] for item in route.crossings]:
+                plane = candidate
+                break
+        self.assertIsNotNone(plane, "no KATL stand whose route to 09R crosses 09L/27R")
+        for other in list(sim.aircraft):
+            if other is not plane:
+                sim._remove(other)
+        self.assertIn("hold short runway 09L", sim.issue_taxi(plane.callsign, "RWY:09R"))
+
+        def at_excluded_runway():
+            return plane.request == "CROSS" and (sim.ground.upcoming_crossing(plane.callsign) or ("",))[0] == "09L/27R"
+
+        def other_crossings():
+            if plane.request == "CROSS" and not at_excluded_runway():
+                sim.clear_crossing(plane.callsign)
+        self.assertTrue(run_until(sim, at_excluded_runway, 3000, other_crossings))
+        info = sim.ground.info(plane.callsign)
+        hold_s = next(item[1] for item in info.crossings if item[0] == "09L/27R")
+        sim.tick(30)
+        self.assertLess(sim.ground.states[plane.callsign].progress_nm, hold_s)
+        self.assertIsNone(sim.ground.occupant("09L/27R"))
+        sim.clear_crossing(plane.callsign)
+        self.assertTrue(run_until(sim, lambda: sim.ground.occupant("09L/27R") == plane.callsign, 120))
+        self.assertTrue(run_until(sim, lambda: plane.phase == "HOLD SHORT", 3000, answer_crossings(sim, plane)))
+        self.assertIsNone(sim.ground.occupant("09L/27R"))
 
     def test_disconnected_parts_and_unreachable_runways_are_refused_not_improvised(self):
         sim = quiet(tower("FAOR", seed=2))

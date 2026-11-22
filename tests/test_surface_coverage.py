@@ -1,4 +1,4 @@
-"""Exhaustive taxi-routing coverage on every Tower-playable shipped airport.
+"""Exhaustive taxi-routing coverage on every shipped airport where Tower may operate.
 
 Every operational stand is routed to every departure-capable runway end, and every usable landing
 exit to every operational stand; every route is re-checked by the independent safety checker. Gaps
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from atc.airportdata.schema import load_layout
 from atc.config import hubs
+from atc.surface.capabilities import capabilities_from_validation
 from atc.surface.coverage import baseline_view, merge, plan_tasks, run_task
 
 BASELINE = Path(__file__).resolve().parent / "data" / "routing_baseline.json"
@@ -21,15 +22,18 @@ BASELINE = Path(__file__).resolve().parent / "data" / "routing_baseline.json"
 class RoutingCoverageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Every airport where Tower may operate (available or restricted), not only the layouts the
+        # importer classified Tower-playable.
         cls.codes = [hub["icao"] for hub in hubs()
-                     if (layout := load_layout(hub["icao"])) and layout["validation"]["tower_playable"]]
+                     if (layout := load_layout(hub["icao"]))
+                     and capabilities_from_validation(hub["icao"], layout["validation"], runways=layout["runways"]).tower.usable]
         with ProcessPoolExecutor() as pool:
             cls.results = merge(list(pool.map(run_task, plan_tasks(cls.codes))))
         cls.baseline = json.loads(BASELINE.read_text(encoding="utf-8"))["airports"]
 
     def test_all_playable_airports_are_covered(self):
         self.assertEqual(sorted(self.results), sorted(self.codes))
-        self.assertEqual(len(self.codes), 10)
+        self.assertEqual(len(self.codes), 14)
 
     def test_every_stand_and_runway_end_pair_was_tried(self):
         for icao, result in self.results.items():

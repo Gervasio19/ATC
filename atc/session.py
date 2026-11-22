@@ -12,13 +12,16 @@ import random
 from functools import lru_cache
 
 from atc.airportdata.schema import layout_path
-from atc.config import SessionConfig, profiles
+from atc.config import SessionConfig, load_data, profiles
 from atc import navigation
 from atc.navigation import Waypoint, bearing_to
 from atc.simulation import Aircraft, Conflict, Simulation
+from atc.surface.capabilities import (AirportCapabilities, capabilities_from_validation, envelope_half_width_m,
+                                      operational_blocks)
 from atc.surface.ground import GROUND_PHASES, KT_MS, GroundControl, GroundState, TaxiPerformance
 from atc.surface.routing import TaxiRouter
 from atc.surface.safety import check_route
+from atc.surface.separation import SeparationRules, fallback_footprint
 from atc.surface.surface import NM_M, SurfaceUnavailable, load_surface
 from atc.traffic import TrafficModel
 from atc.traffic_management import _SPACING_NM, ArrivalSlot
@@ -55,6 +58,15 @@ def _layout_validation(icao: str) -> tuple[dict | None, str]:
 
 
 @lru_cache(maxsize=None)
+def _layout_runways(icao: str) -> list:
+    """The runway records of the shipped layout file ([] when unreadable)."""
+    try:
+        return list(json.loads(layout_path(icao).read_text(encoding="utf-8"))["runways"])
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+@lru_cache(maxsize=None)
 def runway_geometry_checks(icao: str) -> dict[str, bool]:
     """runway id -> True when every geometry comparison of that runway against the reference passed
     (the validator's `runway_comparisons`; existing data-quality classification, read only)."""
@@ -66,34 +78,55 @@ def runway_geometry_checks(icao: str) -> dict[str, bool]:
 
 
 @lru_cache(maxsize=None)
+def airport_capabilities(icao: str) -> AirportCapabilities:
+    """Per-mode capabilities derived from the shipped layout's validation record (read only; the
+    importer's classification is not changed). See atc/surface/capabilities.py."""
+    validation, problem = _layout_validation(icao)
+    return capabilities_from_validation(icao, validation, problem, _layout_runways(icao))
+
+
+def apply_operational_blocks(surface, icao: str, project) -> None:
+    """Set the airport's operational blocks on its surface (before any router is built for it): runways
+    whose position is not reliable are never entered; taxi edges within the separation envelope of a
+    reference runway missing from the layout are closed; runways whose mapped position differs from
+    the reference laterally carry that difference as extra envelope margin."""
+    capabilities = airport_capabilities(icao)
+    reference = []
+    if capabilities.missing_runways:
+        from atc.airportdata.references import load_reference
+        reference = load_reference(icao)["runways"]
+    rules = separation_rules()
+    blocks = operational_blocks(capabilities, surface, project, reference,
+                                lambda width: envelope_half_width_m(width, rules.baseline_m, rules.clearance_buffer_m,
+                                                                    rules.fallback.half_span))
+    surface.blocked_runways, surface.blocked_edges = blocks.runways, blocks.edges
+    surface.runway_uncertainty_m, surface.block_notes = dict(blocks.uncertainty_m), blocks.notes
+
+
+@lru_cache(maxsize=None)
 def approach_layout_status(icao: str) -> tuple[bool, str]:
     """(Approach can use the real runway geometry, reason when not): at least one runway passed every
     geometry check and has an end the validator found usable for arrivals."""
     validation, reason = _layout_validation(icao)
     if validation is None:
         return False, reason
-    capabilities = validation.get("inventory", {}).get("runway_end_capabilities", {})
-    checks = runway_geometry_checks(icao)
-    if any(checks.get(record.get("runway")) and record.get("arrival") for record in capabilities.values()):
-        return True, ""
-    return False, (f"No runway of {icao} passed the runway geometry checks, so its real runway geometry is "
-                   "not used: the Approach scope shows the schematic runway (position unverified).")
+    capability = airport_capabilities(icao).approach
+    return capability.usable, capability.reason
 
 
 @lru_cache(maxsize=None)
 def tower_layout_status(icao: str) -> tuple[bool, str, str]:
-    """(Tower playable on the real layout, validation status, reason) from the shipped layout file.
+    """(Tower playable on the real layout, validation status, reason or restriction) from the shipped
+    layout file. Tower is "restricted" where the only critical findings are runway-local: the runways
+    concerned are excluded from take-off and landing and every taxi-network check still applies.
 
     Reads the importer's classification as it is; nothing here changes it.
     """
     validation, problem = _layout_validation(icao)
     if validation is None:
         return False, "missing" if "no airport layout" in problem else "malformed", problem
-    if validation.get("tower_playable"):
-        return True, validation.get("status", ""), ""
-    return False, validation.get("status", ""), (
-        f"Tower is not available at {icao}: its airport layout failed validation "
-        f"({validation.get('status', 'unknown').replace('_', ' ')}). Approach and En-route remain available.")
+    tower = airport_capabilities(icao).tower
+    return tower.usable, validation.get("status", ""), tower.reason
 
 
 _SURFACES: dict = {}
@@ -104,6 +137,7 @@ def surface_for(icao: str, world) -> tuple:
     key = (icao, round(world.latitude, 9), round(world.longitude, 9))
     if key not in _SURFACES:
         surface = load_surface(icao, world.project)
+        apply_operational_blocks(surface, icao, world.project)
         _SURFACES[key] = (surface, TaxiRouter(surface), {})
     return _SURFACES[key]
 
@@ -111,6 +145,13 @@ def surface_for(icao: str, world) -> tuple:
 @lru_cache(maxsize=1)
 def taxi_performance() -> TaxiPerformance:
     return TaxiPerformance.from_profile(profiles()["surface_movement"])
+
+
+@lru_cache(maxsize=1)
+def separation_rules() -> SeparationRules:
+    """Ground separation rules; aircraft without dimensions get the largest dimensions in the dataset."""
+    fallback = fallback_footprint(load_data("aircraft_profiles.json")["variants"])
+    return SeparationRules.from_profile(profiles()["surface_movement"], fallback)
 
 
 class PositionSession(Simulation):
@@ -188,7 +229,8 @@ class PositionSession(Simulation):
             except SurfaceUnavailable as error:
                 raise ValueError(str(error)) from error
             if self.config.position == "tower":
-                self.ground = GroundControl(self.surface, self.router, taxi_performance())
+                self.ground = GroundControl(self.surface, self.router, taxi_performance(), separation_rules(),
+                                            self._footprint)
             self.runway_headings = {end: self.surface.end_heading(end) for end in self.surface.runway_ends()}
             self._classify_runways()
             self.active_runways = [self._wind_runway(None)]
@@ -379,6 +421,43 @@ class PositionSession(Simulation):
                 return "reserved", plane.callsign
         return None
 
+    def runway_intruder(self, end: str, plane: Aircraft) -> tuple[str, float] | None:
+        """(callsign, margin in m) of an aircraft standing or taxiing within the ground separation envelope
+        of the runway path of `end` (centreline from that threshold to the far end) for `plane`'s
+        footprint, or None. Runway clearances are refused and arrivals go around while one is there: an
+        aircraft on a take-off or landing roll cannot stop for it. Aircraft at their stands and aircraft
+        already on that runway (occupancy rules) are not counted."""
+        if not self.real_layout:
+            return None
+        ground, rules = self.ground, self.ground.separation
+        runway = self.surface.runway_of_end(end)
+        mine = self._footprint(plane)
+        others = []
+        for other in self.aircraft:
+            if other is plane or other.movement_domain != "SURFACE" or other.phase in ("PARKED", "AT GATE", "TAKEOFF ROLL"):
+                continue
+            state = ground.states.get(other.callsign)
+            if ground._at_stand(other, state) or ground.inside_runway_area(other.callsign) == runway.id:
+                continue
+            others.append((other, ground.pose_of(other), self._footprint(other)))
+        if not others:
+            return None
+        heading = self.runway_headings[end]
+        length = runway.length_nm
+        worst = None
+        steps = max(1, int(length * NM_M / 20.0))
+        for i in range(steps + 1):
+            x, y = self.final_point(end, -length * i / steps)
+            pose = ground._pose_straight(x, y, heading)
+            for other, other_pose, other_fp in others:
+                reach = rules.reach_nm(mine, other_fp)
+                if abs(other_pose.x - x) > reach or abs(other_pose.y - y) > reach:
+                    continue
+                margin = rules.margin_m(pose, mine, other_pose, other_fp)
+                if margin < 0 and (worst is None or margin < worst[1]):
+                    worst = (other.callsign, margin)
+        return worst
+
     def _runway_user_text(self, runway_id: str, user: tuple[str, str]) -> str:
         kind, callsign = user
         if kind == "occupied":
@@ -431,9 +510,12 @@ class PositionSession(Simulation):
     def layout_text(self) -> str:
         """One line on the airport layout in use, for the briefing and the status bar."""
         if self.real_layout:
-            status = "approximate" if self.surface.approximate else "verified"
+            status = self.surface.status.replace("_", " ")
+            tower = airport_capabilities(self.hub["icao"]).tower
+            restricted = f" Tower restricted: {tower.reason}" if tower.state == "restricted" else ""
             return (f"Airport layout {self.surface.layout_version} (OpenStreetMap, {status}); "
-                    f"{len(self.surface.runways)} runways, {len(self.surface.operational_stands())} operational stands.")
+                    f"{len(self.surface.runways)} runways, {len(self.surface.operational_stands())} operational stands."
+                    f"{restricted}")
         if self.real_runways:
             return (f"Runway geometry from airport layout {self.surface.layout_version} "
                     f"(OpenStreetMap, {self.surface.status.replace('_', ' ')}).")
@@ -470,6 +552,10 @@ class PositionSession(Simulation):
                          "not checked against an official publication.")
         for runway, reason in sorted(self.excluded_runways.items()):
             notes.append(f"Runway {runway} not available: {reason}.")
+        for runway in airport_capabilities(self.hub["icao"]).missing_runways:
+            notes.append(f"Runway {runway} is not in the airport layout (it is in the reference data): "
+                         "not drawn and not available.")
+        notes += list(self.surface.block_notes)
         missing = [end for end in self.usable_ends if end not in self.ils]
         if missing:
             notes.append("No ILS data for runway " + ", ".join(missing) + ": approaches are runway-aligned "
@@ -622,12 +708,16 @@ class PositionSession(Simulation):
         if plane.control != "OWNED":
             return
         if along <= 0.45:
+            intruder = None
             if self.real_layout:
                 blocked = self._runway_user(self.runway_id(runway), plane.callsign) is not None
+                intruder = None if blocked else self.runway_intruder(runway, plane)
+                blocked = blocked or intruder is not None
             else:
                 blocked = self.runway_occupied_by not in (None, plane.callsign)
             if not plane.landing_cleared or blocked:
-                reason = "runway occupied" if blocked else "no landing clearance"
+                reason = (f"{intruder[0]} too close to the runway" if intruder else
+                          "runway occupied" if blocked else "no landing clearance")
                 self._go_around(plane, reason, penalise=True)
                 return
         if along <= 0.06 and self.real_layout:
@@ -684,6 +774,10 @@ class PositionSession(Simulation):
             plane.assigned_heading = self.runway_headings[plane.surface_runway]
 
     # ------------------------------------------------------------------ real layout: landing and exits
+    def _footprint(self, plane: Aircraft):
+        """Separation footprint from the aircraft profile (explicit dataset-maximum fallback)."""
+        return separation_rules().footprint(self.aircraft_variants.get(plane.aircraft_variant_id))
+
     def _wingspan(self, plane: Aircraft) -> float:
         return float(self.aircraft_variants.get(plane.aircraft_variant_id, {}).get("wingspan_m", 80.0))
 
@@ -737,19 +831,30 @@ class PositionSession(Simulation):
         return first
 
     def _exit_blocked(self, plane: Aircraft, route, end: str) -> bool:
+        """The way off the runway (to where an arrival waits for its stand) passes within the required
+        separation of an aircraft standing or taxiing there now (60 m or more for the two footprints)."""
         info = self.ground._build(route, end)
         if info.vacate_s is None:
             return False
-        perf = self.ground.perf
+        perf, rules, ground = self.ground.perf, self.ground.separation, self.ground
         upto = min(info.path.length, info.vacate_s + perf.vacate_stop_m / NM_M)
-        reach = max(perf.on_path_m, perf.separation_m) / NM_M
-        others = [other for other in self.aircraft if other is not plane and other.movement_domain == "SURFACE"
-                  and other.phase not in ("PARKED", "AT GATE")]
+        mine = self._footprint(plane)
+        others = []
+        for other in self.aircraft:
+            if other is plane or other.movement_domain != "SURFACE" or other.phase in ("PARKED", "AT GATE"):
+                continue
+            if ground._at_stand(other, ground.states.get(other.callsign)):
+                continue
+            others.append((ground.pose_of(other), self._footprint(other)))
         s = info.prefix
         while s <= upto + 1e-12 and others:
-            x, y = info.path.point_at(s)
-            if any(math.hypot(other.x - x, other.y - y) < reach for other in others):
-                return True
+            pose = ground._pose_on(info, s, mine, self.runway_headings[end])
+            for other_pose, other_fp in others:
+                reach = rules.reach_nm(mine, other_fp)
+                if abs(other_pose.x - pose.x) > reach or abs(other_pose.y - pose.y) > reach:
+                    continue
+                if rules.margin_m(pose, mine, other_pose, other_fp) < 0:
+                    return True
             s += 10.0 / NM_M
         return False
 
@@ -1759,7 +1864,9 @@ class PositionSession(Simulation):
         return options
 
     def _departure_ends(self) -> list[str]:
-        ends = [end for end in self.surface.runway_ends() if self.surface.end_capability(end).get("departure")]
+        """Runway ends a departure may taxi to: usable ends of runways that passed validation (runways
+        excluded from take-off and landing are never offered)."""
+        ends = [end for end in self.usable_ends if self.surface.end_capability(end).get("departure")]
         return sorted(ends, key=lambda end: (end not in self.active_runways, end))
 
     def _taxi_options_real(self, plane: Aircraft) -> list[str]:
@@ -1983,6 +2090,10 @@ class PositionSession(Simulation):
             user = self._runway_user(self.runway_id(runway), plane.callsign)
             if user is not None:
                 raise ValueError(self._runway_user_text(self.runway_id(runway), user))
+            intruder = self.runway_intruder(runway, plane)
+            if intruder is not None:
+                raise ValueError(f"Cannot {action}: {intruder[0]} is within the ground separation minimum of "
+                                 f"runway {runway} ({-intruder[1]:.0f} m too close to the runway path).")
         elif self.runway_occupied_by not in (None, plane.callsign):
             raise ValueError(f"Runway occupied by {self.runway_occupied_by}.")
         if plane.phase != "LINED UP":
@@ -2049,6 +2160,10 @@ class PositionSession(Simulation):
             user = self._runway_user(self.runway_id(plane.approach_runway), plane.callsign)
             if user is not None and along < 2.0:
                 raise ValueError(self._runway_user_text(self.runway_id(plane.approach_runway), user))
+            intruder = self.runway_intruder(plane.approach_runway, plane) if along < 2.0 else None
+            if intruder is not None:
+                raise ValueError(f"{intruder[0]} is within the ground separation minimum of runway "
+                                 f"{plane.approach_runway} ({-intruder[1]:.0f} m too close to the runway path).")
         elif self.runway_occupied_by not in (None, plane.callsign) and along < 2.0:
             raise ValueError(f"Runway occupied by {self.runway_occupied_by}.")
         plane.landing_cleared, plane.phase, plane.request = True, "FINAL", ""

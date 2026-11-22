@@ -22,8 +22,24 @@ past the vacating holding point where an arrival waits for its stand, an ATC "ho
 safety stop. It never moves past the limit, so a holding bar is never crossed without clearance.
 
 Safety stops (decided by the simulation, reported to ATC, never changing a clearance):
-  * 60 m: an aircraft stops before coming closer than `separation_m` to another taxiing aircraft that
-    lies on its path ahead (in trail or head-on). Parked aircraft at stands are not traffic.
+  * Predictive separation (atc/surface/separation.py for the pair rule): every second, each surface
+    aircraft's movement over the next `prediction_horizon_s` is predicted with this module's own speed
+    model along its own route geometry (turns included), and every pair is checked at
+    `prediction_sample_s` steps against max(60 m between reference points, footprint clearance
+    buffer). For a predicted infringement one aircraft yields, by fixed rules (an aircraft that cannot
+    stop on a runway never yields; an aircraft still on its stand yields; a moving aircraft yields to one
+    that is not moving; an aircraft outside a runway area yields to one inside; the follower yields to the
+    leader; at a merge or crossing the one farther from the conflict yields; head-on both stop). The
+    yielding aircraft gets a stop point: the farthest point on its route where, stopped, it stays clear of
+    the other aircraft's whole predicted movement. It brakes to it with the normal braking profile and
+    resumes when the prediction is clear. Nothing is rerouted and nobody is moved off its route.
+  * Guarantee: after every aircraft's movement for the second has been computed, every pair is checked
+    again at its new positions; a move that would infringe (or reduce an existing infringement margin)
+    is cut back along the aircraft's own route to the farthest safe point, down to not moving. Cut-backs
+    deeper than the maximum braking rate are counted as `emergency_stops` (diagnostics).
+  * 60 m on the path: an aircraft also stops before coming closer than `separation_m` to another taxiing
+    aircraft lying on its path ahead (kept from increment 3). Parked aircraft at stands are not traffic,
+    nor is an aircraft cleared to taxi that has not left its stand yet (it waits until it can leave safely).
   * Intersections: one aircraft per taxiway junction. A junction zone is held by the aircraft inside
     it, otherwise by the nearest aircraft within `intersection_claim_m`; everybody else stops before
     the zone. Holders are recomputed from positions every step, in aircraft order, so the result is
@@ -41,6 +57,7 @@ from dataclasses import dataclass, field
 
 from atc.surface.routing import TaxiRoute, TaxiRouter
 from atc.surface.safety import check_route
+from atc.surface.separation import Footprint, Pose, SeparationRules, pose_from, prepare
 from atc.surface.surface import COMPATIBLE_APPROXIMATE, INCOMPATIBLE, NM_M, UNKNOWN, AirportSurface
 
 KT_MS = NM_M / 3600.0            # one knot in metres per second
@@ -145,6 +162,9 @@ class GroundPath:
             self.cum.append(self.cum[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
         self.length = self.cum[-1]
         self._turns: list | None = None
+        self._turn_s: list = []
+        self._areas: list | None = None
+        self._area_s: list = []
 
     def _segment(self, s: float) -> int:
         if len(self.points) == 1:
@@ -176,13 +196,30 @@ class GroundPath:
             return None
         return _bearing(a, b)
 
+    def tail_point(self, s: float, back: float) -> tuple[float, float]:
+        """The route point `back` behind `s`; before the start of the path, straight back along its first
+        direction (the aircraft body behind a reference point that has just started)."""
+        if s - back >= 0.0 or len(self.points) == 1:
+            return self.point_at(s - back)
+        (x0, y0) = self.points[0]
+        for p in self.points[1:]:
+            d = math.hypot(p[0] - x0, p[1] - y0)
+            if d > 1e-9:
+                ux, uy = (p[0] - x0) / d, (p[1] - y0) / d
+                rest = back - s
+                return x0 - ux * rest, y0 - uy * rest
+        return self.points[0]
+
     def area_changes(self) -> list[tuple[float, str]]:
         """(distance, kind) wherever the movement area changes along the path."""
-        changes = []
-        for i, kind in enumerate(self.kinds):
-            if i == 0 or kind != self.kinds[i - 1]:
-                changes.append((self.cum[i], kind))
-        return changes
+        if self._areas is None:
+            changes = []
+            for i, kind in enumerate(self.kinds):
+                if i == 0 or kind != self.kinds[i - 1]:
+                    changes.append((self.cum[i], kind))
+            self._areas = changes
+            self._area_s = [s for s, _ in changes]
+        return self._areas
 
     def turn_limits(self, perf: TaxiPerformance) -> list[tuple[float, float]]:
         """(distance, speed limit in kt) at every vertex where the geometry turns, from its curvature."""
@@ -201,6 +238,7 @@ class GroundPath:
                 radius = perf.turn_window_m / (2.0 * math.sin(math.radians(angle) / 2.0))
                 turns.append((s, perf.turn_speed(radius)))
             self._turns = turns
+            self._turn_s = [s for s, _ in turns]
         return self._turns
 
 
@@ -214,6 +252,7 @@ class PathInfo:
     vacate_s: float | None         # landed runway vacated (arrival routes)
     bar_s: float | None            # departure holding point (the bar before the runway)
     junctions: list                # (first s, last s, intersection id) of taxiway intersections on the route
+    holds: dict = field(default_factory=dict)   # (runway, hold s, footprint) -> protected stop point (cache)
 
 
 # ---------------------------------------------------------------------------------------------- state
@@ -238,12 +277,42 @@ class GroundState:
                 "atc_hold_nm": self.atc_hold_nm, "hold_reason": self.hold_reason}
 
 
+class _Track:
+    """Predicted movement of one aircraft for one step (never saved)."""
+    __slots__ = ("plane", "state", "info", "fp", "positions", "poses", "callsign", "moving", "bbox",
+                 "yieldable", "priority", "at_stand", "route_poses", "prep", "grid")
+
+    def __init__(self, plane, state, info, fp: Footprint, positions, poses: list) -> None:
+        self.plane, self.state, self.info, self.fp = plane, state, info, fp
+        self.positions, self.poses, self.callsign = positions, poses, plane.callsign
+        first = poses[0]
+        self.moving = any(abs(p.x - first.x) > 1e-9 or abs(p.y - first.y) > 1e-9 for p in poses)
+        xs, ys = [p.x for p in poses], [p.y for p in poses]
+        self.bbox = (min(xs), min(ys), max(xs), max(ys))
+        self.yieldable, self.priority, self.at_stand = True, False, False
+        self.route_poses = None
+        self.grid = None
+        cache = {}
+        self.prep = []
+        for pose in poses:                 # poses repeat while an aircraft stands still: prepare each once
+            if pose not in cache:
+                cache[pose] = prepare(pose, fp)
+            self.prep.append(cache[pose])
+
+
 # ---------------------------------------------------------------------------------------------- controller
 class GroundControl:
     """Moves surface aircraft along their routes and keeps runway, stand and junction state."""
 
-    def __init__(self, surface: AirportSurface, router: TaxiRouter, perf: TaxiPerformance) -> None:
+    def __init__(self, surface: AirportSurface, router: TaxiRouter, perf: TaxiPerformance,
+                 separation: SeparationRules, footprint_of) -> None:
+        """`footprint_of(plane)` gives the aircraft's Footprint (profile dimensions or the explicit fallback)."""
         self.surface, self.router, self.perf = surface, router, perf
+        self.separation = separation
+        self.footprint_of = footprint_of
+        self.emergency_stops = 0                       # diagnostics only (not saved)
+        self.unresolved = 0                            # pair-steps no movement could keep apart (diagnostics)
+        self.predicted_conflicts: list[tuple] = []     # last step: (yielding, other, rule) for display/tests
         self.states: dict[str, GroundState] = {}
         self.runway_occupancy: dict[str, str] = {}     # runway id -> callsign physically on it
         self._paths: dict[str, tuple] = {}             # callsign -> (route object, rollout_end, PathInfo)
@@ -454,10 +523,28 @@ class GroundControl:
         problems = check_route(self.surface, route)
         if problems:
             raise ValueError(f"Taxi route rejected by the safety check: {problems[0]}.")
+        blocked = self.route_blocks(route)
+        if blocked:
+            raise ValueError(f"Taxi route rejected: {blocked}.")
         state = self.states.setdefault(callsign, GroundState())
         state.route, state.progress_nm, state.rollout_end = route, progress, rollout_end
         state.clearance, state.crossings, state.hold_reason, state.atc_hold = clearance, [], "", False
         self._paths.pop(callsign, None)
+
+    def route_blocks(self, route: TaxiRoute) -> str:
+        """Why a route is not allowed by the airport's operational blocks ("" when it is): it uses a closed
+        taxi edge, or enters a runway that never takes part in crossings or occupancy (independent of the
+        router, which avoids both)."""
+        surface = self.surface
+        closed = [edge for edge in list(route.edges) + list(route.lineup_edges) if edge in surface.blocked_edges]
+        if closed:
+            return f"it uses closed taxi edge {closed[0]}"
+        nodes = list(route.nodes[1:]) + ([route.entry_node] if route.entry_node else [])
+        for node in nodes:
+            hit = surface.nodes[node].runways & surface.blocked_runways
+            if hit:
+                return f"it enters runway {sorted(hit)[0]}, whose position is not reliable"
+        return ""
 
     def reroute_start(self, callsign: str, *, allow_turnaround: bool) -> list[tuple]:
         """Where a new route may begin: [(start node, heading there, prefix nodes, prefix edges, progress)].
@@ -523,7 +610,6 @@ class GroundControl:
     def limit(self, plane, state: GroundState, info: PathInfo) -> tuple[float, str]:
         """Clearance limit (distance along the path) and its reason, before safety stops."""
         perf, s = self.perf, state.progress_nm
-        stop = perf.hold_stop_m / NM_M
         limit, reason = info.path.length, "end"
         route = state.route
 
@@ -532,12 +618,13 @@ class GroundControl:
             if value < limit:
                 limit, reason = value, why
 
+        fp = self.footprint_of(plane)
         if route.purpose == "departure":
             runway = self.surface.runway_of_end(route.runway_end).id
             if state.clearance not in ("lineup", "takeoff"):
-                tighten(info.bar_s - stop, "holding_point")
+                tighten(self.hold_point(info, runway, info.bar_s, fp), "holding_point")
             elif s < info.bar_s and self.runway_occupancy.get(runway) not in (None, plane.callsign):
-                tighten(info.bar_s - stop, f"runway_occupied:{runway}")
+                tighten(self.hold_point(info, runway, info.bar_s, fp), f"runway_occupied:{runway}")
         if info.vacate_s is not None and not state.stand_assigned:
             # Never onto the stand itself before ATC has assigned it.
             tighten(min(info.vacate_s + perf.vacate_stop_m / NM_M, info.path.length - 1e-7), "awaiting_taxi")
@@ -545,9 +632,9 @@ class GroundControl:
             if hold_s is None or s > hold_s + 1e-9:
                 continue
             if runway not in state.crossings:
-                tighten(hold_s - stop, f"crossing:{runway}")
+                tighten(self.hold_point(info, runway, hold_s, fp), f"crossing:{runway}")
             elif self.runway_occupancy.get(runway) not in (None, plane.callsign):
-                tighten(hold_s - stop, f"runway_occupied:{runway}")
+                tighten(self.hold_point(info, runway, hold_s, fp), f"runway_occupied:{runway}")
         if state.atc_hold:
             tighten(max(s, state.atc_hold_nm), "atc")
         return max(limit, s), reason
@@ -612,14 +699,20 @@ class GroundControl:
             return ""
         # Do not block the box: enter a runway crossing or an intersection only when the way out is clear.
         release, stop = perf.vacate_release_m / NM_M, perf.hold_stop_m / NM_M
+        fp = self.footprint_of(plane)
         for runway, hold_s, far_s in info.crossings:
-            if hold_s is None or far_s is None or s > hold_s - stop + ZONE_EPS_NM or hold_s - stop > limit:
+            if hold_s is None or far_s is None or s > hold_s - stop + ZONE_EPS_NM:
                 continue
-            if hold_s - stop - s > perf.lookahead_m / NM_M:
+            entry = self.hold_point(info, runway, hold_s, fp)
+            if s > entry + ZONE_EPS_NM:
+                entry = hold_s - stop
+            if entry > limit:
+                continue
+            if entry - s > perf.lookahead_m / NM_M:
                 break
             why = blocked(hold_s, far_s + release + separation)
-            if why and hold_s - stop < limit:
-                limit, reason = max(s, hold_s - stop), why
+            if why and entry < limit:
+                limit, reason = max(s, entry), why
             break
         for first, last, node in info.junctions:
             if s > first + ZONE_EPS_NM or s >= last or first > min(limit, s + perf.lookahead_m / NM_M):
@@ -661,6 +754,573 @@ class GroundControl:
                         break
         return limit, reason
 
+    # ------------------------------------------------------------------ movement model
+    def _advance(self, plane, state: GroundState, info: PathInfo, s0: float, v0: float, heading: float,
+                 limit: float, speed_cap) -> tuple[float, float, float, bool]:
+        """One second of the movement model: (s1, speed, heading, stopped at the limit).
+
+        Base speed of the area, curvature and slower areas ahead, braking to the limit, pivot rule; the
+        aircraft never moves past `limit`. Used for the real step and, unchanged, for prediction."""
+        perf, path = self.perf, info.path
+        kind = path.kind_at(s0)
+        if plane.phase == "ROLLOUT" and kind == "runway":
+            cap = max(v0 - perf.rollout_decel_kt_s, perf.speed_kt["runway_exit"])
+            brake = max(perf.brake_kt_s, perf.rollout_decel_kt_s)
+        else:
+            cap = speed_cap(plane, kind)
+            brake = perf.brake_kt_s
+        through = state.clearance == "takeoff" and limit >= path.length - 1e-9     # rolling take-off
+        if limit - s0 <= 1e-9 and not through:
+            allowed = 0.0
+        else:
+            allowed = cap
+            ahead = s0 + perf.lookahead_m / NM_M
+            turns = path.turn_limits(perf)
+            for i in range(bisect.bisect_left(path._turn_s, s0 - 1e-9), len(turns)):
+                s_c, v_c = turns[i]
+                if s_c > ahead:
+                    break
+                d = (s_c - s0) * NM_M
+                allowed = min(allowed, math.sqrt((v_c * KT_MS) ** 2 + 2 * perf.planning_decel_ms2 * d) / KT_MS)
+            areas = path.area_changes()
+            for i in range(bisect.bisect_right(path._area_s, s0), len(areas)):    # slow before a slower area
+                s_c, area = areas[i]
+                if s_c > ahead:
+                    break
+                if area == "runway":
+                    continue
+                v_c = speed_cap(plane, area)
+                d = (s_c - s0) * NM_M
+                allowed = min(allowed, math.sqrt((v_c * KT_MS) ** 2 + 2 * perf.planning_decel_ms2 * d) / KT_MS)
+            if not through:
+                d = max(0.0, (limit - s0) * NM_M)
+                allowed = min(allowed, math.sqrt(2 * perf.planning_decel_ms2 * d) / KT_MS)
+        target = path.heading_at(s0, perf.heading_window_m / NM_M)
+        if target is not None and _deflection(heading, target) > 60:
+            allowed = min(allowed, perf.pivot_speed_kt)
+        if allowed >= v0:
+            speed = min(allowed, v0 + perf.accel_kt_s)
+        else:
+            speed = max(allowed, v0 - brake, 0.0)
+        # Never past the limit: if braking alone would overrun it, the aircraft stops at the limit.
+        s1 = min(s0 + speed / 3600.0, limit)
+        stopped = s1 >= limit - 1e-12 and not through
+        if stopped:
+            speed = 0.0
+        new_heading = path.heading_at(s1, perf.heading_window_m / NM_M)
+        if new_heading is not None:
+            heading = _turn_towards(heading, new_heading, perf.heading_rate_deg_s)
+        return s1, speed, heading, stopped
+
+    # ------------------------------------------------------------------ separation: poses and tracks
+    def _pose_on(self, info: PathInfo, s: float, fp: Footprint, heading: float) -> Pose:
+        return pose_from(info.path.point_at(s), info.path.tail_point(s, fp.length_m / NM_M), heading)
+
+    @staticmethod
+    def _pose_straight(x: float, y: float, heading: float) -> Pose:
+        return Pose(x, y, heading % 360.0)
+
+    def pose_of(self, plane) -> Pose:
+        """The aircraft's current pose: reference point at its position, body along the route behind it."""
+        info = self.info(plane.callsign)
+        if info is not None:
+            return self._pose_on(info, self.states[plane.callsign].progress_nm, self.footprint_of(plane), plane.heading)
+        return self._pose_straight(plane.x, plane.y, plane.heading)
+
+    def _at_stand(self, plane, state) -> bool:
+        """Cleared to taxi but still at its stand (not yet moved): treated like a parked aircraft."""
+        return (state is not None and state.route is not None and state.route.purpose == "departure"
+                and bool(state.stand) and state.progress_nm <= 1e-9 and plane.speed == 0)
+
+    def outside_runway_envelope(self, pose: Pose, fp: Footprint, runway_id: str) -> bool:
+        """An aircraft standing at `pose` keeps the separation minimum from any aircraft on the runway
+        centreline, taking the largest aircraft of the dataset as the runway user (conservative)."""
+        rules, runway = self.separation, self.surface.runways[runway_id]
+        (x1, y1), (x2, y2) = [(runway.ends[d].x, runway.ends[d].y) for d in runway.designators]
+        dx, dy = x2 - x1, y2 - y1
+        length2 = dx * dx + dy * dy or 1e-18
+
+        def closest(x, y):
+            t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / length2))
+            return x1 + dx * t, y1 + dy * t
+        nx, ny = closest(pose.x, pose.y)
+        # A runway whose mapped position differs from the reference laterally carries that difference as
+        # extra margin (capabilities: position_confirmed_extent_disputed).
+        extra = self.surface.runway_uncertainty_m.get(runway_id, 0.0)
+        if math.hypot(pose.x - nx, pose.y - ny) * NM_M < rules.baseline_m + extra:
+            return False
+        cx, cy = pose.centre_m(fp)
+        px, py = closest(cx / NM_M, cy / NM_M)
+        user = rules.fallback
+        heading = runway.ends[runway.designators[0]].true_heading
+        h = math.radians(heading)
+        ux, uy = math.sin(h), math.cos(h)
+        for shift in (-user.half_length, 0.0, user.half_length):
+            centre = (px + ux * shift / NM_M, py + uy * shift / NM_M)
+            other = Pose(centre[0] + ux * user.half_length / NM_M, centre[1] + uy * user.half_length / NM_M, heading)
+            if rules.geometry_slack_m(pose, fp, other, user) < extra:
+                return False
+        return True
+
+    def hold_point(self, info: PathInfo, runway_id: str, hold_s: float, fp: Footprint) -> float:
+        """Where an aircraft stops short of a runway: 10 m before its holding point, or earlier where that
+        point lies inside the runway's separation envelope (holding points the importer synthesised too
+        close to the runway): then at the first point back along the route that is outside it."""
+        key = (runway_id, hold_s, fp)
+        if key not in info.holds:
+            s = hold_s - self.perf.hold_stop_m / NM_M
+            step, earliest = 5.0 / NM_M, max(0.0, s - 400.0 / NM_M)
+            while s > earliest and not self.outside_runway_envelope(self._pose_on(info, s, fp, 0.0), fp, runway_id):
+                s -= step
+            info.holds[key] = max(s, earliest)
+        return info.holds[key]
+
+    def has_runway_priority(self, callsign: str) -> bool:
+        """Inside a runway area, or holding a line-up, take-off or crossing clearance for the runway ahead:
+        others give way so that the runway is entered and vacated without delay."""
+        state = self.states.get(callsign)
+        if state is None or state.route is None:
+            return False
+        if self.inside_runway_area(callsign):
+            return True
+        if state.route.purpose == "departure" and state.clearance in ("lineup", "takeoff"):
+            return True
+        return bool(state.crossings)
+
+    def _track(self, plane, state, info, limit, speed_cap, fp) -> "_Track":
+        """Predicted movement (traffic ignored) along the aircraft's own route geometry.
+
+        0 to `horizon_s`: this module's movement model, sampled every `sample_s`. Then, to
+        `extended_s`, a coarse continuation every `extended_step_s` at the area's base speed up to the
+        clearance limit, so that encounters that build up slowly (opposite directions on parallel
+        taxiways) are seen before either aircraft has entered the shared section. A departure cleared for
+        take-off continues as its take-off roll along the runway once it reaches the end of its path."""
+        rules = self.separation
+        seconds, speeds = [state.progress_nm], [plane.speed]
+        s, v, h = state.progress_nm, plane.speed, plane.heading
+        through = state.clearance == "takeoff" and limit >= info.path.length - 1e-9
+        if v == 0 and limit - s <= 1e-9 and not through:
+            # Held at its limit: it stays where it is (the movement model gives exactly this).
+            seconds += [s] * rules.horizon_s
+            speeds += [0.0] * rules.horizon_s
+        else:
+            for _ in range(rules.horizon_s):
+                s, v, h, _ = self._advance(plane, state, info, s, v, h, limit, speed_cap)
+                seconds.append(s)
+                speeds.append(v)
+        per_second = round(1.0 / rules.sample_s)
+        times, values = [], []
+        for k in range(rules.horizon_s):
+            for m in range(per_second):
+                times.append(k + m / per_second)
+                values.append(seconds[k] + (seconds[k + 1] - seconds[k]) * m / per_second)
+        times.append(float(rules.horizon_s))
+        values.append(seconds[-1])
+        t, s = float(rules.horizon_s), seconds[-1]
+        while t < rules.extended_s - 1e-9:
+            t += rules.extended_step_s
+            if s < limit - 1e-12:
+                v = max(speeds[-1], speed_cap(plane, info.path.kind_at(s)))
+                s = min(limit, s + v * rules.extended_step_s / 3600.0)
+            times.append(t)
+            values.append(s)
+        roll = None
+        if state.route.purpose == "departure" and state.clearance == "takeoff":
+            end_k = next((k for k, value in enumerate(seconds) if value >= info.path.length - 1e-9), None)
+            if end_k is not None:
+                roll = (end_k, speeds[end_k], self.surface.end_heading(state.route.runway_end))
+            elif limit >= info.path.length - 1e-9 and values[-1] >= info.path.length - 1e-9:
+                end_t = next(t for t, value in zip(times, values) if value >= info.path.length - 1e-9)
+                roll = (end_t, speed_cap(plane, "lineup"), self.surface.end_heading(state.route.runway_end))
+        return self._track_from(plane, state, info, fp, times, values, roll)
+
+    def _track_from(self, plane, state, info, fp, times, values, roll=None) -> "_Track":
+        poses, cache = [], {}
+        end = info.path.point_at(info.path.length)
+
+        def rolling(t):
+            end_t, speed, heading = roll
+            tau = t - end_t
+            d = (speed * tau + 0.5 * 4.0 * tau * tau) / 3600.0
+            h = math.radians(heading)
+            return self._pose_straight(end[0] + math.sin(h) * d, end[1] + math.cos(h) * d, heading)
+        horizon = float(self.separation.horizon_s)
+        grid_values = grid_poses = None
+        for t, s in zip(times, values):
+            if roll is not None and t >= roll[0]:
+                poses.append(rolling(t))
+                continue
+            if s not in cache:
+                if t > horizon + 1e-9 and s > values[0]:
+                    # Coarse part of the prediction: the nearest 10 m route sample (at most 5 m off).
+                    if grid_values is None:
+                        grid_values, grid_poses = self._path_poses(info, fp)
+                    i = min(len(grid_values) - 1, max(0, round(s / (self.ROUTE_SAMPLE_M / NM_M))))
+                    cache[s] = grid_poses[i]
+                else:
+                    cache[s] = self._pose_on(info, s, fp, plane.heading)
+            poses.append(cache[s])
+        track = _Track(plane, state, info, fp, values, poses)
+        track.yieldable = not (plane.phase == "ROLLOUT" and state.progress_nm < info.prefix)
+        track.priority = self.has_runway_priority(plane.callsign)
+        track.at_stand = self._at_stand(plane, state)
+        return track
+
+    def _sample_times(self) -> list:
+        rules = self.separation
+        per_second = round(1.0 / rules.sample_s)
+        times = [m / per_second for m in range(rules.horizon_s * per_second + 1)]
+        t = float(rules.horizon_s)
+        while t < rules.extended_s - 1e-9:
+            t += rules.extended_step_s
+            times.append(t)
+        return times
+
+    def _straight_track(self, plane, fp) -> "_Track":
+        """Aircraft without a ground route (take-off roll): straight ahead on the runway, accelerating."""
+        h = math.radians(plane.heading)
+        ux, uy = math.sin(h), math.cos(h)
+        accel = 4.0
+        poses = []
+        for t in self._sample_times():
+            d = (plane.speed * t + 0.5 * accel * t * t) / 3600.0
+            poses.append(self._pose_straight(plane.x + ux * d, plane.y + uy * d, plane.heading))
+        track = _Track(plane, None, None, fp, None, poses)
+        track.yieldable, track.priority = False, True
+        return track
+
+    # ------------------------------------------------------------------ separation: prediction and yielding
+    def _first_conflict(self, a: "_Track", b: "_Track") -> int | None:
+        """Index of the first sample where the pair would infringe (or lose margin it lacks already)."""
+        if not (a.moving or b.moving):
+            return None
+        if (a.at_stand and not a.moving) or (b.at_stand and not b.moving):
+            return None                        # still on its stand and staying there: like a parked aircraft
+        rules = self.separation
+        reach = rules.reach_nm(a.fp, b.fp)
+        if (a.bbox[0] - reach > b.bbox[2] or b.bbox[0] - reach > a.bbox[2]
+                or a.bbox[1] - reach > b.bbox[3] or b.bbox[1] - reach > a.bbox[3]):
+            return None
+        pa, pb = a.prep, b.prep
+        reach_m = reach * NM_M
+        # A pair already too close may not get closer; an aircraft leaving its stand must be fully clear.
+        theta = (0.0 if a.at_stand or b.at_stand else min(0.0, rules.margin_prepared(pa[0], pb[0]))) - 1e-3
+        for k in range(1, len(pa)):
+            p, q = pa[k], pb[k]
+            if abs(p[0] - q[0]) > reach_m or abs(p[1] - q[1]) > reach_m:
+                continue
+            if rules.margin_prepared(p, q) < theta:
+                return k
+        return None
+
+    def _yielders(self, a: "_Track", b: "_Track", k: int) -> tuple[list, str]:
+        """Which aircraft give way for a conflict predicted at sample k, and the rule that decided it."""
+        if not a.yieldable and not b.yieldable:
+            return [], "neither can stop"
+        if not a.yieldable or not b.yieldable:
+            return [b if not a.yieldable else a], "runway traffic that cannot stop has priority"
+        if a.at_stand != b.at_stand:
+            return [a if a.at_stand else b], "an aircraft on its stand waits"
+        if a.moving != b.moving:
+            return [a if a.moving else b], "a moving aircraft gives way to one that is holding"
+        if a.priority != b.priority:
+            return [b if a.priority else a], "an aircraft on or cleared onto a runway has priority"
+        if self._same_lane_head_on(a, b):
+            return [a, b], "head-on on the same taxiway: both stop"
+        # Whoever is nearer (along its own route) to where the two routes come too close goes first. The
+        # distances are geometric, so the order does not change while one aircraft waits.
+        da, db = self._route_entry(a, b), self._route_entry(b, a)
+        if abs(da - db) > 1.0:
+            return [a if da > db else b], "the aircraft farther from the conflict area gives way"
+        return [a if a.callsign > b.callsign else b], "tie: callsign order"
+
+    @staticmethod
+    def _edges_ahead(track: "_Track") -> list:
+        """(edge, from node, to node) of the route from the aircraft's current edge to the farthest point
+        it is predicted to reach."""
+        state, info = track.state, track.info
+        if info is None or not state.route.edges:
+            return []
+        first = max(0, bisect.bisect_right(info.node_s, track.positions[0]) - 1)
+        last = max(first, bisect.bisect_right(info.node_s, track.positions[-1]) - 1)
+        route = state.route
+        return [(route.edges[i], route.nodes[i], route.nodes[i + 1]) for i in range(first, min(last + 1, len(route.edges)))]
+
+    def _same_lane_head_on(self, a: "_Track", b: "_Track") -> bool:
+        ahead = {(edge, end) for edge, _, end in self._edges_ahead(a)}
+        return any((edge, start) in ahead for edge, start, _ in self._edges_ahead(b))
+
+    ROUTE_SAMPLE_M = 10.0
+    ROUTE_AHEAD_M = 2500.0
+    GRID_M = 250.0                     # cell of the obstacle grids: at least the largest reach of any pair
+
+    def _path_poses(self, info: PathInfo, fp: Footprint) -> tuple:
+        """(s values, poses) every 10 m along the whole path (and its end), computed once per route."""
+        key = ("poses", fp)
+        if key not in info.holds:
+            values, poses, step = [], [], self.ROUTE_SAMPLE_M / NM_M
+            s = 0.0
+            while s <= info.path.length + 1e-12:
+                values.append(s)
+                poses.append(self._pose_on(info, s, fp, 0.0))
+                s += step
+            values.append(info.path.length)
+            poses.append(self._pose_on(info, info.path.length, fp, 0.0))
+            info.holds[key] = (values, poses)
+        return info.holds[key]
+
+    def _path_samples(self, info: PathInfo, fp: Footprint) -> tuple:
+        """(s values, prepared poses) every 10 m along the whole path, computed once per route."""
+        key = ("samples", fp)
+        if key not in info.holds:
+            values, poses = self._path_poses(info, fp)
+            info.holds[key] = (values, [prepare(pose, fp) for pose in poses])
+        return info.holds[key]
+
+    def _route_samples(self, track: "_Track") -> list:
+        """[(distance ahead in m, prepared pose)] every 10 m along where the aircraft is going, from where it
+        is now (its route to the end, or to its holding point without a line-up clearance; beyond the end
+        of the path, its predicted take-off roll), at most 2.5 km. Time-independent."""
+        if track.route_poses is None:
+            samples = [(0.0, track.prep[0])]
+            if track.info is not None:
+                s0 = track.positions[0]
+                end = track.info.path.length
+                if track.state.route.purpose == "departure" and track.state.clearance not in ("lineup", "takeoff"):
+                    end = min(end, track.info.bar_s)
+                end = min(end, s0 + self.ROUTE_AHEAD_M / NM_M)
+                values, prepared = self._path_samples(track.info, track.fp)
+                for i in range(bisect.bisect_right(values, s0), len(values)):
+                    if values[i] > end + 1e-12:
+                        break
+                    samples.append(((values[i] - s0) * NM_M, prepared[i]))
+                if track.state.clearance == "takeoff":
+                    beyond = [q for t, q in zip(track.positions, track.prep) if t >= track.info.path.length - 1e-9]
+                    samples += [(math.inf, q) for q in dict.fromkeys(beyond)]
+            else:
+                first, h = track.poses[0], math.radians(track.poses[0].axis)
+                d = self.ROUTE_SAMPLE_M
+                while d <= self.ROUTE_AHEAD_M:
+                    pose = Pose(first.x + math.sin(h) * d / NM_M, first.y + math.cos(h) * d / NM_M, first.axis)
+                    samples.append((d, prepare(pose, track.fp)))
+                    d += self.ROUTE_SAMPLE_M
+            track.route_poses = samples
+        return track.route_poses
+
+    def _route_grid(self, track: "_Track") -> dict:
+        if track.grid is None:
+            grid: dict = {}
+            for d, q in self._route_samples(track):
+                grid.setdefault((int(q[0] // self.GRID_M), int(q[1] // self.GRID_M)), []).append((d, q))
+            track.grid = grid
+        return track.grid
+
+    def _near(self, grid: dict, p: tuple):
+        cx, cy = int(p[0] // self.GRID_M), int(p[1] // self.GRID_M)
+        for gx in (cx - 1, cx, cx + 1):
+            for gy in (cy - 1, cy, cy + 1):
+                yield from grid.get((gx, gy), ())
+
+    def _route_entry(self, a: "_Track", b: "_Track") -> float:
+        """Distance (m) along a's remaining route to its first point that is too close to any point of b's
+        remaining route (infinity if none). Purely geometric: it does not change while either waits."""
+        rules = self.separation
+        reach_m = rules.reach_nm(a.fp, b.fp) * NM_M
+        theta = min(0.0, rules.margin_prepared(a.prep[0], b.prep[0])) - 1e-3
+        grid = self._route_grid(b)
+        for d, p in self._route_samples(a):
+            for _, q in self._near(grid, p):
+                if abs(p[0] - q[0]) <= reach_m and abs(p[1] - q[1]) <= reach_m and rules.margin_prepared(p, q) < theta:
+                    return d
+        return math.inf
+
+    def _stop_point(self, y: "_Track", other: "_Track", k: int) -> float:
+        """Farthest point on y's route, at most where it would be at the conflict, where y can stand and
+        stay clear of where the other aircraft is going (the rest of its route from where it is now, and
+        its predicted take-off roll). Waiting clear of the other's route, not only of its next seconds, is
+        what lets it pass; a follower can still follow, since the leader's route starts ahead of it.
+        Its current position if no such point exists."""
+        rules = self.separation
+        s0, s_end = y.positions[0], y.positions[k]
+        reach_m = rules.reach_nm(y.fp, other.fp) * NM_M
+        theta = (0.0 if y.at_stand else min(0.0, rules.margin_prepared(y.prep[0], other.prep[0]))) - 1e-3
+        grid = self._route_grid(other)
+
+        def clear(s):
+            p = prepare(self._pose_on(y.info, s, y.fp, y.plane.heading), y.fp)
+            for _, q in self._near(grid, p):
+                if abs(p[0] - q[0]) <= reach_m and abs(p[1] - q[1]) <= reach_m and rules.margin_prepared(p, q) < theta:
+                    return False
+            return True
+        best, s = s0, s0
+        while True:
+            ahead = (s - s0) * NM_M
+            s += (5.0 if ahead < 100.0 else 20.0) / NM_M           # fine near the aircraft, coarser beyond
+            if s > s_end + 1e-12 or not clear(s):
+                break
+            best = s
+        # Never wait inside a runway area not yet entered: wait at its holding point instead.
+        if not self.inside_runway_area(y.callsign):
+            info = y.info
+            release = self.perf.vacate_release_m / NM_M
+            areas = [(runway, hold_s, far_s) for runway, hold_s, far_s in info.crossings if hold_s is not None]
+            if info.bar_s is not None:
+                areas.append((self.surface.runway_of_end(y.state.route.runway_end).id, info.bar_s, None))
+            for runway, hold_s, far_s in areas:
+                entry = self.hold_point(info, runway, hold_s, y.fp)
+                if entry < s0 - 1e-9:
+                    continue
+                if best > entry and (far_s is None or best < far_s + release):
+                    best = max(s0, entry)
+        return best
+
+    def _predict(self, movers, others, speed_cap) -> dict:
+        """callsign -> (stop point, other callsign) for every aircraft that must give way this second."""
+        tracks, fps = [], {}
+        for plane, state, info, limit in movers:
+            fp = self.footprint_of(plane)
+            fps[plane.callsign] = fp
+            tracks.append(self._track(plane, state, info, limit, speed_cap, fp))
+        tracks += [self._straight_track(plane, self.footprint_of(plane)) for plane in others]
+        by_callsign = {track.callsign: track for track in tracks}
+        limits = {plane.callsign: limit for plane, _, _, limit in movers}
+        stops: dict = {}
+        self.predicted_conflicts = []
+        changed = {track.callsign for track in tracks}
+        for _ in range(2):                    # second round: re-check the aircraft that now stop earlier
+            found = []
+            for i, a in enumerate(tracks):
+                for b in tracks[i + 1:]:
+                    if a.at_stand and b.at_stand:
+                        continue
+                    if a.callsign not in changed and b.callsign not in changed:
+                        continue
+                    k = self._first_conflict(a, b)
+                    if k is not None:
+                        found.append((a, b, k))
+            changed = set()
+            for a, b, k in found:
+                yielders, rule = self._yielders(a, b, k)
+                if not yielders:
+                    self.unresolved += 1
+                for y in yielders:
+                    if y.info is None:
+                        continue
+                    other = b if y is a else a
+                    point = self._stop_point(y, other, k)
+                    if y.callsign not in stops or point < stops[y.callsign][0]:
+                        stops[y.callsign] = (point, other.callsign)
+                        changed.add(y.callsign)
+                    self.predicted_conflicts.append((y.callsign, other.callsign, rule))
+            for callsign in sorted(changed):
+                old = by_callsign[callsign]
+                limit = min(limits[callsign], stops[callsign][0])
+                new = self._track(old.plane, old.state, old.info, limit, speed_cap, old.fp)
+                tracks[tracks.index(old)] = by_callsign[callsign] = new
+            if not changed:
+                break
+        return stops
+
+    # ------------------------------------------------------------------ separation: the guarantee
+    def _guarantee(self, proposals: dict, others, movers_by_callsign) -> None:
+        """Cut back any move that would infringe separation at the new positions (or reduce the margin of
+        a pair already too close), along the aircraft's own route, to the farthest safe point."""
+        rules = self.separation
+        entries = {}
+        for callsign, item in proposals.items():
+            plane, state, info = movers_by_callsign[callsign]
+            if self._at_stand(plane, state) and item["s1"] <= item["s0"] + 1e-12:
+                continue                       # still on its stand: like a parked aircraft
+            fp = self.footprint_of(plane)
+            item["fp"] = fp
+            item["pose0"] = self._pose_on(info, item["s0"], fp, plane.heading)
+            item["pose1"] = self._pose_on(info, item["s1"], fp, item["heading"])
+            item["revertible"] = not (plane.phase == "ROLLOUT" and item["s0"] < info.prefix)
+            item["priority"] = self.has_runway_priority(callsign)
+            item["was_at_stand"] = self._at_stand(plane, state)
+            entries[callsign] = item
+        for plane in others:                   # take-off roll: where it will be after this second
+            fp = self.footprint_of(plane)
+            h = math.radians(plane.heading)
+            d = (plane.speed + 4.0) / 3600.0
+            entries[plane.callsign] = {"fp": fp, "pose0": self._pose_straight(plane.x, plane.y, plane.heading),
+                                       "pose1": self._pose_straight(plane.x + math.sin(h) * d, plane.y + math.cos(h) * d,
+                                                                    plane.heading),
+                                       "revertible": False, "priority": True, "s0": 0.0, "s1": 0.0}
+        names = sorted(entries)
+        pairs = []
+        for i, a in enumerate(names):
+            ea = entries[a]
+            for b in names[i + 1:]:
+                eb = entries[b]
+                reach = rules.reach_nm(ea["fp"], eb["fp"]) + 0.02
+                if abs(ea["pose0"].x - eb["pose0"].x) > reach or abs(ea["pose0"].y - eb["pose0"].y) > reach:
+                    continue
+                if ea.get("was_at_stand") or eb.get("was_at_stand"):
+                    theta = -1e-3              # leaving the stand: only into a fully separated position
+                else:
+                    theta = min(0.0, rules.margin_m(ea["pose0"], ea["fp"], eb["pose0"], eb["fp"])) - 1e-3
+                pairs.append((a, b, theta))
+
+        def violated(a, b, theta):
+            ea, eb = entries[a], entries[b]
+            return rules.margin_m(ea["pose1"], ea["fp"], eb["pose1"], eb["fp"]) < theta
+
+        def cut(name, other, theta):
+            """Largest s in [s0, s1] keeping the pair at or above theta (bisection on the route)."""
+            e, o = entries[name], entries[other]
+            plane, state, info = movers_by_callsign[name]
+            lo, hi = e["s0"], e["s1"]
+            pose_lo = e["pose0"]
+            if rules.margin_m(pose_lo, e["fp"], o["pose1"], o["fp"]) < theta:
+                hi = lo
+            for _ in range(14):
+                if hi - lo < 0.05 / NM_M:
+                    break
+                mid = (lo + hi) / 2
+                pose = self._pose_on(info, mid, e["fp"], e["heading"])
+                if rules.margin_m(pose, e["fp"], o["pose1"], o["fp"]) >= theta:
+                    lo, pose_lo = mid, pose
+                else:
+                    hi = mid
+            speed = (lo - e["s0"]) * 3600.0
+            if speed < plane.speed - self.perf.brake_kt_s - 1e-6:
+                self.emergency_stops += 1
+            e["s1"], e["pose1"], e["speed"] = lo, pose_lo, speed
+            e["stopped"] = lo <= e["s0"] + 1e-12
+            e["reason"] = f"traffic:{other}"
+
+        for _ in range(4 * len(entries) + 8):
+            changed = False
+            for a, b, theta in pairs:
+                if not violated(a, b, theta):
+                    continue
+                ea, eb = entries[a], entries[b]
+                movable = [n for n, e in ((a, ea), (b, eb)) if e["revertible"] and e["s1"] > e["s0"] + 1e-12]
+                if not movable:
+                    self.unresolved += 1
+                    continue
+                if len(movable) == 2:
+                    # Cut the aircraft outside a runway area first, then the one whose own move costs more.
+                    def own_cost(n):
+                        e, o = entries[n], entries[b if n == a else a]
+                        return rules.margin_m(e["pose1"], e["fp"], o["pose0"], o["fp"])
+                    movable.sort(key=lambda n: (entries[n]["priority"], own_cost(n), n))
+                name = movable[0]
+                cut(name, b if name == a else a, theta)
+                changed = True
+                if violated(a, b, theta) and len(movable) == 2:
+                    cut(movable[1], name, theta)
+            if not changed:
+                break
+        else:
+            for a, b, theta in pairs:          # did not settle: nobody involved moves this second
+                if violated(a, b, theta):
+                    for n in (a, b):
+                        e = entries[n]
+                        if e["revertible"] and e["s1"] > e["s0"]:
+                            cut(n, b if n == a else a, math.inf)
+
     def step(self, aircraft, speed_cap) -> list[tuple]:
         """Advance every aircraft that follows a ground path by one second. Returns events for the session.
 
@@ -683,55 +1343,36 @@ class GroundControl:
         holders = self._junction_holders([(p, st, i, lim[0]) for p, st, i, lim in movers])
         obstacles = self._obstacles(aircraft)
         release = perf.vacate_release_m / NM_M
+        # 1. Clearance limits and the path rules (intersections, way out, on-path 60 m).
+        limited = []
         for plane, state, info, (limit, reason) in movers:
-            path, s0 = info.path, state.progress_nm
+            s0 = state.progress_nm
             safe_limit, safe_reason = self._safety_limit(plane, state, info, obstacles, holders, limit, reason)
             if plane.phase == "ROLLOUT" and s0 < info.prefix:
                 safe_limit, safe_reason = (limit, reason) if safe_limit < info.prefix else (safe_limit, safe_reason)
             if safe_limit < limit:
                 limit, reason = safe_limit, safe_reason
-            # Speed: base speed of the area, curvature ahead, braking to the limit.
-            kind = path.kind_at(s0)
-            if plane.phase == "ROLLOUT" and kind == "runway":
-                cap = max(plane.speed - perf.rollout_decel_kt_s, perf.speed_kt["runway_exit"])
-                brake = max(perf.brake_kt_s, perf.rollout_decel_kt_s)
-            else:
-                cap = speed_cap(plane, kind)
-                brake = perf.brake_kt_s
-            if limit - s0 <= 1e-9 and not (state.clearance == "takeoff" and limit >= path.length - 1e-9):
-                allowed = 0.0
-            else:
-                allowed = cap
-                ahead = s0 + perf.lookahead_m / NM_M
-                for s_c, v_c in path.turn_limits(perf):
-                    if s_c < s0 - 1e-9:
-                        continue
-                    if s_c > ahead:
-                        break
-                    d = (s_c - s0) * NM_M
-                    allowed = min(allowed, math.sqrt((v_c * KT_MS) ** 2 + 2 * perf.planning_decel_ms2 * d) / KT_MS)
-                for s_c, area in path.area_changes():      # slow down before entering a slower area
-                    if s_c <= s0 or area == "runway":
-                        continue
-                    if s_c > ahead:
-                        break
-                    v_c = speed_cap(plane, area)
-                    d = (s_c - s0) * NM_M
-                    allowed = min(allowed, math.sqrt((v_c * KT_MS) ** 2 + 2 * perf.planning_decel_ms2 * d) / KT_MS)
-                rolling_takeoff = state.clearance == "takeoff" and limit >= path.length - 1e-9
-                if not rolling_takeoff:
-                    d = max(0.0, (limit - s0) * NM_M)
-                    allowed = min(allowed, math.sqrt(2 * perf.planning_decel_ms2 * d) / KT_MS)
-            target_heading = path.heading_at(s0, perf.heading_window_m / NM_M)
-            if target_heading is not None and _deflection(plane.heading, target_heading) > 60:
-                allowed = min(allowed, perf.pivot_speed_kt)
-            if allowed >= plane.speed:
-                speed = min(allowed, plane.speed + perf.accel_kt_s)
-            else:
-                speed = max(allowed, plane.speed - brake, 0.0)
-            # Never past the limit: if braking alone would overrun it, the aircraft stops at the limit.
-            s1 = min(s0 + speed / 3600.0, limit)
-            stopped = s1 >= limit - 1e-12 and not (state.clearance == "takeoff" and limit >= path.length - 1e-9)
+            limited.append((plane, state, info, limit, reason))
+        # 2. Predictive separation: stop points for the aircraft that give way.
+        rolling = [p for p in aircraft if p.movement_domain == "SURFACE" and p.phase == "TAKEOFF ROLL"]
+        stops = self._predict([(p, st, i, lim) for p, st, i, lim, _ in limited], rolling, speed_cap)
+        # 3. Each aircraft's move for this second.
+        proposals = {}
+        for plane, state, info, limit, reason in limited:
+            if plane.callsign in stops and stops[plane.callsign][0] < limit:
+                limit, reason = stops[plane.callsign][0], f"traffic:{stops[plane.callsign][1]}"
+            s0 = state.progress_nm
+            s1, speed, heading, stopped = self._advance(plane, state, info, s0, plane.speed, plane.heading, limit, speed_cap)
+            proposals[plane.callsign] = {"s0": s0, "s1": s1, "speed": speed, "heading": heading,
+                                         "stopped": stopped, "reason": reason}
+        # 4. Guarantee at the new positions.
+        by_callsign = {plane.callsign: (plane, state, info) for plane, state, info, _, _ in limited}
+        self._guarantee(proposals, rolling, by_callsign)
+        # 5. Apply.
+        for plane, state, info, limit, _ in limited:
+            item = proposals[plane.callsign]
+            path, s0, s1, speed = info.path, item["s0"], item["s1"], item["speed"]
+            stopped, reason = item["stopped"], item["reason"]
             if stopped:
                 speed = 0.0
             state.progress_nm = s1

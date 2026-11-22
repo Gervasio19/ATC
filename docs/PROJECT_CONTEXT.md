@@ -1,6 +1,11 @@
 # Project Context
 
-## Current state (2026-11-20)
+## Current state (2026-11-22)
+
+- Tower coverage: 14 of 15 hubs on the real layout. The importer classification is unchanged; a per-mode capability model (`atc/surface/capabilities.py`) restricts Tower at VTBS, VHHH, KJFK and KATL to the runways that passed validation, because their only critical findings are runway-local reference disagreements and every taxi-network check passed. OMDB stays refused (no runway passed; the reference contradicts itself). The restricted-Tower policy and the OMDB exception await Product Owner approval. Report: `docs/reports/2026-11-20-tower-coverage-remediation.md`.
+- Ground separation is predictive (`atc/surface/separation.py`, `GroundControl`): 60 m between aircraft reference points plus, in addition, 15 m physical clearance between the footprints (the larger requirement applies), predicted along each route (0–30 s detailed, to 120 s coarse), fixed yielding rules, waiting points clear of the other aircraft's route, protected holding points outside runway envelopes, runway clearances refused while an aircraft stands within the runway envelope, and a per-second guarantee. 0 infringements in the 30-minute measurement at all 14 airports (was up to 1,648 pair-seconds). Report: `docs/reports/2026-11-20-aircraft-separation-remediation.md`.
+
+## State on 2026-11-20
 
 - Tower plays on the real airport layout (`AirportSurface`, OpenStreetMap) at the 10 Tower-playable airports: smooth taxi along real taxiways, context-based taxi speed, holding before the actual holding bars, runway crossings with clearances, per-runway occupancy, landing exits, stand proposal and assignment, re-routing, ATC hold, 60 m / one-per-intersection safety stops. The radar draws the same surface. Tower is not offered at the five airports whose layout failed validation (VTBS, VHHH, OMDB, KJFK, KATL). Report: `docs/reports/2026-11-20-tower-gameplay.md`.
 - Save schema 14 (airport layout record and surface state). Schema 1–13 saves load as before; schema-13 position saves stay on the schematic layout.

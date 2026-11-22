@@ -157,6 +157,9 @@ class TaxiRouter:
         self.side = {(access.node, edge): side for items in surface.access.values() for access in items
                      for side, edges in access.sides.items() for edge in edges}
         self._step_cache: dict = {}
+        # Operational blocks (set on the surface from the airport's capabilities): never entered.
+        self.blocked_edges = frozenset(getattr(surface, "blocked_edges", ()))
+        self.blocked_mask = self._mask(getattr(surface, "blocked_runways", ()))
 
     def _mask(self, runways) -> int:
         mask = 0
@@ -193,6 +196,10 @@ class TaxiRouter:
                 edge = edges[edge_id]
                 if edge.kind == "runway":
                     continue                                                  # rule 1
+                if edge_id in self.blocked_edges:
+                    continue                                                  # closed (capabilities)
+                if self.node_mask.get(edge.other(node), 0) & self.blocked_mask:
+                    continue                                                  # a runway that is never entered
                 leave = self.leave[(edge_id, node)]
                 if arrival is not None and leave is not None and _deflection(arrival, leave) > MAX_DEFLECTION_DEG:
                     continue                                                  # rule 3

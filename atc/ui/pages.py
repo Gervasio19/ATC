@@ -373,12 +373,15 @@ class SetupPage(Page):
         model = self.airport.model()
         for hub in hubs():
             available, _, reason = tower_layout_status(hub["icao"]) if position == "tower" else (True, "", "")
-            suffix = "" if available else " (Tower unavailable: airport layout failed validation)"
+            restricted = available and bool(reason)
+            suffix = ("" if available and not restricted else " (Tower: some runways not used — layout validation)"
+                      if restricted else " (Tower unavailable: airport layout failed validation)")
             self.airport.addItem(f"{hub['icao']} · {hub['city']} — {hub[key]}{suffix}", hub["icao"])
-            if not available:
-                item = model.item(self.airport.count() - 1)
-                item.setEnabled(False)
+            item = model.item(self.airport.count() - 1)
+            if reason:
                 item.setToolTip(reason)
+            if not available:
+                item.setEnabled(False)
         index = self.airport.findData(current)
         if index < 0 or not model.item(index).isEnabled():
             index = next(i for i in range(self.airport.count()) if model.item(i).isEnabled())

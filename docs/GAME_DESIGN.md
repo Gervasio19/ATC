@@ -20,7 +20,7 @@ State transitions (real-layout Tower):
 | --- | --- | --- |
 | Departure | `PARKED` → `TAXIING` → (stops at a crossing: request `CROSS`) → `HOLD SHORT` (before the bar, request `TAKEOFF`) → `LINING UP` → `LINED UP` → `TAKEOFF ROLL` → airborne | ATC: taxi (runway), cross, line up, take-off. Line-up + take-off from `HOLD SHORT` is a rolling take-off. |
 | Arrival | `APPROACH`/`FINAL` → `ROLLOUT` (touchdown, runway occupied, exit chosen, compatible stand proposed) → `VACATED` (past the vacating holding point; runway released; request `TAXI_IN`) → `TAXIING` → `AT GATE` | ATC: landing clearance, taxi (stand). |
-| Any taxiing aircraft | `TAXIING` with a hold reason: ATC hold, traffic (60 m), intersection, occupied runway, crossing | ATC: hold position / continue taxi / re-route. Safety stops lift by themselves when the conflict clears; the clearance is never changed by them. |
+| Any taxiing aircraft | `TAXIING` with a hold reason: ATC hold, traffic (predicted separation: 60 m or more for the two footprints), intersection, occupied runway, crossing | ATC: hold position / continue taxi / re-route. Safety stops lift by themselves when the conflict clears; the clearance is never changed by them. |
 
 Runways: occupied from crossing a holding bar or touchdown until the far-side holding point (+40 m) or the take-off transition (300 ft or past the runway end). A crossing, line-up or take-off clearance reserves the runway against other clearances and landings. Stands: proposed automatically only if compatible (estimated wingspan limit); stands of unknown size can be chosen by ATC, incompatible stands are never offered.
 

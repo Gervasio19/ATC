@@ -14,14 +14,15 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from atc.airportdata.schema import load_layout  # noqa: E402
 from atc.config import SessionConfig, hubs  # noqa: E402
-from atc.session import PositionSession  # noqa: E402
+from atc.session import PositionSession, tower_layout_status  # noqa: E402
 from atc.surface.surface import NM_M, load_surface  # noqa: E402
 from atc.ui.airport_layer import AirportLayer  # noqa: E402
 from atc.ui.radar import RadarView  # noqa: E402
 from atc.ui.theme import THEMES  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
-PLAYABLE = [hub["icao"] for hub in hubs() if load_layout(hub["icao"])["validation"]["tower_playable"]]
+# Every airport where Tower may operate (available, or restricted to the runways that passed validation).
+PLAYABLE = [hub["icao"] for hub in hubs() if tower_layout_status(hub["icao"])[0]]
 
 
 def make(icao, size=(1000, 800), theme="dark"):

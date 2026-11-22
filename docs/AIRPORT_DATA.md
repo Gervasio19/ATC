@@ -94,7 +94,7 @@ Reference file format:
 
 ### Findings
 
-**Critical**: any one disables Tower play at that airport (`tower_playable: false`).
+**Critical**: any one makes the layout `critical_failure` (`tower_playable: false`). Since 2026-11-22 the game derives Tower from per-mode capabilities (`atc/surface/capabilities.py`): when the only critical findings are runway-local (`runway_geometry`, `runway_missing`) and every network check passed, Tower is *restricted* to the runways that passed; the classification in the file is unchanged. Any other critical finding still disables Tower. A failing runway is crossed only when its position is reliable (reference ends on the mapped runway); an unreliable one disables Tower; taxiways leading onto a reference runway missing from the layout are closed (`atc/surface/capabilities.py`).
 
 | Code | Meaning |
 | --- | --- |
@@ -120,7 +120,7 @@ names. They never affect operational validity.
 
 | Status | Meaning | Tower |
 | --- | --- | --- |
-| `critical_failure` | At least one critical finding. | disabled |
+| `critical_failure` | At least one critical finding. | disabled; restricted to the passing runways when every critical finding is runway-local (game capability, not a status) |
 | `approximate` | No critical finding; contains inferred operational elements. | allowed, labelled approximate |
 | `incomplete` | No critical finding and nothing inferred, but warnings or missing details. | allowed |
 | `verified` | None of the above, and runway geometry checked against an official publication. | allowed |
@@ -229,6 +229,16 @@ reviewed baseline `tests/data/routing_baseline.json` (`tools/routing_baseline.py
 | VVNB | 15 of 512 | five stands on remote spurs that join their taxiway at an acute angle (e.g. QS4A via N / P5) |
 | RJTT | 16 of 3,080 | two stands, all eight ends |
 | FAOR | 410 of 836 | **known airport-data limitation, not a routing result to fix in code.** Crossings of 03L/21R are mapped as lens-shaped fillet pairs; crossing would need a 172–178° turn on the centreline, so 03R/21L is unreachable from the main apron. Decision (2026-11-19): no inferred crossing; an OSM correction is proposed in `docs/OSM_CORRECTIONS.md`; departures from 03R/21L stay unavailable until corrected data is imported. |
+
+Since 2026-11-22 the coverage also runs on the four airports where Tower is restricted (every
+departure-capable end, excluded runways included), with no unsafe route and no unexplained gap:
+
+| Airport | Departure pairs without a route | Exit routes (misses) |
+| --- | --- | --- |
+| VTBS | 0 of 768 | 4,608 (0) |
+| VHHH | 0 of 1,386 | 12,420 (54) |
+| KJFK | 0 of 3,040 | 30,996 (164) |
+| KATL | 0 of 5,760 | 48,960 (0) |
 
 Exit-to-stand misses (an exit cannot reach a particular stand without a sharp turn) are also in the
 baseline; exits angled for the opposite landing direction are "unusable" for that direction by design.

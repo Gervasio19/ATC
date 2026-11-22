@@ -129,8 +129,12 @@ def _surface(icao: str):
         from atc.config import hubs
         from atc.surface.surface import load_surface
         from atc.world import build_world
+        from atc.session import apply_operational_blocks
         hub = next(h for h in hubs() if h["icao"] == icao)
-        _CACHE[icao] = load_surface(icao, build_world(AirportDatabase(), hub).project)
+        project = build_world(AirportDatabase(), hub).project
+        surface = load_surface(icao, project)
+        apply_operational_blocks(surface, icao, project)       # the routes the game can actually use
+        _CACHE[icao] = surface
     return _CACHE[icao]
 
 
