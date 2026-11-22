@@ -276,14 +276,19 @@ class ReroutingTests(unittest.TestCase):
         self.assertTrue(run_until(sim, lambda: plane.phase == "HOLD SHORT", 3000, answer_crossings(sim, plane)))
         self.assertIn(sim.runway_id(other[4:]), sim.surface.holds[state.route.nodes[-1]].protects)
 
-    def test_stopped_aircraft_can_turn_round_but_never_reroutes_inside_a_runway_area(self):
+    def test_stopped_aircraft_never_turns_round_and_never_reroutes_inside_a_runway_area(self):
+        # Product Owner decision 2026-11-22: no turnaround without taxiway width and swept-body validation;
+        # the layouts have no widths, so a re-route that would need one is refused with the reason.
         sim = quiet(tower())
         plane = sim.spawn("departure")
         self.assertTrue(depart_to_holding_point(sim, plane))
+        route = sim.ground.states[plane.callsign].route
         other = next(option for option in sim.taxi_options(plane) if option != f"RWY:{plane.surface_runway}")
-        sim.issue_taxi(plane.callsign, other)                    # needs the turn-round from the holding point
-        self.assertEqual(sim.ground.states[plane.callsign].route.runway_end, other[4:])
-        self.assertEqual(check_route(sim.surface, sim.ground.states[plane.callsign].route), [])
+        self.assertEqual(len(sim.ground.reroute_start(plane.callsign, allow_turnaround=True)), 1)   # forward only
+        with self.assertRaisesRegex(ValueError, "turning round is not permitted.*width data.*another instruction"):
+            sim.issue_taxi(plane.callsign, other)                # would need the turn-round from the holding point
+        self.assertIs(sim.ground.states[plane.callsign].route, route)          # nothing changed
+        self.assertFalse(sim.ground.turnaround_permitted(plane.callsign))
         # On the runway (lining up), no taxi re-route is accepted.
         sim2 = quiet(tower())
         plane2 = sim2.spawn("departure")
@@ -684,7 +689,10 @@ class SaveTests(unittest.TestCase):
             layout = raw["simulation"]["session"]["airport_layout"]
             self.assertEqual(layout, {"mode": "real", "icao": "VVNB", "layout_version": sim.surface.layout_version})
             surface = raw["simulation"]["session"]["surface"]
-            self.assertEqual(set(surface), {"aircraft", "runway_occupancy"})
+            # Taxiway reservations (2026-11-22) add two blocks; still ids only, no geometry.
+            self.assertEqual(set(surface), {"aircraft", "runway_occupancy", "reservations", "deadlock_watch",
+                                            "deadlock_gap", "passes"})
+            self.assertEqual(set(surface["reservations"]), {"granted", "waiting_s", "rerouted"})
             for state in surface["aircraft"].values():          # ids only, no derived geometry
                 self.assertNotIn("points", state["route"] or {})
             restored, view = open_session(path)

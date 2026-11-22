@@ -16,6 +16,19 @@ from atc.world import OCTANTS, TMA_RADIUS_NM, unit
 LABEL_OFFSETS = ("ne", "se", "nw", "sw", "e", "w", "n", "s")
 
 
+def ils_scope_label(sim, end: str) -> str:
+    """Scope text for the ILS of a runway end. A real ILS shows its frequency; a simulated one says so and
+    shows none (it has no frequency)."""
+    selection = sim.ils_selection(end)
+    if selection.kind == "real":
+        return f"{end} REAL ILS {selection.guidance.frequency_mhz:.2f}"
+    if selection.kind == "simulated":
+        return f"{end} SIMULATED ILS {selection.guidance.glide_slope_deg:.1f}°"
+    if selection.kind == "legacy":
+        return f"{end} ILS UNVERIFIED (LEGACY)"
+    return f"{end} ILS UNAVAILABLE"
+
+
 class RadarView(QWidget):
     aircraft_clicked = Signal(str)
     view_changed = Signal()
@@ -482,8 +495,9 @@ class RadarView(QWidget):
 
     def _map_approach_real(self, painter: QPainter) -> None:
         """Approach scope on the real runway geometry (AirportSurface): every runway as mapped, the
-        extended centreline of each usable end, the gameplay FAF/IF on the centreline in use and the
-        touchdown reference. No glide path is drawn: none comes from navigation data."""
+        extended centreline of each usable end, the gameplay FAF/IF on the centreline in use, the
+        touchdown reference, and the ILS provider of the runway in use (REAL ILS / SIMULATED ILS / ILS
+        UNAVAILABLE) at the end of its centreline."""
         sim = self.simulation
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
@@ -515,6 +529,9 @@ class RadarView(QWidget):
         tx, ty = sim.threshold_point(active)
         painter.setPen(self._pen("fix_text"))
         self._text(painter, tx, ty, active)
+        if hasattr(sim, "ils_selection"):
+            lx, ly = sim.final_point(active, 16.5)
+            self._text(painter, lx, ly, ils_scope_label(sim, active))
 
     def _centreline_xy(self, painter: QPainter, sim, end: str, length: float, active: bool) -> None:
         """Same styling as the schematic centreline, on the real runway end and heading."""

@@ -169,6 +169,9 @@ class AirportSurface:
     blocked_edges: frozenset = frozenset()
     runway_uncertainty_m: dict = field(default_factory=dict)
     block_notes: tuple = ()
+    # Operational one-way taxi edges: edge id -> the node it must be entered from. None ship with any
+    # airport (the layouts carry no direction data); a restriction comes from operational configuration.
+    one_way_edges: dict = field(default_factory=dict)
 
     # ------------------------------------------------------------------ status
     @property

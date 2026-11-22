@@ -5,11 +5,33 @@
 - Tower coverage: 14 of 15 hubs on the real layout. The importer classification is unchanged; a per-mode capability model (`atc/surface/capabilities.py`) restricts Tower at VTBS, VHHH, KJFK and KATL to the runways that passed validation, because their only critical findings are runway-local reference disagreements and every taxi-network check passed. OMDB stays refused (no runway passed; the reference contradicts itself). The restricted-Tower policy and the OMDB exception await Product Owner approval. Report: `docs/reports/2026-11-20-tower-coverage-remediation.md`.
 - Ground separation is predictive (`atc/surface/separation.py`, `GroundControl`): 60 m between aircraft reference points plus, in addition, 15 m physical clearance between the footprints (the larger requirement applies), predicted along each route (0–30 s detailed, to 120 s coarse), fixed yielding rules, waiting points clear of the other aircraft's route, protected holding points outside runway envelopes, runway clearances refused while an aircraft stands within the runway envelope, and a per-second guarantee. 0 infringements in the 30-minute measurement at all 14 airports (was up to 1,648 pair-seconds). Report: `docs/reports/2026-11-20-aircraft-separation-remediation.md`.
 
+- Taxiway gridlock prevention (`atc/surface/reservation.py`):
+  - Taxiway resources from each airport's graph: exclusive intersections, single-lane segments used one
+    direction at a time.
+  - Lookahead reservation to a safe stopping point with the way out reserved; direction claims with
+    precedence; waiting-time priority.
+  - Wait-for-graph deadlock detection, then recovery: a forward-only re-route; or one aircraft goes first,
+    under strict conditions that never bypass reservation ownership or separation; otherwise the aircraft
+    stay stopped and ATC is alerted.
+  - No turnaround, automatic or ATC-requested, without taxiway width data (none exists).
+  - One-way taxiways deferred until authoritative data exists (mechanism only).
+  - 30-minute measurement at 14 airports: 0 unresolved deadlocks and 0 infringements.
+  - Report: `docs/reports/2026-11-20-taxiway-gridlock-remediation.md`.
+- Hybrid ILS (`atc/ils.py`):
+  - REAL ILS only from a validated sourced record (none bundled; real ILS sourcing deferred).
+  - SIMULATED ILS from validated runway geometry with explicit simulation settings: 3.0°, 50 ft, no
+    frequency.
+  - ILS UNAVAILABLE for invalid records or geometry, with no silent fallback.
+  - ILS UNVERIFIED (LEGACY) for schematic/legacy runways and records without a source.
+  - Guidance is display only. The existing straight-in approach clearance is unchanged. ILS auto-follow is
+    a separate explicit clearance with independent localizer and glide-path capture; it is not an autoland.
+  - Report: `docs/reports/2026-11-20-hybrid-ils-remediation.md`.
+
 ## State on 2026-11-20
 
 - Tower plays on the real airport layout (`AirportSurface`, OpenStreetMap) at the 10 Tower-playable airports: smooth taxi along real taxiways, context-based taxi speed, holding before the actual holding bars, runway crossings with clearances, per-runway occupancy, landing exits, stand proposal and assignment, re-routing, ATC hold, 60 m / one-per-intersection safety stops. The radar draws the same surface. Tower is not offered at the five airports whose layout failed validation (VTBS, VHHH, OMDB, KJFK, KATL). Report: `docs/reports/2026-11-20-tower-gameplay.md`.
 - Save schema 14 (airport layout record and surface state). Schema 1–13 saves load as before; schema-13 position saves stay on the schematic layout.
-- Approach uses the real runway geometry at 14 hubs (OMDB keeps the schematic runway with a warning), with wind-proposed runway selection and ATC override (shared with Tower), runways that failed validation excluded, and explicit warnings. There is no ILS data in the bundled navigation data, so no ILS or glide path is shown anywhere on real geometry. Report: `docs/reports/2026-11-20-approach-integration.md`. En-route unchanged.
+- Approach uses the real runway geometry at 14 hubs (OMDB keeps the schematic runway with a warning), with wind-proposed runway selection and ATC override (shared with Tower), runways that failed validation excluded, and explicit warnings. There is no ILS data in the bundled navigation data, so no real ILS or glide path is shown anywhere on real geometry (superseded 2026-11-22 by the hybrid ILS above: simulated ILS is shown, labelled as such). Report: `docs/reports/2026-11-20-approach-integration.md`. En-route unchanged.
 
 ## Earlier state (version 0.2.0, 2026-11-17)
 

@@ -9,6 +9,9 @@ Every second, every pair of surface aircraft that are not parked is measured:
   * margin = centre distance - required distance (max(60 m, footprint-derived)),
   * footprint clearance (gap between the two bounding rectangles).
 
+Gridlock (taxiway reservations): circular waits observed, predicted head-ons, seconds during which a
+confirmed deadlock was unresolved, automatic re-routes, conflicting exclusive ownership.
+
 Pairs are classified: "taxi" (both taxiing outside runway areas), "runway" (one of them is on a runway:
 rollout, line-up, take-off roll, crossing), "stand" (one has not left its stand yet). The closest pair of
 each class is reported with phases and positions so that any close pass can be replayed.
@@ -104,6 +107,7 @@ def measure(icao: str, seconds: int = 1800, density: str = "high", seed: int = 7
     closest = {}
     infringements = {"taxi": 0, "runway": 0, "stand": 0}
     stops, ticks, stopped_since = 0, [], {}
+    cycles, head_ons, deadlocked_seconds, longest_wait = set(), set(), 0, 0
     for second in range(seconds):
         controller(sim)
         start = time.perf_counter()
@@ -113,12 +117,18 @@ def measure(icao: str, seconds: int = 1800, density: str = "high", seed: int = 7
         for plane in surface:
             state = sim.ground.states.get(plane.callsign)
             reason = state.hold_reason if state else ""
-            if reason.startswith(("traffic:", "intersection:")):
+            if reason.startswith(("traffic:", "intersection:", "reservation:")):
                 if plane.callsign not in stopped_since:
                     stops += 1
                     stopped_since[plane.callsign] = second
             else:
                 stopped_since.pop(plane.callsign, None)
+        watch = getattr(sim.ground, "deadlock_watch", {})
+        cycles |= {key for key in watch if not key.startswith("head-on:")}
+        head_ons |= {key for key in watch if key.startswith("head-on:")}
+        deadlocked_seconds += 1 if getattr(sim.ground, "deadlocks", []) else 0
+        if stopped_since:
+            longest_wait = max(longest_wait, second - min(stopped_since.values()))
         for i, a in enumerate(surface):
             for b in surface[i + 1:]:
                 if abs(a.x - b.x) > 0.2 or abs(a.y - b.y) > 0.2:
@@ -147,7 +157,14 @@ def measure(icao: str, seconds: int = 1800, density: str = "high", seed: int = 7
             "infringing_pair_seconds": infringements, "closest": closest,
             "tick_ms": {"median": round(ticks[len(ticks) // 2], 2), "p99": round(ticks[int(len(ticks) * 0.99)], 2),
                         "max": round(ticks[-1], 2)},
-            "emergency_stops": getattr(sim.ground, "emergency_stops", None)}
+            "emergency_stops": getattr(sim.ground, "emergency_stops", None),
+            # Taxiway reservations (absent in builds without them).
+            "circular_waits": len(cycles), "predicted_head_ons": len(head_ons),
+            "seconds_with_unresolved_deadlock": deadlocked_seconds,
+            "unresolved_deadlocks_at_end": len(getattr(sim.ground, "deadlocks", [])),
+            "automatic_reroutes": len(getattr(sim.ground, "recoveries", [])),
+            "conflicting_ownership": getattr(getattr(sim.ground, "reservations", None), "conflicting_ownership", None),
+            "longest_traffic_wait_s": longest_wait}
 
 
 def main() -> None:
@@ -167,7 +184,9 @@ def main() -> None:
         print(f"{icao}: landings {result['landings']} departures {result['departures']} go-arounds "
               f"{result['go_arounds']} stops {result['traffic_stops']} long waits {result['waiting_over_10_min_at_end']} "
               f"infringing pair-seconds {result['infringing_pair_seconds']} tick {result['tick_ms']} "
-              f"emergency stops {result['emergency_stops']}")
+              f"emergency stops {result['emergency_stops']} cycles {result['circular_waits']} "
+              f"head-ons {result['predicted_head_ons']} deadlocked-s {result['seconds_with_unresolved_deadlock']} "
+              f"reroutes {result['automatic_reroutes']} conflicting {result['conflicting_ownership']}")
         for kind in ("taxi", "stand", "runway"):
             if kind in c:
                 print(f"    {kind:6s} {c[kind]}")

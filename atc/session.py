@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from atc.airportdata.schema import layout_path
 from atc.config import SessionConfig, load_data, profiles
-from atc import navigation
+from atc import ils, navigation
 from atc.navigation import Waypoint, bearing_to
 from atc.simulation import Aircraft, Conflict, Simulation
 from atc.surface.capabilities import (AirportCapabilities, capabilities_from_validation, envelope_half_width_m,
@@ -143,6 +143,12 @@ def surface_for(icao: str, world) -> tuple:
 
 
 @lru_cache(maxsize=1)
+def ils_config() -> ils.SimulatedIlsConfig:
+    """Simulated-ILS and ILS-capture settings (simulation settings, data/gameplay_profiles.json)."""
+    return ils.SimulatedIlsConfig.from_profile(profiles()["simulated_ils"])
+
+
+@lru_cache(maxsize=1)
 def taxi_performance() -> TaxiPerformance:
     return TaxiPerformance.from_profile(profiles()["surface_movement"])
 
@@ -223,6 +229,8 @@ class PositionSession(Simulation):
         self.excluded_runways: dict[str, str] = {}
         self.ils: dict = {}
         self.ils_rejected: dict[str, str] = {}
+        self.ils_selections: dict[str, ils.IlsSelection] = {}   # runway end -> provider selection
+        self.ils_tracks: dict[str, ils.IlsTrack] = {}            # callsign -> ILS guidance / auto-follow state
         if self.layout_mode == "real":
             try:
                 self.surface, self.router, self._exit_cache = surface_for(self.hub["icao"], self.world)
@@ -269,6 +277,17 @@ class PositionSession(Simulation):
                 self.ils_rejected[end] = "ILS for a runway that is not usable on this layout"
             else:
                 self.ils[end] = record
+        # Hybrid ILS guidance: a provider per runway end (atc/ils.py). Real only from a valid record (an
+        # invalid one makes ILS unavailable there); otherwise simulated from the validated runway geometry.
+        records = {}
+        for record in navigation.bundled_ils_records(self.hub["icao"]):
+            records.setdefault(record.runway_end, record)
+        for end in self.surface.runway_ends():
+            opposite = self.opposite_end(end)
+            self.ils_selections[end] = ils.select_provider(
+                end, records.get(end), runway_heading=self.runway_headings.get(end), usable=end in self.usable_ends,
+                threshold=self.surface.threshold_xy(end), opposite=self.surface.threshold_xy(opposite),
+                length_nm=self.runway_length_nm(end), config=ils_config(), geometry_available=True)
 
     # ------------------------------------------------------------------ runway geometry (one source per layout)
     @property
@@ -532,6 +551,17 @@ class PositionSession(Simulation):
             return "ILS"
         return "straight-in"
 
+    def approach_label(self, end: str) -> str:
+        """How the interface names the approach to a runway end (presentation only; the radio phraseology
+        of approach_kind is unchanged so that saved sessions continue exactly): a straight-in approach on
+        real geometry, REAL ILS where a validated record exists, and on a schematic (legacy) runway
+        ILS UNVERIFIED (LEGACY)."""
+        if not self.real_runways:
+            return ils.LABELS[ils.LEGACY]
+        if end in self.ils and self.ils_selection(end).kind == ils.REAL:
+            return ils.LABELS[ils.REAL]
+        return "straight-in"
+
     def _established_text(self, runway: str) -> str:
         if not self.real_runways or runway in self.ils:
             return f"established ILS runway {runway}"
@@ -544,7 +574,9 @@ class PositionSession(Simulation):
         if not self.real_runways:
             if self.position == "approach" and self.layout_mode == "schematic":
                 reason = approach_layout_status(self.hub["icao"])[1]
-                return [reason or "Schematic runway: position unverified (session uses the original layout)."]
+                return [reason or "Schematic runway: position unverified (session uses the original layout).",
+                        f"{ils.LABELS[ils.LEGACY]}: the approach wording \"ILS\" comes from the original "
+                        "gameplay layout; no ILS data verifies it."]
             return []
         notes = []
         if self.surface.status != "verified":
@@ -558,8 +590,13 @@ class PositionSession(Simulation):
         notes += list(self.surface.block_notes)
         missing = [end for end in self.usable_ends if end not in self.ils]
         if missing:
-            notes.append("No ILS data for runway " + ", ".join(missing) + ": approaches are runway-aligned "
-                         "straight-in approaches; no glide path or glide-slope deviation is shown.")
+            notes.append("No real ILS data for runway " + ", ".join(missing) + ": approach clearances are "
+                         "runway-aligned straight-in approaches; no real glide path is shown.")
+        simulated = [end for end in self.usable_ends if self.ils_selection(end).kind == ils.SIMULATED]
+        if simulated:
+            notes.append(f"SIMULATED ILS on runway {', '.join(simulated)}: generated from the runway geometry "
+                         f"({ils_config().glide_slope_deg:.1f}° simulated glide path); not real navigation data, "
+                         "no frequency.")
         for end, reason in sorted(self.ils_rejected.items()):
             notes.append(f"ILS data for {end} not used: {reason}.")
         return notes
@@ -577,6 +614,137 @@ class PositionSession(Simulation):
         height = record.threshold_crossing_height_ft + math.tan(math.radians(record.glide_slope_deg)) * along * NM_M / 0.3048
         return {"angle_deg": record.glide_slope_deg, "path_ft": height, "deviation_ft": plane.altitude - height,
                 "distance_nm": along, "offset_nm": offset, "source": record.source}
+
+    # ------------------------------------------------------------------ hybrid ILS guidance (atc/ils.py)
+    def ils_selection(self, end: str) -> ils.IlsSelection:
+        """The ILS provider for a runway end: REAL, SIMULATED or UNAVAILABLE, with the reason."""
+        if not self.real_runways:
+            return ils.IlsSelection(end, ils.LEGACY, None, "schematic runway from the original gameplay layout: "
+                                    "its ILS is not backed by navigation data")
+        return self.ils_selections.get(end) or ils.IlsSelection(end, ils.UNAVAILABLE, None,
+                                                                "not a runway end of this airport layout")
+
+    def _ils_runway(self, plane: Aircraft) -> str:
+        track = self.ils_tracks.get(plane.callsign)
+        if track is not None and track.mode == "auto":
+            return track.runway
+        return plane.approach_runway or (self.active_runways[0] if self.active_runways else "")
+
+    def ils_guidance(self, plane: Aircraft) -> dict | None:
+        """ILS guidance for an airborne arrival: its approach runway (or the runway in use) with the
+        provider, the deviations and the guidance state. Display only: guidance never moves an aircraft
+        unless auto-follow is engaged. None for aircraft it does not apply to."""
+        if plane.movement_domain != "AIR" or plane.flow != "ARR" or self.position == "enroute":
+            return None
+        runway = self._ils_runway(plane)
+        if not runway:
+            return None
+        selection = self.ils_selection(runway)
+        track = self.ils_tracks.get(plane.callsign) or ils.IlsTrack(runway)
+        result = {"runway": runway, "provider": selection.kind, "label": selection.label, "reason": selection.reason,
+                  "mode": track.mode, "state": track.state(selection), "deviations": None, "guidance": selection.guidance}
+        if selection.guidance is not None:
+            along, offset = self.final_geometry(runway, plane.x, plane.y)
+            result["deviations"] = selection.guidance.deviations(along, offset, plane.altitude, ils_config())
+        return result
+
+    def ils_auto_available(self, plane: Aircraft) -> str:
+        """"" when ILS auto-follow can be engaged for the aircraft, otherwise why not."""
+        if self.position != "approach" or plane.flow != "ARR" or plane.movement_domain != "AIR":
+            return "ILS auto-follow applies to arrivals under Approach control."
+        track = self.ils_tracks.get(plane.callsign)
+        if track is not None and track.mode == "auto":
+            return f"{plane.callsign} already has ILS auto-follow engaged."
+        if plane.established:
+            return f"{plane.callsign} is already established on final."
+        runway = plane.approach_runway or self.active_runways[0]
+        selection = self.ils_selection(runway)
+        if selection.guidance is None:
+            return f"No ILS for runway {runway}: {selection.reason}."
+        if not selection.guidance.has_glide_path:
+            return f"Runway {runway} has localizer guidance only: auto-follow needs a localizer and a glide path."
+        return ""
+
+    def engage_ils_auto(self, callsign: str, runway: str | None = None) -> str:
+        """ATC explicitly engages ILS auto-follow: an approach clearance on which the aircraft arms the
+        localizer and glide path and follows each once captured (not an autoland). Until capture ATC keeps
+        heading and altitude control."""
+        plane = self._owned(callsign)
+        if runway and runway != (plane.approach_runway or self.active_runways[0]):
+            if self.real_runways and runway not in self.usable_ends:
+                raise ValueError(f"No approach to runway {runway}: it is not usable on this airport layout.")
+            plane.approach_runway = runway
+        reason = self.ils_auto_available(plane)
+        if reason:
+            raise ValueError(reason)
+        runway = plane.approach_runway or self.active_runways[0]
+        plane.approach_runway, plane.established = runway, False
+        self.ils_tracks[callsign] = ils.IlsTrack(runway, mode="auto")
+        self._resolve(plane, "VECTORS")
+        label = self.ils_selection(runway).label.lower()
+        return f"{plane.spoken_callsign}, cleared {label} approach runway {runway}, report established."
+
+    def disengage_ils(self, callsign: str, reason: str = "") -> str:
+        """End ILS auto-follow: the aircraft maintains its present heading and altitude and ATC resumes
+        normal control (the approach clearance is cancelled)."""
+        plane = self._owned(callsign)
+        track = self.ils_tracks.get(callsign)
+        if track is None or track.mode != "auto":
+            raise ValueError(f"{callsign} has no ILS auto-follow engaged.")
+        self._end_auto_follow(plane, track, reason or "disengaged by ATC")
+        heading = int(round(plane.heading)) % 360 or 360
+        return (f"{plane.spoken_callsign}, cancel approach clearance, fly heading {heading:03d}, "
+                f"maintain {self.altitude_phrase(int(plane.assigned_altitude))}.")
+
+    def _end_auto_follow(self, plane: Aircraft, track: ils.IlsTrack, reason: str) -> None:
+        track.mode, track.loc, track.gs, track.reason, track.outside_s = "disengaged", False, False, reason, 0
+        plane.assigned_heading = plane.heading
+        plane.assigned_altitude = int(round(plane.altitude / 100.0) * 100)
+        plane.approach_runway, plane.established = "", False
+        if plane.phase == "APPROACH":
+            plane.phase = "ARRIVAL"
+        plane.navigation_mode = "VECTOR"
+
+    def _fly_ils(self, plane: Aircraft, track: ils.IlsTrack) -> bool:
+        """One second of ILS auto-follow. Capture (localizer and glide path evaluated independently), then
+        lateral and vertical following of what is captured; loss of valid guidance ends auto-follow. True
+        when the aircraft is established (both captured): the caller then applies the approach's speed,
+        transfer and landing logic, unchanged."""
+        config = ils_config()
+        selection = self.ils_selection(track.runway)
+        guidance = selection.guidance
+        if guidance is None or not guidance.has_glide_path:
+            self._end_auto_follow(plane, track, f"lost: {selection.reason or 'no glide path'}")
+            self._pilot(plane, f"ILS guidance runway {track.runway} lost, maintaining heading "
+                               f"{int(round(plane.heading)) % 360 or 360:03d}.", "radio")
+            return False
+        along, offset = self.final_geometry(track.runway, plane.x, plane.y)
+        dev = guidance.deviations(along, offset, plane.altitude, config)
+        height = plane.altitude
+        if (track.loc and not dev["in_localizer"]) or (track.gs and not dev["in_glide_path"] and height > config.decision_height_ft):
+            track.outside_s += 1
+            if track.outside_s >= config.lost_after_s:
+                self._end_auto_follow(plane, track, "lost: aircraft outside the localizer or glide-path coverage")
+                self._pilot(plane, f"ILS guidance runway {track.runway} lost, maintaining heading "
+                                   f"{int(round(plane.heading)) % 360 or 360:03d}.", "radio")
+                return False
+        else:
+            track.outside_s = 0
+        if not track.loc and ils.localizer_capture_ok(plane.heading, plane.speed, guidance, dev, config):
+            track.loc = True
+        trend = (plane.assigned_altitude - plane.altitude) if plane.assigned_altitude is not None else 0
+        if not track.gs and ils.glide_path_capture_ok(plane.heading, trend, guidance, dev, config):
+            track.gs = True
+        above_minimums = height > config.decision_height_ft
+        if track.loc and above_minimums:
+            plane.navigation_mode = "VECTOR"
+            plane.assigned_heading = (guidance.course_deg - max(-30.0, min(30.0, offset * 25.0))) % 360
+        if track.gs and above_minimums and dev["glide_path_ft"] is not None:
+            plane.assigned_altitude = int(max(0.0, dev["glide_path_ft"]))
+        if track.loc and track.gs and not plane.established:
+            plane.established, plane.phase = True, "APPROACH"
+            self._pilot(plane, f"established {guidance.label.lower()} runway {track.runway}.", "radio")
+        return plane.established
 
     # ------------------------------------------------------------------ messaging and scoring
     def _pilot(self, plane: Aircraft, text: str, category: str = "radio", *, action: bool = False, delay: int = 0) -> None:
@@ -684,7 +852,16 @@ class PositionSession(Simulation):
         glide = max(0.0, along * GLIDE_FT_PER_NM)
         variant = self.aircraft_variants.get(plane.aircraft_variant_id, {})
         approach_speed = variant.get("approach_speed_kt", 140)
-        if not plane.established:
+        track = self.ils_tracks.get(plane.callsign)
+        if track is not None and track.mode == "auto":
+            # ILS auto-follow: capture and following by atc/ils.py rules instead of the gameplay capture.
+            if not self._fly_ils(plane, track):
+                return
+            if plane.altitude <= ils_config().decision_height_ft:
+                # Below minimums auto-follow gives no more guidance: the approach is completed as every
+                # established approach is (no flare, touchdown or rollout automation is added here).
+                plane.assigned_heading = (course - max(-30.0, min(30.0, offset * 25.0))) % 360
+        elif not plane.established:
             if (2.5 <= along <= 24 and abs(offset) <= 1.0 and angle_difference(plane.heading, course) <= 60
                     and plane.altitude <= glide + 2500):
                 plane.established = True
@@ -692,9 +869,10 @@ class PositionSession(Simulation):
                 plane.navigation_mode = "VECTOR"
                 self._pilot(plane, f"{self._established_text(runway)}.", "radio")
             return
-        plane.assigned_heading = (course - max(-30.0, min(30.0, offset * 25.0))) % 360
-        if plane.altitude > glide:
-            plane.assigned_altitude = int(glide)
+        else:
+            plane.assigned_heading = (course - max(-30.0, min(30.0, offset * 25.0))) % 360
+            if plane.altitude > glide:
+                plane.assigned_altitude = int(glide)
         if along < 3:
             plane.assigned_speed = approach_speed
         elif along < 7:
@@ -886,6 +1064,9 @@ class PositionSession(Simulation):
 
     def _ground_step(self) -> None:
         for kind, callsign, value in self.ground.step(self.aircraft, self._taxi_cap):
+            if kind in ("gridlock", "head_on"):
+                self._ground_alert(kind, callsign.split("|"), value)
+                continue
             plane = self.get(callsign)
             if plane is None:
                 continue
@@ -909,7 +1090,21 @@ class PositionSession(Simulation):
                     self._begin_takeoff_roll(plane)
             elif kind == "stopped":
                 self._ground_stopped(plane, value)
+            elif kind == "rerouted":
+                self._taxi_cache = {}
+                self._system(value, "system", callsign)
         self._sync_occupancy()
+
+    def _ground_alert(self, kind: str, members: list[str], where: str) -> None:
+        """No automatic recovery exists: the aircraft stay stopped and ATC is asked to intervene."""
+        names = " and ".join(members)
+        if kind == "head_on":
+            text = (f"{names} are taxiing towards each other ({where}) and cannot pass; no alternative route was "
+                    "found. Hold or re-route one of them.")
+        else:
+            text = (f"Ground gridlock: {names} are waiting for each other ({where}); no safe automatic re-route "
+                    "exists. ATC intervention needed: re-route one of them.")
+        self._system(text, "conflict", members[0])
 
     def _ground_stopped(self, plane: Aircraft, reason: str) -> None:
         state = self.ground.states[plane.callsign]
@@ -930,6 +1125,9 @@ class PositionSession(Simulation):
             other = reason.split(":", 1)[1]
             where = "at the intersection " if reason.startswith("intersection:") else ""
             self._system(f"{plane.callsign} holding position {where}for traffic {other}.", "system", plane.callsign)
+        elif reason.startswith("reservation:"):
+            what = self.ground.reservation_text(plane.callsign) or f"traffic {reason.split(':', 1)[1]}"
+            self._system(f"{plane.callsign} holding position: {what}.", "system", plane.callsign)
         elif reason.startswith("runway_occupied:"):
             runway = reason.split(":", 1)[1]
             self._system(f"{plane.callsign} holding short: runway {self.runway_name(runway)} is occupied by "
@@ -1592,6 +1790,7 @@ class PositionSession(Simulation):
     def _remove(self, plane: Aircraft) -> None:
         if plane in self.aircraft:
             self.aircraft.remove(plane)
+        self.ils_tracks.pop(plane.callsign, None)
         self.pending_readbacks = [item for item in self.pending_readbacks if item["callsign"] != plane.callsign]
         if self.real_layout:
             released = self.ground.release_all(plane.callsign)
@@ -1677,8 +1876,12 @@ class PositionSession(Simulation):
             raise ValueError("Heading instructions apply to airborne aircraft.")
         if self.position == "tower":
             raise ValueError("Tower does not vector aircraft; hand them to Approach or Departure.")
+        track = self.ils_tracks.get(callsign)
+        captured = track is not None and track.mode == "auto" and track.loc
+        if track is not None and track.mode == "auto":
+            self._end_auto_follow(plane, track, "heading instruction")
         text = super().issue_heading(callsign, heading)
-        if plane.approach_runway:
+        if plane.approach_runway or captured:
             plane.approach_runway, plane.established, plane.phase = "", False, "ARRIVAL"
             text = text[:-1] + ", approach clearance cancelled."
         self._resolve(plane, "VECTORS")
@@ -1692,6 +1895,9 @@ class PositionSession(Simulation):
         ceiling = self.aircraft_variants.get(plane.aircraft_variant_id, {}).get("service_ceiling_ft", 45000)
         if altitude > ceiling:
             raise ValueError(f"{callsign} cannot accept {self.altitude_phrase(altitude)}: above its ceiling.")
+        track = self.ils_tracks.get(callsign)
+        if track is not None and track.mode == "auto" and track.gs:
+            self._end_auto_follow(plane, track, "altitude instruction after glide-path capture")
         text = super().issue_altitude(callsign, altitude)
         self._resolve(plane, "ALT", "CLIMB")
         self._maybe_error(plane, "ALT", altitude)
@@ -1731,6 +1937,9 @@ class PositionSession(Simulation):
         return f"{plane.spoken_callsign}, resume own navigation direct {plan[0].identifier}."
 
     def _maybe_cancel_approach(self, plane: Aircraft) -> None:
+        track = self.ils_tracks.get(plane.callsign)
+        if track is not None and track.mode == "auto":
+            self._end_auto_follow(plane, track, "approach clearance cancelled")
         if plane.approach_runway:
             plane.approach_runway, plane.established, plane.phase = "", False, "ARRIVAL"
 
@@ -1801,6 +2010,7 @@ class PositionSession(Simulation):
         if not self.real_runways and runway != self.active_runways[0]:
             raise ValueError(f"Runway {runway} is not in use.")
         plane.approach_runway, plane.established = runway, False
+        self.ils_tracks.pop(callsign, None)          # the straight-in clearance: ILS stays guidance only
         self._resolve(plane, "VECTORS")
         return f"{plane.spoken_callsign}, cleared {self.approach_kind(runway)} approach runway {runway}."
 
@@ -1913,7 +2123,8 @@ class PositionSession(Simulation):
         else:
             found = self._route_candidates(plane, [target]).get(target)
             if found is None:
-                raise ValueError(f"No valid taxi route from here to stand {self.stand_label(target)}.")
+                raise ValueError(f"No valid taxi route from here to stand {self.stand_label(target)}"
+                                 f"{self._turnaround_note(plane)}.")
             route, progress = found
         if route is not state.route:
             stand, assigned = state.stand, state.stand_assigned
@@ -1954,7 +2165,14 @@ class PositionSession(Simulation):
                 joined = self.router.join(prefix_nodes, prefix_edges, route)
                 if not check_route(self.surface, joined):
                     return joined, progress
-        raise ValueError(f"No valid taxi route from {plane.callsign}'s position to runway {runway_end}.")
+        raise ValueError(f"No valid taxi route from {plane.callsign}'s position to runway {runway_end}"
+                         f"{self._turnaround_note(plane)}.")
+
+    def _turnaround_note(self, plane: Aircraft) -> str:
+        """Why a stopped aircraft was not turned round to find a route (asks ATC for another instruction)."""
+        if plane.speed == 0 and not self.ground.turnaround_permitted(plane.callsign):
+            return f" ahead of it; {self.ground.TURNAROUND_REFUSED}. Give another instruction"
+        return ""
 
     def clear_crossing(self, callsign: str) -> str:
         plane = self._owned(callsign)
@@ -1971,6 +2189,10 @@ class PositionSession(Simulation):
             traffic = self._on_short_final(end, 2.5)
             if traffic is not None:
                 raise ValueError(f"Cannot clear the crossing: {traffic.callsign} is on short final runway {end}.")
+        blocker = self.ground.crossing_way_out(callsign)
+        if blocker:
+            raise ValueError(f"Cannot clear the crossing: the taxiway beyond runway {self.runway_name(runway)} is in use "
+                             f"by {blocker} in the opposite direction.")
         self.ground.states[callsign].crossings.append(runway)
         self._resolve(plane, "CROSS")
         return f"{plane.spoken_callsign}, cross runway {self.runway_name(runway)}."
@@ -2018,12 +2240,16 @@ class PositionSession(Simulation):
             text = f"holding for traffic {reason.split(':', 1)[1]}"
         elif reason.startswith("intersection:"):
             text = f"holding at intersection for {reason.split(':', 1)[1]}"
+        elif reason.startswith("reservation:"):
+            text = "holding: " + (self.ground.reservation_text(plane.callsign) or f"traffic {reason.split(':', 1)[1]}")
         elif reason.startswith("runway_occupied:"):
             text = f"holding: runway {self.runway_name(reason.split(':', 1)[1])} occupied"
         elif state.atc_hold:
             text = "holding position (ATC)"
         if text:
             parts.append(text)
+        if any(plane.callsign in item["aircraft"] for item in self.ground.deadlocks):
+            parts.append("gridlock: ATC intervention needed")
         return " · ".join(parts)
 
     def ground_route(self, plane: Aircraft) -> tuple[list, list]:
@@ -2224,6 +2450,11 @@ class PositionSession(Simulation):
         if self.position == "approach":
             if plane.flow == "ARR":
                 commands.append("cancel_approach" if plane.approach_runway else "approach")
+                track = self.ils_tracks.get(plane.callsign)
+                if track is not None and track.mode == "auto":
+                    commands.append("ils_disengage")
+                elif not self.ils_auto_available(plane):
+                    commands.append("ils_auto")
             else:
                 commands += ["resume_route", "handoff"]
         else:
@@ -2259,6 +2490,10 @@ class PositionSession(Simulation):
                     items.append((plane.callsign, "Incorrect readback: repeat the instruction"))
                 if plane.request:
                     items.append((plane.callsign, self.request_text(plane)))
+        if self.real_layout:
+            for item in self.ground.deadlocks:
+                first = item["aircraft"][0]
+                items.append((first, "Ground gridlock with " + ", ".join(item["aircraft"][1:]) + ": re-route one aircraft"))
         return items
 
     def arrival_sequence(self) -> list[ArrivalSlot]:
@@ -2327,6 +2562,8 @@ class PositionSession(Simulation):
         }
         if self.real_runways:
             state["session"]["runway_override"] = self.runway_override
+            state["session"]["ils_guidance"] = {callsign: track.to_dict()
+                                                for callsign, track in sorted(self.ils_tracks.items())}
         if self.real_layout:
             state["session"]["surface"] = self.ground.to_dict([plane.callsign for plane in self.aircraft])
         return state
@@ -2378,6 +2615,19 @@ class PositionSession(Simulation):
                 raise ValueError("The saved runway selection is not a usable runway of this airport layout.")
         elif "runway_override" in raw:
             raise ValueError("A schematic-layout save cannot carry a runway selection.")
+        if self.real_runways:
+            tracks = raw.get("ils_guidance", {})            # absent in saves written before hybrid ILS
+            if not isinstance(tracks, dict):
+                raise ValueError("Invalid saved ILS guidance state.")
+            parsed_tracks = {}
+            for callsign, item in tracks.items():
+                track = ils.IlsTrack.from_dict(item)
+                if not isinstance(callsign, str) or track.runway not in self.runway_headings:
+                    raise ValueError("Saved ILS guidance refers to a runway end that is not in this layout.")
+                parsed_tracks[callsign] = track
+            raw = {**raw, "_ils": parsed_tracks}
+        elif "ils_guidance" in raw:
+            raise ValueError("A schematic-layout save cannot carry ILS guidance state.")
         if self.real_layout:
             try:
                 parsed = self.ground.parse(raw.get("surface"))
@@ -2392,7 +2642,7 @@ class PositionSession(Simulation):
         """Cross-check the surface block against the restored aircraft (nothing is changed)."""
         if not self.real_layout:
             return
-        states, occupancy = raw["_ground"]
+        states, occupancy = raw["_ground"][:2]
         by_callsign = {plane.callsign: plane for plane in aircraft}
         for callsign in states:
             if callsign not in by_callsign:
@@ -2436,6 +2686,7 @@ class PositionSession(Simulation):
         self.finished = raw["finished"]
         if self.real_runways:
             self.runway_override = raw.get("runway_override")
+            self.ils_tracks = dict(raw.get("_ils", {}))
         if self.real_layout:
             self.ground.restore(*raw["_ground"])
             self._taxi_cache = {}

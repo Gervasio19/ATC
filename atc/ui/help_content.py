@@ -155,9 +155,26 @@ layout.</p>
 for the runway in use. The change waits while that runway is occupied.</li>
 <li>Runways whose geometry failed validation are dotted and cannot be selected. Where no runway passed
 (OMDB) the scope keeps the old schematic runway and says its position is unverified.</li>
-<li>The bundled navigation data contains no ILS data. Approaches are therefore straight-in approaches on
-the runway centreline: no ILS is claimed and no glide path or glide-slope deviation is shown. Warnings at
-the top left list what data is missing.</li>
+<li><b>REAL ILS</b> comes only from sourced navigation data, with its frequency, course and glide slope.
+The bundled data contains none, so no airport currently has a real ILS.</li>
+<li><b>SIMULATED ILS</b> is generated from the validated runway geometry: localizer on the runway
+heading, a 3.0° simulated glide path from 50 ft over the threshold. These are simulation settings, not
+navigation data, and a simulated ILS has no frequency. Every display of it says SIMULATED.</li>
+<li><b>ILS UNAVAILABLE</b>: the runway geometry is not validated (or a real ILS record failed its
+checks; it is then not replaced by a simulated one).</li>
+<li><b>ILS UNVERIFIED (LEGACY)</b>: sessions on the original schematic runway (games saved before the
+real layouts, and OMDB Approach) keep their old "ILS" radio wording; no ILS data verifies it, so no
+guidance is shown. An ILS record without a source is shown the same way and is not used.</li>
+<li>Taxi re-routes always continue forward. Turning an aircraft round on a taxiway is not permitted: the
+airport layouts have no taxiway widths to show that it can turn safely. Give another instruction (a
+different destination, or hold) instead.</li>
+<li>ILS guidance is shown for arrivals (localizer and glide-path deviation, in the aircraft panel) but
+never moves an aircraft by itself. <b>Cleared ... approach</b> is the usual straight-in approach the pilot
+flies onto the centreline. <b>ILS auto-follow</b> is an explicit ILS approach clearance: the aircraft
+arms the localizer and glide path and follows each once captured; until then you keep heading and
+altitude control. A heading instruction after localizer capture, an altitude instruction after
+glide-path capture, <b>Cancel approach</b> or <b>Disengage auto-follow</b> end it. Auto-follow is not
+an autoland: below 200 ft the approach is completed as before.</li>
 </ul>
 <p>Keep the required spacing between successive arrivals on final (3 NM, more behind heavy aircraft in
 Realistic mode).</p>

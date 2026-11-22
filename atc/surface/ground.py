@@ -40,10 +40,12 @@ Safety stops (decided by the simulation, reported to ATC, never changing a clear
   * 60 m on the path: an aircraft also stops before coming closer than `separation_m` to another taxiing
     aircraft lying on its path ahead (kept from increment 3). Parked aircraft at stands are not traffic,
     nor is an aircraft cleared to taxi that has not left its stand yet (it waits until it can leave safely).
-  * Intersections: one aircraft per taxiway junction. A junction zone is held by the aircraft inside
-    it, otherwise by the nearest aircraft within `intersection_claim_m`; everybody else stops before
-    the zone. Holders are recomputed from positions every step, in aircraft order, so the result is
-    deterministic and needs no saved state.
+  * Taxiway reservations (atc/surface/reservation.py), before all of the above: intersections are
+    exclusive conflict zones, single-lane segments are used in one direction at a time, and an aircraft
+    moves only up to the latest safe point (outside every junction zone and runway area, and before a
+    junction, outside the envelope of its traffic) covered by the resources it holds. One aircraft per
+    junction: the junction owner is the aircraft inside it, else the one granted it. Circular waits are
+    detected on the wait-for graph of stop reasons and resolved by a forward re-route or reported to ATC.
 
 Runway occupancy is event-driven: a runway is occupied when an aircraft passes the holding bar onto it
 (crossing or line-up) or touches down, and released only when the aircraft has passed the vacating
@@ -55,6 +57,7 @@ import bisect
 import math
 from dataclasses import dataclass, field
 
+from atc.surface.reservation import ReservationManager, ResourceMap, Visit, find_cycles
 from atc.surface.routing import TaxiRoute, TaxiRouter
 from atc.surface.safety import check_route
 from atc.surface.separation import Footprint, Pose, SeparationRules, pose_from, prepare
@@ -108,6 +111,11 @@ class TaxiPerformance:
     vacate_release_m: float
     vacate_stop_m: float
     lineup_align_m: float
+    direction_lookahead_m: float
+    starvation_wait_s: float
+    deadlock_confirm_s: float
+    head_on_confirm_s: float
+    starvation_reroute_s: float
 
     REQUIRED_SPEEDS = ("taxiway", "taxilane", "stand", "lineup", "runway_exit")
 
@@ -300,6 +308,16 @@ class _Track:
             self.prep.append(cache[pose])
 
 
+def resource_map(surface: AirportSurface, junction_cluster: dict, perf: TaxiPerformance) -> ResourceMap:
+    """The taxiway resources of a surface (built once per surface and movement profile; read only)."""
+    key = (perf.intersection_zone_m, perf.separation_m, perf.junction_cluster_m,
+           tuple(sorted(getattr(surface, "one_way_edges", {}).items())))
+    cache = surface.__dict__.setdefault("_resource_maps", {})
+    if key not in cache:
+        cache[key] = ResourceMap(surface, junction_cluster, perf.intersection_zone_m / NM_M, perf.separation_m / NM_M)
+    return cache[key]
+
+
 # ---------------------------------------------------------------------------------------------- controller
 class GroundControl:
     """Moves surface aircraft along their routes and keeps runway, stand and junction state."""
@@ -324,6 +342,13 @@ class GroundControl:
         self.junction_nodes = frozenset(node for node, count in degree.items()
                                         if count >= 3 and not surface.nodes[node].runways)
         self.junction_cluster = self._cluster_junctions(perf.junction_cluster_m / NM_M)
+        self.resources = resource_map(surface, self.junction_cluster, perf)
+        self.reservations = ReservationManager(self, self.resources)
+        self.deadlock_watch: dict[str, int] = {}        # cycle key -> seconds observed (saved)
+        self.deadlocks: list[dict] = []                 # confirmed deadlocks awaiting ATC (this second)
+        self.recoveries: list[dict] = []                # automatic recoveries applied (diagnostics, not saved)
+        self.passes: dict[str, list[str]] = {}          # gridlock recovery: aircraft that go first -> over whom (saved)
+        self.deadlock_gap: dict[str, int] = {}          # cycle key -> seconds it has been missing (saved)
 
     def _cluster_junctions(self, radius: float) -> dict:
         """node -> intersection id. Junction nodes closer than `radius` form one intersection: OpenStreetMap
@@ -444,6 +469,88 @@ class GroundControl:
         junctions = [(first - zone, last + zone, cluster) for first, last, cluster in occurrences]
         return PathInfo(path, prefix, node_s, [tuple(item) for item in crossings], vacate_s, bar_s, junctions)
 
+    def route_visits(self, callsign: str) -> list[Visit]:
+        """The taxiway resources on the aircraft's route, in path order (cached with its path)."""
+        info = self.info(callsign)
+        if info is None:
+            return []
+        if "visits" not in info.holds:
+            info.holds["visits"] = self.resources.visits(self.states[callsign].route, info,
+                                                         self.perf.intersection_zone_m / NM_M)
+        return info.holds["visits"]
+
+    def junction_wait_point(self, route: TaxiRoute, info: PathInfo, visit: Visit, fp: Footprint,
+                            visits: list) -> tuple[float, bool]:
+        """Where an aircraft waits before a junction it may not enter: (the latest point at or before the
+        zone where it stays outside the separation envelope of any aircraft, the dataset's largest
+        conservatively, on the junction's other taxi edges; whether such a point exists). The search goes
+        back at most 200 m and never past the tail clear of the previous junction zone; when it reaches that
+        bound without a clear point, the second value is False (the aircraft must wait before the previous
+        junction instead)."""
+        key = ("jwait", visit.resource, visit.s_in, fp)
+        if key in info.holds:
+            return info.holds[key]
+        rules, user = self.separation, self.separation.fallback
+        cluster = visit.resource[2:]
+        members = set(self.cluster_members.get(cluster, (cluster,)))
+        incoming = set()            # the route's own edge into the junction (the aircraft is on it)
+        for i, node in enumerate(route.nodes):
+            if i > 0 and node in members and visit.s_in - 1e-9 <= info.node_s[i] <= visit.s_out + 1e-9:
+                incoming.add(route.edges[i - 1])
+                break
+        samples = []
+        reach_m = 100.0
+        for node in members:
+            for edge_id in self.surface.adjacency.get(node, ()):
+                edge = self.surface.edges[edge_id]
+                if edge.kind not in TAXI_KINDS or edge_id in incoming or edge.other(node) in members:
+                    continue
+                points = edge.points_from(node)
+                d, step = 0.0, 10.0 / NM_M
+                for p, q in zip(points, points[1:]):
+                    seg = math.hypot(q[0] - p[0], q[1] - p[1])
+                    if seg <= 0:
+                        continue
+                    heading = _bearing(q, p)                 # towards the junction
+                    t = 0.0
+                    while t < seg and d + t <= reach_m / NM_M:
+                        x, y = p[0] + (q[0] - p[0]) * t / seg, p[1] + (q[1] - p[1]) * t / seg
+                        samples.append(self._pose_straight(x, y, heading))
+                        t += step
+                    d += seg
+                    if d > reach_m / NM_M:
+                        break
+        floor = max(0.0, visit.s_in - 200.0 / NM_M)
+        for v in visits:
+            if v.kind == "junction" and v.s_out < visit.s_in:
+                floor = max(floor, v.s_out + fp.length_m / NM_M)
+        s, step = visit.s_in, 5.0 / NM_M
+        reach = rules.reach_nm(fp, user)
+
+        def clear(s):
+            pose = self._pose_on(info, s, fp, 0.0)
+            return all(abs(pose.x - q.x) > reach or abs(pose.y - q.y) > reach or rules.margin_m(pose, fp, q, user) >= 0
+                       for q in samples)
+        found = False
+        while s >= floor - 1e-12 and s >= 0.0:
+            if clear(s):
+                found = True
+                break
+            s -= step
+        info.holds[key] = (max(min(s, visit.s_in), min(floor, visit.s_in)), found)
+        return info.holds[key]
+
+    def reservation_text(self, callsign: str) -> str:
+        """What the aircraft is waiting for when a reservation was refused ("" otherwise)."""
+        refused = self.reservations.refused.get(callsign)
+        if refused is None:
+            return ""
+        resource, who = refused
+        label = self.resources.resources[resource].label
+        if who == "one_way":
+            return f"{label} is one-way against its route"
+        return f"{label} in use by {who}"
+
     # ------------------------------------------------------------------ queries
     def position(self, callsign: str) -> tuple[float, float] | None:
         info = self.info(callsign)
@@ -530,6 +637,7 @@ class GroundControl:
         state.route, state.progress_nm, state.rollout_end = route, progress, rollout_end
         state.clearance, state.crossings, state.hold_reason, state.atc_hold = clearance, [], "", False
         self._paths.pop(callsign, None)
+        self.reservations.forget(callsign)          # a new route re-requests what it needs
 
     def route_blocks(self, route: TaxiRoute) -> str:
         """Why a route is not allowed by the airport's operational blocks ("" when it is): it uses a closed
@@ -539,6 +647,10 @@ class GroundControl:
         closed = [edge for edge in list(route.edges) + list(route.lineup_edges) if edge in surface.blocked_edges]
         if closed:
             return f"it uses closed taxi edge {closed[0]}"
+        one_way = getattr(surface, "one_way_edges", {}) or {}
+        for i, edge in enumerate(route.edges):
+            if edge in one_way and route.nodes[i] != one_way[edge]:
+                return f"it taxies against the one-way direction of taxi edge {edge}"
         nodes = list(route.nodes[1:]) + ([route.entry_node] if route.entry_node else [])
         for node in nodes:
             hit = surface.nodes[node].runways & surface.blocked_runways
@@ -546,12 +658,22 @@ class GroundControl:
                 return f"it enters runway {sorted(hit)[0]}, whose position is not reliable"
         return ""
 
+    TURNAROUND_REFUSED = ("turning round is not permitted: the airport layout has no taxiway width data to show "
+                          "that the aircraft can turn round with its swept body clear")
+
+    def turnaround_permitted(self, callsign: str) -> bool:
+        """A stopped aircraft may turn round on a taxiway only where the pavement width and the swept-body
+        clearance of the turn are validated. The layouts carry no taxiway widths, so this is never the case
+        (Product Owner decision, 2026-11-22): a connected graph alone is no evidence."""
+        return False
+
     def reroute_start(self, callsign: str, *, allow_turnaround: bool) -> list[tuple]:
         """Where a new route may begin: [(start node, heading there, prefix nodes, prefix edges, progress)].
 
-        Forward first: the next node ahead on the current edge. With `allow_turnaround` (aircraft
-        stopped), also turning round on the current edge to the node behind; aircraft pivot on the
-        taxiway, which is a simplification of how a stopped aircraft turns round.
+        Forward: the next node ahead on the current edge. A turnaround on the current edge (to the node
+        behind) is offered only when `allow_turnaround` is asked for and `turnaround_permitted` validates
+        it, which needs taxiway width data the layouts do not have; so in practice every re-route is
+        forward. Manual (ATC) and automatic re-routes both go through here.
         """
         state, info = self.states.get(callsign), self.info(callsign)
         if state is None or info is None or not state.route.edges:
@@ -563,7 +685,7 @@ class GroundControl:
         edge = state.route.edges[index]
         behind, ahead = state.route.nodes[index], state.route.nodes[index + 1]
         options = [(ahead, self.router.arrival_heading(edge, ahead), [behind, ahead], [edge], s - info.node_s[index])]
-        if allow_turnaround:
+        if allow_turnaround and self.turnaround_permitted(callsign):
             options.append((behind, self.router.arrival_heading(edge, behind), [ahead, behind], [edge],
                             info.node_s[index + 1] - s))
         return options
@@ -603,8 +725,10 @@ class GroundControl:
         return released
 
     def forget(self, callsign: str) -> None:
+        """The aircraft leaves the movement network (take-off roll, removal): its reservations go with it."""
         self.states.pop(callsign, None)
         self._paths.pop(callsign, None)
+        self.reservations.forget(callsign)
 
     # ------------------------------------------------------------------ the step
     def limit(self, plane, state: GroundState, info: PathInfo) -> tuple[float, str]:
@@ -646,26 +770,6 @@ class GroundControl:
                 continue
             found.append(other)
         return found
-
-    def _junction_holders(self, movers) -> dict:
-        """node -> callsign: aircraft inside a junction zone first, then the nearest claimant."""
-        zone, claim = self.perf.intersection_zone_m / NM_M, self.perf.intersection_claim_m / NM_M
-        inside, approaching = {}, {}
-        for plane, state, info, limit in movers:
-            s = state.progress_nm
-            for first, last, node in info.junctions:
-                started = s > ZONE_EPS_NM          # an aircraft still at its start point is a claimant
-                if started and first + ZONE_EPS_NM < s < last - ZONE_EPS_NM:
-                    inside.setdefault(node, plane.callsign)
-                elif s < last and first - s <= claim - zone and first <= limit and (not started or s <= first + ZONE_EPS_NM):
-                    distance = max(0.0, first - s)          # only zones it is cleared to reach
-                    best = approaching.get(node)
-                    if best is None or distance < best[0] - 1e-12:
-                        approaching[node] = (distance, plane.callsign)
-        holders = dict(inside)
-        for node, (_, callsign) in approaching.items():
-            holders.setdefault(node, callsign)
-        return holders
 
     def _safety_limit(self, plane, state, info, obstacles, holders, limit, reason):
         perf, s = self.perf, state.progress_nm
@@ -1201,6 +1305,10 @@ class GroundControl:
             changed = set()
             for a, b, k in found:
                 yielders, rule = self._yielders(a, b, k)
+                go = self._pass_between(a.callsign, b.callsign)
+                if go and yielders:
+                    # Gridlock recovery: of two aircraft that stopped for each other, one goes first.
+                    yielders, rule = [b if go == a.callsign else a], "gridlock recovery: the other goes first"
                 if not yielders:
                     self.unresolved += 1
                 for y in yielders:
@@ -1340,13 +1448,20 @@ class GroundControl:
                 continue
             info = self.info(plane.callsign)
             movers.append((plane, state, info, self.limit(plane, state, info)))
-        holders = self._junction_holders([(p, st, i, lim[0]) for p, st, i, lim in movers])
+        # 0. Taxiway reservations (junctions, segment directions, lookahead with a way out).
+        reserved = self.reservations.update([(p, st, i, lim[0]) for p, st, i, lim in movers])
+        holders = self._junction_owners()
         obstacles = self._obstacles(aircraft)
         release = perf.vacate_release_m / NM_M
-        # 1. Clearance limits and the path rules (intersections, way out, on-path 60 m).
+        # 1. Clearance limits, reservations and the path rules (intersections, way out, on-path 60 m).
         limited = []
         for plane, state, info, (limit, reason) in movers:
             s0 = state.progress_nm
+            if reason.startswith("crossing:"):
+                # Not in a junction zone (nor in its traffic's way); within 300 m, so it can still ask.
+                limit = self.reservations.safe_before(plane.callsign, limit, 300.0 / NM_M)
+            if plane.callsign in reserved and reserved[plane.callsign][0] < limit:
+                limit, reason = reserved[plane.callsign]
             safe_limit, safe_reason = self._safety_limit(plane, state, info, obstacles, holders, limit, reason)
             if plane.phase == "ROLLOUT" and s0 < info.prefix:
                 safe_limit, safe_reason = (limit, reason) if safe_limit < info.prefix else (safe_limit, safe_reason)
@@ -1389,7 +1504,10 @@ class GroundControl:
                 if runway in state.crossings and hold_s is not None and s0 <= hold_s < s1 + 1e-12 and s1 > hold_s:
                     self.occupy(runway, plane.callsign)
                     events.append(("enter_runway", plane.callsign, runway))
-                if far_s is not None and s1 >= far_s + release and self.runway_occupancy.get(runway) == plane.callsign:
+                # Vacated: on passing this crossing's far-side release point (a route may cross one runway
+                # twice; the second crossing's occupancy must not be released by the first one's record).
+                if (far_s is not None and (hold_s is None or s0 >= hold_s - 1e-12)
+                        and s0 < far_s + release <= s1 + 1e-12 and self.runway_occupancy.get(runway) == plane.callsign):
                     self.release(runway, plane.callsign)
                     if runway in state.crossings:
                         state.crossings.remove(runway)
@@ -1417,12 +1535,294 @@ class GroundControl:
                     state.hold_reason = ""
                 if s1 >= path.length - 1e-12:
                     events.append(("path_end", plane.callsign, route.purpose))
+        self.reservations.note_waits([(p, st, i, lim) for p, st, i, lim, _ in limited])
+        events += self._deadlocks(aircraft)
         return events
+
+    # ------------------------------------------------------------------ reservations: owners, deadlocks, recovery
+    def _junction_owners(self) -> dict:
+        """intersection id -> the aircraft that holds it (inside it first, then the one granted it)."""
+        owners = {}
+        for item in self.reservations.table:
+            if item.resource.startswith("J:") and item.state == "occupied":
+                owners.setdefault(item.resource[2:], item.callsign)
+        for item in self.reservations.table:
+            if item.resource.startswith("J:") and item.state == "granted":
+                owners.setdefault(item.resource[2:], item.callsign)
+        return owners
+
+    def wait_for_graph(self, aircraft) -> dict:
+        """waiter -> the aircraft it is stopped for (from the stop reasons; stopped aircraft only)."""
+        waits = {}
+        for plane in aircraft:
+            state = self.states.get(plane.callsign)
+            if state is None or state.route is None or plane.speed > 0 or plane.phase in PARKED_PHASES:
+                continue
+            kind, _, who = state.hold_reason.partition(":")
+            if kind in ("traffic", "intersection", "reservation") and who in self.states and who != plane.callsign:
+                waits[plane.callsign] = who
+            elif kind in ("runway_occupied", "crossing"):
+                # The runway's occupant, or (waiting for a crossing clearance) whoever holds one for it.
+                holder = self.runway_occupancy.get(who) or (self.cleared_crossing_holder(who, plane.callsign)
+                                                            if kind == "crossing" else None)
+                if holder and holder != plane.callsign and holder in self.states:
+                    waits[plane.callsign] = holder
+        return waits
+
+    def crossing_way_out(self, callsign: str) -> str:
+        """Before a crossing clearance: who prevents the aircraft from continuing on the far side of the
+        next runway crossing ("" when the way out is available to it)."""
+        upcoming = self.upcoming_crossing(callsign)
+        if upcoming is None:
+            return ""
+        runway, _ = upcoming
+        info = self.info(callsign)
+        for item_runway, hold_s, _ in info.crossings:
+            if item_runway == runway and hold_s is not None and hold_s >= self.states[callsign].progress_nm - 1e-9:
+                return self.reservations.way_out_blocked(callsign, hold_s)
+        return ""
+
+    def _deadlocks(self, aircraft) -> list:
+        """Detect circular waits; once one has lasted `deadlock_confirm_s`, try a recovery, else ask ATC."""
+        events = []
+        cycles = [tuple(sorted(cycle)) for cycle in find_cycles(self.wait_for_graph(aircraft))]
+        seen = {}
+        for cycle in cycles:
+            key = "|".join(cycle)
+            seen[key] = self.deadlock_watch.get(key, 0) + 1
+        for first, second, _ in self.reservations.head_on:
+            key = f"head-on:{first}|{second}"
+            seen[key] = self.deadlock_watch.get(key, 0) + 1
+        # A cycle whose waits flicker (one member's stop reason alternating between two blockers) is still the
+        # same deadlock: it keeps its count through gaps of up to GAP_S seconds.
+        gaps = {}
+        for key, count in self.deadlock_watch.items():
+            if key not in seen and not key.startswith("head-on:") and self.deadlock_gap.get(key, 0) < self.GAP_S:
+                seen[key], gaps[key] = count, self.deadlock_gap.get(key, 0) + 1
+        self.deadlock_watch, self.deadlock_gap = seen, gaps
+        self.deadlocks = []
+        self._expire_passes(cycles)
+        confirm = int(self.perf.deadlock_confirm_s)
+        by_callsign = {plane.callsign: plane for plane in aircraft}
+        # Predicted head-on (each already on the other's way): re-route one early, while alternatives exist.
+        for first, second, resources in self.reservations.head_on:
+            key = f"head-on:{first}|{second}"
+            if seen[key] == int(self.perf.head_on_confirm_s):
+                outcome = self._recover((first, second), by_callsign)
+                if outcome is not None:
+                    callsign, text = outcome
+                    self.recoveries.append({"cycle": (first, second), "rerouted": callsign, "text": text,
+                                            "predicted": True})
+                    events.append(("rerouted", callsign, text))
+                    self.deadlock_watch.pop(key, None)
+                else:
+                    labels = sorted({self.resources.resources[r].label for r in resources})
+                    events.append(("head_on", f"{first}|{second}", ", ".join(labels)))
+        # Long waits for an aircraft that is itself not moving: re-route the waiter where an alternative exists.
+        reroute_after = int(self.perf.starvation_reroute_s)
+        for callsign, seconds in sorted(self.reservations.waiting_s.items()):
+            if seconds < reroute_after or callsign in self.reservations.rerouted:
+                continue
+            blocker = self.reservations.refused.get(callsign, ("", ""))[1]
+            if blocker not in by_callsign or by_callsign[blocker].speed > 0:
+                continue
+            outcome = self._recover((callsign, blocker), by_callsign, only=callsign)
+            self.reservations.rerouted.append(callsign)          # one attempt per aircraft
+            if outcome is not None:
+                self.recoveries.append({"cycle": (callsign, blocker), "rerouted": outcome[0], "text": outcome[1],
+                                        "starvation": True})
+                events.append(("rerouted", outcome[0], outcome[1]))
+        for cycle in cycles:
+            key = "|".join(cycle)
+            if seen[key] < confirm:
+                continue
+            resources = self._cycle_resources(cycle)
+            labels = ", ".join(sorted({self.resources.resources[r].label for r in resources}))
+            if seen[key] == confirm:
+                # One attempt per cycle: a re-route that does not break it is not repeated (ATC is asked).
+                outcome = self._recover(cycle, by_callsign)
+                if outcome is not None:
+                    callsign, text = outcome
+                    self.recoveries.append({"cycle": cycle, "rerouted": callsign, "text": text})
+                    events.append(("rerouted", callsign, text))
+                    continue
+                released = self._release_one(cycle, by_callsign)
+                if released is not None:
+                    self.recoveries.append({"cycle": cycle, "released": released[0], "text": released[1]})
+                    events.append(("rerouted", released[0], released[1]))
+                    continue
+                events.append(("gridlock", key, labels))
+            elif seen[key] == 2 * confirm and any(r["cycle"] == cycle for r in self.recoveries):
+                events.append(("gridlock", key, labels))        # the recovery did not break it
+            if seen[key] > confirm:
+                self.deadlocks.append({"aircraft": cycle, "resources": resources, "seconds": seen[key]})
+        return events
+
+    GAP_S = 5
+
+    def _pass_between(self, a: str, b: str) -> str:
+        if b in self.passes.get(a, ()):
+            return a
+        if a in self.passes.get(b, ()):
+            return b
+        return ""
+
+    def _release_one(self, cycle, by_callsign):
+        """A circular wait of separation stops and/or refused reservations with no re-route: let one
+        aircraft go first (approved 2026-11-22 under strict conditions). Conditions: no member waits for a
+        runway or a crossing clearance; the two are not face to face; the chosen aircraft's forward route is
+        valid; what it waits for is not physically occupied. Effect: its predicted yields to the others are
+        suppressed and it wins precedence and starvation contests against them. Reservation ownership is not
+        bypassed: occupied and granted resources still refuse it, and every reservation it gets is acquired
+        normally. The separation guarantee still cuts back any move that would infringe, and the other
+        members stay stopped where they are. If the cycle survives, ATC is asked once; the pass is not
+        retried. Priority: runway traffic, then the longest wait, then callsign order. None when the
+        conditions do not hold."""
+        if any(not self.states[c].hold_reason.startswith(("traffic:", "reservation:", "intersection:")) for c in cycle):
+            return None                                      # a runway or crossing wait: ATC decides
+        members = set(cycle)
+        if any({first, second} <= members for first, second, _ in self.reservations.head_on):
+            return None                                      # face to face: going first only closes the gap
+        # Priority: runway traffic first, then the longest wait (no starvation), then callsign order.
+        waited = self.reservations.waiting_s
+        go = min(cycle, key=lambda c: (not self.has_runway_priority(c), -waited.get(c, 0), c))
+        state, info = self.states[go], self.info(go)
+        if (state.route is None or info is None or self.route_blocks(state.route)
+                or check_route(self.surface, state.route)):
+            return None                                      # its forward route must be valid
+        refused = self.reservations.refused.get(go)
+        if refused is not None:
+            # What it waits for must not be physically occupied by anyone: going first never overrides
+            # occupation (nor any grant: the pass only changes precedence among the waiting aircraft).
+            if any(item.resource == refused[0] and item.state == "occupied" and item.callsign != go
+                   for item in self.reservations.table):
+                return None
+        self.passes[go] = sorted(set(self.passes.get(go, [])) | (set(cycle) - {go}))
+        others = ", ".join(c for c in cycle if c != go)
+        return go, f"{go} continues first to clear a ground gridlock with {others}."
+
+    def _expire_passes(self, cycles) -> None:
+        """A pass ends when either aircraft has left, or the two neither conflict nor wait for each other."""
+        conflicting = {frozenset((y, o)) for y, o, _ in self.predicted_conflicts}
+        waiting = {frozenset((c[i], c[(i + 1) % len(c)])) for c in cycles for i in range(len(c))}
+        for go in sorted(self.passes):
+            keep = [o for o in self.passes[go] if go in self.states and o in self.states
+                    and (frozenset((go, o)) in conflicting or frozenset((go, o)) in waiting)]
+            if keep:
+                self.passes[go] = keep
+            else:
+                del self.passes[go]
+
+    def _cycle_resources(self, cycle) -> list:
+        members = set(cycle)
+        return sorted({item.resource for item in self.reservations.table
+                       if item.callsign in members and item.state in ("occupied", "granted", "waiting")})
+
+    def _resource_edges(self, resource: str) -> set:
+        res = self.resources.resources[resource]
+        if res.kind == "segment":
+            return set(res.edges)
+        return {edge for node in res.nodes for edge in self.surface.adjacency.get(node, ())}
+
+    def _recover(self, cycle, by_callsign, only: str = ""):
+        """Re-route one member of a deadlock around everything the other members hold, forward only:
+        aircraft never turn round (the layout has no pavement widths that would show where that is
+        possible). Members on or cleared onto a runway, held by ATC, or without a destination to re-route
+        to are not candidates. Of the candidates, the one whose new route adds the least distance is
+        re-routed. None when no safe alternative exists (the aircraft stay stopped and ATC is asked)."""
+        held = {}                       # what each member occupies or was granted: the re-route keeps off it
+        for item in self.reservations.table:
+            if item.callsign in cycle and item.state in ("occupied", "granted"):
+                held.setdefault(item.callsign, set()).add(item.resource)
+        candidates = []
+        for callsign in cycle:
+            if only and callsign != only:
+                continue
+            state = self.states.get(callsign)
+            if (state is None or callsign not in by_callsign or state.route is None or state.atc_hold
+                    or self.inside_runway_area(callsign) or state.clearance in ("lineup", "takeoff")
+                    or state.route.purpose not in ("departure", "to_stand")
+                    or (state.route.purpose == "to_stand" and not state.stand)):
+                continue
+            avoid = set()
+            for other in cycle:
+                if other != callsign:
+                    # ... and off the stretch both routes use in opposite directions (it cannot pass there),
+                    # and off the edge the other aircraft is on.
+                    for resource in held.get(other, set()) | self.reservations.stretch.get((callsign, other), set()):
+                        avoid |= self._resource_edges(resource)
+                    avoid |= self._current_edges(other)
+            if only:                     # a long wait: keep off every edge where other aircraft stand now too
+                avoid |= set(self.edges_in_use(callsign))
+            # Its own segments (it is on them) are where any new route starts; everything else is avoided.
+            own = {item.resource for item in self.reservations.table if item.callsign == callsign
+                   and item.state == "occupied" and item.resource.startswith("S:")}
+            for resource in own:
+                avoid -= self._resource_edges(resource)
+            found = self._alternative(callsign, frozenset(avoid))
+            if found is None:
+                continue
+            route, progress = found
+            if self._same_way(callsign, route):
+                continue                                 # not a different route: it would change nothing
+            remaining_old = self.info(callsign).path.length - state.progress_nm
+            candidates.append((route.length_nm - progress - remaining_old, callsign, route, progress))
+        if not candidates:
+            return None
+        _, callsign, route, progress = min(candidates, key=lambda item: (round(item[0], 9), item[1]))
+        state = self.states[callsign]
+        stand, assigned, clearance = state.stand, state.stand_assigned, state.clearance
+        self.assign(callsign, route, progress=progress, clearance=clearance)
+        state = self.states[callsign]
+        state.stand, state.stand_assigned = stand, assigned
+        others = ", ".join(c for c in cycle if c != callsign)
+        via = f" via {route.phrase}" if route.phrase else ""
+        why = "around traffic" if only else "to clear a ground gridlock with"
+        return callsign, f"{callsign} re-routed{via} {why} {others}."
+
+    def _current_edges(self, callsign: str) -> set:
+        """Route edges under the aircraft's body (nose to tail; 80 m covers the largest aircraft)."""
+        state, info = self.states.get(callsign), self.info(callsign)
+        if state is None or info is None or not state.route.edges:
+            return set()
+        tail = state.progress_nm - 80.0 / NM_M
+        first = max(0, bisect.bisect_right(info.node_s, tail) - 1)
+        last = max(0, bisect.bisect_right(info.node_s, state.progress_nm) - 1)
+        return {state.route.edges[i] for i in range(first, min(last + 1, len(state.route.edges)))}
+
+    def _same_way(self, callsign: str, route: TaxiRoute) -> bool:
+        """The new route follows the aircraft's current route from where it is to the same end."""
+        state, info = self.states[callsign], self.info(callsign)
+        index = max(0, bisect.bisect_right(info.node_s, state.progress_nm) - 1)
+        return list(route.edges) == list(state.route.edges[index:]) and route.lineup_edges == state.route.lineup_edges
+
+    def _alternative(self, callsign: str, avoid: frozenset):
+        """A forward route from the aircraft's position to its current destination that uses no edge in
+        `avoid` and passes the safety check and the operational blocks: (route, progress) or None."""
+        state = self.states[callsign]
+        for node, heading, prefix_nodes, prefix_edges, progress in self.reroute_start(callsign, allow_turnaround=False):
+            if set(prefix_edges) & avoid:
+                continue
+            if state.route.purpose == "departure":
+                route = self.router.departure_from(node, heading, state.route.runway_end, avoid=avoid)
+            else:
+                route = self.router.stands_from(node, heading, [state.stand], avoid=avoid).get(state.stand)
+            if route is None:
+                continue
+            joined = self.router.join(prefix_nodes, prefix_edges, route)
+            if check_route(self.surface, joined) or self.route_blocks(joined) or set(joined.edges) & avoid:
+                continue
+            return joined, progress
+        return None
 
     # ------------------------------------------------------------------ persistence
     def to_dict(self, order: list[str]) -> dict:
         return {"aircraft": {callsign: self.states[callsign].to_dict() for callsign in order if callsign in self.states},
-                "runway_occupancy": dict(sorted(self.runway_occupancy.items()))}
+                "runway_occupancy": dict(sorted(self.runway_occupancy.items())),
+                "reservations": self.reservations.to_dict(),
+                "deadlock_watch": dict(sorted(self.deadlock_watch.items())),
+                "passes": {go: list(others) for go, others in sorted(self.passes.items())},
+                "deadlock_gap": dict(sorted(self.deadlock_gap.items()))}
 
     def parse(self, raw) -> tuple[dict, dict]:
         """Validate a saved surface block against this layout without changing anything."""
@@ -1513,9 +1913,31 @@ class GroundControl:
         stands = [state.stand for state in states.values() if state.stand]
         if len(stands) != len(set(stands)):
             raise ValueError("Two aircraft hold the same stand.")
-        return states, dict(occupancy)
+        # Saves written before taxiway reservations existed carry neither block: reservations then start
+        # from where the aircraft physically are.
+        granted, waiting, rerouted = self.reservations.parse(raw.get("reservations"))
+        watch = raw.get("deadlock_watch", {})
+        if not isinstance(watch, dict) or any(not isinstance(k, str) or type(v) is not int or not 0 <= v <= 10**7
+                                              for k, v in watch.items()):
+            raise ValueError("Invalid saved gridlock watch.")
+        passes = raw.get("passes", {})
+        if not isinstance(passes, dict) or any(not isinstance(k, str) or not isinstance(v, list)
+                                               or any(not isinstance(c, str) for c in v) for k, v in passes.items()):
+            raise ValueError("Invalid saved gridlock recovery.")
+        gap = raw.get("deadlock_gap", {})
+        if not isinstance(gap, dict) or any(not isinstance(k, str) or type(v) is not int or not 0 <= v <= 60
+                                            for k, v in gap.items()):
+            raise ValueError("Invalid saved gridlock watch.")
+        return states, dict(occupancy), {"granted": granted, "waiting": waiting, "rerouted": rerouted, "watch": dict(watch),
+                                         "passes": {k: list(v) for k, v in passes.items()}, "gap": dict(gap)}
 
-    def restore(self, states: dict, occupancy: dict) -> None:
+    def restore(self, states: dict, occupancy: dict, extra: dict | None = None) -> None:
         self.states = dict(states)
         self.runway_occupancy = dict(occupancy)
         self._paths = {}
+        extra = extra or {"granted": {}, "waiting": {}, "rerouted": [], "watch": {}, "passes": {}, "gap": {}}
+        self.reservations.restore(extra["granted"], extra["waiting"], extra["rerouted"])
+        self.deadlock_watch = dict(extra["watch"])
+        self.passes = {k: list(v) for k, v in extra.get("passes", {}).items()}
+        self.deadlock_gap = dict(extra.get("gap", {}))
+        self.deadlocks = []

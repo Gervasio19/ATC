@@ -382,7 +382,8 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(self.workstation.selected, plane.callsign)
         self.assertEqual(self.workstation.callsign_label.text(), plane.callsign)
         self.assertTrue(self.workstation.heading.isVisible())
-        self.assertEqual(self.visible_actions(), {"approach"})
+        # The straight-in clearance, and (hybrid ILS) the explicit ILS auto-follow clearance.
+        self.assertEqual(self.visible_actions(), {"approach", "ils_auto"})
         self.workstation.heading.setValue(275)
         self.workstation._issue_heading()
         self.assertEqual(plane.assigned_heading, 275)
@@ -487,7 +488,8 @@ class WorkstationTests(unittest.TestCase):
     def test_each_position_shows_only_its_own_controls(self):
         expectations = {"tower": {"taxi", "lineup", "takeoff", "land", "go_around", "cross", "hold_position",
                                   "continue_taxi"},
-                        "approach": {"approach", "cancel_approach", "resume_route", "handoff", "unable", "accept"},
+                        "approach": {"approach", "cancel_approach", "resume_route", "handoff", "unable", "accept",
+                                     "ils_auto", "ils_disengage"},
                         "enroute": {"resume_route", "handoff", "unable", "accept"}}
         for position, allowed in expectations.items():
             with self.subTest(position=position):

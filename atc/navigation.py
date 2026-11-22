@@ -40,11 +40,13 @@ def turn_direction(current: float, target: float) -> str:
 
 @dataclass(frozen=True)
 class IlsRecord:
-    """ILS parameters for one runway end, exactly as given by a navigation data source.
+    """ILS parameters for one runway end, exactly as given by a navigation data source (a REAL ILS).
 
     Nothing here is ever derived from runway geometry: frequency, localizer course and glide-slope
     values must come from the source. `glide_slope_deg` / `threshold_crossing_height_ft` may be absent
-    (localizer only); then no glide path is shown.
+    (localizer only); then no glide path is shown. Records are validated by atc.ils.validate_real; an
+    invalid record makes ILS unavailable for its runway end (it never falls back to a simulated ILS).
+    Simulated ILS (atc/ils.py) is a separate provider and never produces an IlsRecord.
     """
     icao: str
     runway_end: str
@@ -53,6 +55,7 @@ class IlsRecord:
     glide_slope_deg: float | None = None
     threshold_crossing_height_ft: float | None = None
     source: str = ""
+    provenance: str = ""                 # publication / data cycle the values were taken from, when known
 
 
 def bundled_ils_records(icao: str) -> list[IlsRecord]:

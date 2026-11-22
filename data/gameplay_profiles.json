@@ -112,6 +112,17 @@
     "accel_kt_s": 1.0, "brake_kt_s": 3.0, "planning_decel_ms2": 0.8, "rollout_decel_kt_s": 3.0,
     "heading_window_m": 10, "heading_rate_deg_s": 20, "pivot_speed_kt": 3,
     "separation_m": 60, "clearance_buffer_m": 15, "prediction_horizon_s": 30, "prediction_sample_s": 0.5, "prediction_extended_s": 120, "prediction_extended_step_s": 2, "on_path_m": 20, "intersection_zone_m": 60, "intersection_claim_m": 120, "junction_cluster_m": 25, "lookahead_m": 300,
-    "hold_stop_m": 10, "vacate_release_m": 40, "vacate_stop_m": 60, "lineup_align_m": 60
+    "hold_stop_m": 10, "vacate_release_m": 40, "vacate_stop_m": 60, "lineup_align_m": 60,
+    "reservation_note": "Taxiway reservations (atc/surface/reservation.py): direction_lookahead_m is how far ahead along its route an aircraft claims the direction of single-lane taxiway segments; starvation_wait_s is how long an aircraft may be refused before it contests what it waits for; deadlock_confirm_s is how long a circular wait must last before automatic recovery or an ATC alert; head_on_confirm_s is how long two aircraft must each have been on the other's way (opposite directions, so they cannot pass) before one is re-routed; starvation_reroute_s is how long an aircraft may wait for a stopped aircraft before it is re-routed where an alternative exists. Gameplay values.",
+    "direction_lookahead_m": 1500, "starvation_wait_s": 90, "deadlock_confirm_s": 15, "head_on_confirm_s": 3, "starvation_reroute_s": 180
+  },
+  "simulated_ils": {
+    "note": "SIMULATION SETTINGS, not aviation data. A simulated ILS is generated from validated runway geometry where no real (sourced) ILS record exists: its localizer course is the runway's true heading, its glide path starts at threshold_crossing_height_ft and rises at glide_slope_deg. Coverage, display scaling (degrees per dot) and capture limits apply to real and simulated guidance alike. A simulated ILS has no frequency. Heights are feet above the runway threshold. atc/ils.py.",
+    "glide_slope_deg": 3.0, "threshold_crossing_height_ft": 50,
+    "localizer_range_nm": 18, "localizer_sector_deg": 10, "localizer_wide_range_nm": 10, "localizer_wide_sector_deg": 35,
+    "glide_range_nm": 10, "glide_sector_deg": 8,
+    "loc_dot_deg": 0.5, "gs_dot_deg": 0.35, "loc_full_scale_dots": 2.5,
+    "max_intercept_deg": 45, "gs_capture_above_deg": 0.15, "gs_capture_below_deg": 0.1,
+    "turn_rate_deg_s": 3, "decision_height_ft": 200, "lost_after_s": 3
   }
 }

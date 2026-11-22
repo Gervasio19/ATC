@@ -25,6 +25,10 @@ Hard rules, applied when a step is added:
   6. A route can only end with C empty. Routes from a landing exit start with the landed runway in C,
      so the aircraft must pass that runway's holding point to have vacated it.
 
+Operational blocks (set on the surface before the router is built): closed taxi edges and never-entered
+runways are skipped, and one-way taxi edges (`surface.one_way_edges`: edge -> the node it is entered from;
+none ship with any airport) are only taken in their direction.
+
 Preference (cost only, never a substitute for the rules): length plus CROSSING_PENALTY_M per crossing.
 Ties are broken by push order over sorted adjacency, so routes are deterministic.
 
@@ -160,6 +164,7 @@ class TaxiRouter:
         # Operational blocks (set on the surface from the airport's capabilities): never entered.
         self.blocked_edges = frozenset(getattr(surface, "blocked_edges", ()))
         self.blocked_mask = self._mask(getattr(surface, "blocked_runways", ()))
+        self.one_way = dict(getattr(surface, "one_way_edges", {}) or {})     # edge -> node it is entered from
 
     def _mask(self, runways) -> int:
         mask = 0
@@ -198,6 +203,8 @@ class TaxiRouter:
                     continue                                                  # rule 1
                 if edge_id in self.blocked_edges:
                     continue                                                  # closed (capabilities)
+                if edge_id in self.one_way and self.one_way[edge_id] != node:
+                    continue                                                  # against a one-way taxi edge
                 if self.node_mask.get(edge.other(node), 0) & self.blocked_mask:
                     continue                                                  # a runway that is never entered
                 leave = self.leave[(edge_id, node)]

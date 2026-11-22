@@ -251,14 +251,18 @@ class ScenarioTests(unittest.TestCase):
                 self.assertTrue(world.ground.states["FOLL"].hold_reason.startswith("traffic:LEAD"))
 
     def test_head_on_on_one_taxiway_both_stop_separated(self):
+        # Since taxiway reservations (2026-11-22): the taxiway is used in one direction at a time, so the
+        # second aircraft never enters it; the first stops separated from it; with no way round, the pair
+        # is reported to ATC as a gridlock (tests/test_taxiway_reservation.py covers the mechanism).
         world = World({"EAST": A320, "WEST": A320})
         east = world.add("EAST", [(3000, -1000), (5000, -1000)])
         west = world.add("WEST", [(5000, -1000), (3000, -1000)])
         world.run(300, self)
         self.assertEqual((east.speed, west.speed), (0.0, 0.0))
         self.assertTrue(world.ground.states["EAST"].hold_reason.startswith("traffic:"))
-        self.assertTrue(world.ground.states["WEST"].hold_reason.startswith("traffic:"))
-        self.assertTrue(any("head-on" in rule for _, _, rule in world.ground.predicted_conflicts))
+        self.assertEqual(world.ground.states["WEST"].hold_reason, "reservation:EAST")
+        self.assertEqual(world.progress_m(west), 0.0)
+        self.assertTrue(world.ground.deadlocks)
 
     def test_parallel_taxiways_closer_than_60_metres_are_not_passed_side_by_side(self):
         # Opposite directions: the aircraft about to enter P1 waits on its branch until the other has passed.

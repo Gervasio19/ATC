@@ -20,22 +20,59 @@ from atc.ui.theme import theme
 from atc.ui.widgets import button, caption, card, column, label, line, restyle
 
 STATE_COLOURS = {"PENDING": "handoff", "RELEASED": "unowned"}
+
+
+def ils_rows(guidance: dict) -> list[str]:
+    """Selected-aircraft panel rows for ILS guidance. The provider is named on every row that shows a
+    value, so simulated guidance can never be read as real ILS data; a simulated ILS shows no frequency."""
+    from atc.ils import STATE_TEXT
+    runway, label = guidance["runway"], guidance["label"]
+    if guidance["provider"] in ("unavailable", "legacy"):
+        return [f"{label} runway {runway}: {html.escape(guidance['reason'])}"]
+    g = guidance["guidance"]
+    head = f"<b>{label}</b> {runway}"
+    if guidance["provider"] == "real":
+        head += f" · {g.frequency_mhz:.2f} MHz · course {g.course_deg:03.0f}°"
+        if g.glide_slope_deg is not None:
+            head += f" · GS {g.glide_slope_deg:.1f}°"
+    else:
+        head += f" · simulated {g.glide_slope_deg:.1f}° glide path (not navigation data)"
+    rows = [head + f" · {STATE_TEXT[guidance['state']]}"]
+    dev = guidance["deviations"]
+    if dev is not None:
+        side = "right" if dev["loc_deg"] >= 0 else "left"
+        loc = (f"LOC {abs(dev['loc_deg']):.2f}° {side} ({abs(dev['loc_dots']):.1f} dot)" if dev["in_localizer"]
+               else "LOC out of coverage")
+        if dev["gs_dev_ft"] is None:
+            gs = "no glide path"
+        elif dev["in_glide_path"]:
+            gs = f"GS {abs(dev['gs_dev_ft']):.0f} ft {'above' if dev['gs_dev_ft'] >= 0 else 'below'} ({abs(dev['gs_dots']):.1f} dot)"
+        else:
+            gs = "GS out of coverage"
+        prefix = "Simulated " if guidance["provider"] == "simulated" else ""
+        rows.append(f"{prefix}{loc} · {gs}")
+    return rows
 COMMAND_LABELS = {
     "accept": "Accept handoff", "resume_route": "Resume route", "approach": "Cleared ILS approach",
     "cancel_approach": "Cancel approach", "handoff": "Handoff", "unable": "Unable", "taxi": "Taxi",
     "lineup": "Line up and wait", "takeoff": "Cleared for take-off", "land": "Cleared to land",
     "go_around": "Go around", "cross": "Cross runway", "hold_position": "Hold position",
-    "continue_taxi": "Continue taxi",
+    "continue_taxi": "Continue taxi", "ils_auto": "ILS auto-follow", "ils_disengage": "Disengage auto-follow",
 }
 COMMAND_TIPS = {
     "accept": "Take this aircraft onto your frequency", "resume_route": "Return to the planned route",
-    "approach": "Clear the arrival for the approach to the runway in use (an ILS only where navigation data has one)",
+    "approach": ("Clear the arrival for the approach to the runway in use: the pilot flies the straight-in "
+                 "approach as before (REAL ILS only where validated navigation data has one)"),
     "cancel_approach": "Cancel the approach clearance and keep the aircraft on vectors",
     "handoff": "Transfer the aircraft to the next unit", "unable": "Decline the pilot's request",
     "taxi": "Taxi clearance for this aircraft", "lineup": "Enter the runway and wait",
     "takeoff": "Take-off clearance", "land": "Landing clearance", "go_around": "Instruct a missed approach",
     "cross": "Clear the aircraft to cross the runway ahead (the runway must be free)",
     "hold_position": "Stop the aircraft where it is", "continue_taxi": "Cancel the hold and continue the taxi clearance",
+    "ils_auto": ("Clear the arrival for an ILS approach with auto-follow: it arms the localizer and glide path and "
+                 "follows each once captured (REAL ILS from navigation data, or SIMULATED ILS from the runway "
+                 "geometry). Not an autoland. Until capture you keep heading and altitude control."),
+    "ils_disengage": "End ILS auto-follow: the aircraft keeps its heading and altitude and you resume control",
 }
 
 
@@ -258,6 +295,8 @@ class Workstation(QWidget):
             "cross": lambda: self._run("cross", lambda: self.sim.clear_crossing(self.selected)),
             "hold_position": lambda: self._run("hold_position", lambda: self.sim.hold_position(self.selected)),
             "continue_taxi": lambda: self._run("continue_taxi", lambda: self.sim.continue_taxi(self.selected)),
+            "ils_auto": lambda: self._run("ils_auto", lambda: self.sim.engage_ils_auto(self.selected)),
+            "ils_disengage": lambda: self._run("ils_disengage", lambda: self.sim.disengage_ils(self.selected)),
         }
         for name, handler in handlers.items():
             action = button(COMMAND_LABELS[name], handler, tooltip=COMMAND_TIPS[name])
@@ -740,19 +779,23 @@ class Workstation(QWidget):
             if plane.navigation_mode == "ROUTE" and plane.route_index < len(plane.flight_plan):
                 navigation = f"Direct {plane.flight_plan[plane.route_index].identifier}"
             elif plane.established:
-                kind = sim.approach_kind(plane.approach_runway) if hasattr(sim, "approach_kind") else "ILS"
+                kind = sim.approach_label(plane.approach_runway) if hasattr(sim, "approach_label") else "ILS"
                 navigation = f"Established {kind} {plane.approach_runway}"
             elif plane.approach_runway:
-                kind = sim.approach_kind(plane.approach_runway) if hasattr(sim, "approach_kind") else "ILS"
+                kind = sim.approach_label(plane.approach_runway) if hasattr(sim, "approach_label") else "ILS"
                 navigation = f"Cleared {kind} {plane.approach_runway}, not yet established"
             else:
                 navigation = f"On heading {plane.assigned_heading:03.0f}°"
             rows.append(f"{navigation} · {math.hypot(plane.x, plane.y):.0f} NM from field")
+            guidance = sim.ils_guidance(plane) if hasattr(sim, "ils_guidance") else None
+            if guidance is not None:
+                rows += ils_rows(guidance)
             glide = sim.glide_path(plane) if hasattr(sim, "glide_path") and plane.approach_runway else None
             if glide is not None:
                 side = "above" if glide["deviation_ft"] >= 0 else "below"
                 rows.append(f"Glide path {glide['angle_deg']:.1f}° (ILS data): {abs(glide['deviation_ft']):.0f} ft {side}")
-            elif plane.approach_runway and getattr(sim, "real_runways", False):
+            elif plane.approach_runway and getattr(sim, "real_runways", False) and (
+                    guidance is None or guidance["provider"] != "simulated"):
                 rows.append("No glide-path data for this runway")
             if plane.exit_fix and plane.flow in ("DEP", "OVF") and sim.position != "tower":
                 rows.append(f"Exit: <b>{plane.exit_fix}</b>"
@@ -795,9 +838,12 @@ class Workstation(QWidget):
                 restyle(action)
         if "handoff" in commands:
             self.actions["handoff"].setText(f"Handoff to {plane.unit_to}" if plane.unit_to else "Handoff")
-        if "approach" in commands and hasattr(sim, "approach_kind"):
+        if "approach" in commands and hasattr(sim, "approach_label"):
             runway = sim.active_runways[0]
-            self.actions["approach"].setText(f"Cleared {sim.approach_kind(runway)} approach {runway}")
+            self.actions["approach"].setText(f"Cleared {sim.approach_label(runway)} approach {runway}")
+        if "ils_auto" in commands and hasattr(sim, "ils_selection"):
+            runway = plane.approach_runway or sim.active_runways[0]
+            self.actions["ils_auto"].setText(f"{sim.ils_selection(runway).label} auto-follow {runway}")
         if real_taxi:
             self.actions["taxi"].setText("Taxi (re-route)" if plane.phase == "TAXIING" else "Taxi")
         elif "taxi" in commands and sim.is_position_session:

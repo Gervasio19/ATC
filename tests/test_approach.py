@@ -203,7 +203,11 @@ class IlsTests(unittest.TestCase):
         self.assertNotIn("ILS", text)
         self.assertIn("straight-in approach", text)
         self.assertIsNone(sim.glide_path(plane))
-        self.assertTrue(any("No ILS data" in notice and "no glide path" in notice for notice in sim.approach_notices()))
+        # Hybrid ILS (2026-11-22): still no real ILS; a simulated ILS is announced as such (tests/test_ils.py).
+        self.assertTrue(any("No real ILS data" in notice and "no real glide path" in notice
+                            for notice in sim.approach_notices()))
+        self.assertTrue(any("SIMULATED ILS" in notice and "not real navigation data" in notice
+                            for notice in sim.approach_notices()))
         self.assertTrue(run_until(sim, lambda: plane.established, 2500))
         self.assertFalse(any("ILS" in entry["text"] for entry in sim.communication_log if entry["callsign"] == plane.callsign))
         # Safe-disable is narrow: vectoring and approach clearances still work.
@@ -278,7 +282,10 @@ class DataQualityTests(unittest.TestCase):
         sim = approach("OMDB")
         self.assertEqual(sim.layout_mode, "schematic")
         self.assertFalse(sim.real_runways)
-        self.assertEqual(sim.approach_notices(), [reason])
+        notices = sim.approach_notices()
+        self.assertEqual(notices[0], reason)
+        self.assertEqual(len(notices), 2)
+        self.assertIn("ILS UNVERIFIED (LEGACY)", notices[1])               # presentation of the legacy wording
         self.assertIn("unverified", reason)
         with self.assertRaises(ValueError):
             PositionSession(SessionConfig(position="approach", airport="OMDB", seed=1), layout="real")
