@@ -14,6 +14,7 @@ from functools import lru_cache
 from atc.airportdata.schema import layout_path
 from atc.config import SessionConfig, load_data, profiles
 from atc import ils, navigation
+from atc import runway_config as rc
 from atc.navigation import Waypoint, bearing_to
 from atc.simulation import Aircraft, Conflict, Simulation
 from atc.surface.capabilities import (AirportCapabilities, capabilities_from_validation, envelope_half_width_m,
@@ -225,6 +226,13 @@ class PositionSession(Simulation):
         self.surface = self.router = self.ground = None
         self._taxi_cache: dict = {}
         self.runway_override: str | None = None
+        # Departure / arrival runway roles (atc/runway_config.py). `active_runways` is their union.
+        self.runway_manual: dict[str, list[str] | None] = {rc.DEPARTURE: None, rc.ARRIVAL: None}
+        self.closed_runways: dict[str, str] = {}
+        self.runway_warnings: list[str] = []
+        self.pending_configuration: rc.Configuration | None = None
+        self._end_info_cache: list | None = None
+        self._next_demand_review = int(self._runway_settings()["demand_review_s"])
         self.usable_ends: list[str] = []
         self.excluded_runways: dict[str, str] = {}
         self.ils: dict = {}
@@ -241,7 +249,7 @@ class PositionSession(Simulation):
                                             self._footprint)
             self.runway_headings = {end: self.surface.end_heading(end) for end in self.surface.runway_ends()}
             self._classify_runways()
-            self.active_runways = [self._wind_runway(None)]
+            self.active_runways = [self._wind_runway(None)]      # until the weather is set (then automatic)
         else:
             self.runway_headings = dict(self.world.headings)
             self.active_runways = [self.world.runway_ends[0]]
@@ -360,53 +368,456 @@ class PositionSession(Simulation):
         return min(candidates, key=key)
 
     def proposed_runway(self) -> str:
-        """The runway end the wind proposes (existing rule) over the usable ends of the real layout."""
+        """The runway end the wind proposes (existing rule) over the usable ends of the real layout. It leads
+        the automatic configuration (the first-ranked runway)."""
         return self._wind_runway(self.weather_state["wind_direction_deg"])
 
     def runway_choices(self) -> list[str]:
         return list(self.usable_ends) if self.real_runways else []
 
-    def set_runway(self, end: str | None) -> str:
-        """ATC runway selection: `end` overrides the wind proposal; None returns to the proposal.
+    # ------------------------------------------------------------------ departure / arrival runway roles
+    @property
+    def active_runways(self) -> list[str]:
+        """Every runway end in use, arrival runways first (compatibility view of the two roles: index 0 is
+        the primary arrival runway). Assigning a list puts both roles on those ends (mixed mode)."""
+        config = getattr(self, "_roles", None)
+        return config.ends if config is not None else []
 
-        The change waits while the runway in use is occupied (as wind changes always have)."""
+    @active_runways.setter
+    def active_runways(self, ends) -> None:
+        ends = tuple(dict.fromkeys(ends))
+        self._roles = rc.Configuration(ends, ends)
+
+    @property
+    def departure_runways(self) -> list[str]:
+        return list(self._roles.departure)
+
+    @property
+    def arrival_runways(self) -> list[str]:
+        return list(self._roles.arrival)
+
+    def runway_configuration(self) -> rc.Configuration:
+        return self._roles
+
+    def runway_mode(self, role: str) -> str:
+        """"manual" while the controller's selection for that role stands, else "automatic"."""
+        return "manual" if self.runway_manual.get(role) is not None else "automatic"
+
+    def _runway_settings(self) -> dict:
+        return {**rc.DEFAULT_SETTINGS, **profiles().get("runway_configuration", {})}
+
+    def runway_end_infos(self) -> list[rc.EndInfo]:
+        """The ends the configuration may use: exactly `usable_ends` (geometry verified, take-off and
+        landing permitted by the capability model, end usable for arrivals and departures). Excluded
+        runways never appear here, so no role can be given to them."""
+        if self._end_info_cache is None:
+            infos = []
+            for end in self.usable_ends:
+                capability = self.surface.end_capability(end)
+                infos.append(rc.EndInfo(
+                    end=end, runway=self.runway_id(end), heading=self.runway_headings[end],
+                    length_m=self.runway_length_nm(end) * NM_M, threshold=self.surface.threshold_xy(end),
+                    far_end=self.surface.threshold_xy(self.opposite_end(end)),
+                    departure=bool(capability.get("departure")), arrival=bool(capability.get("arrival")),
+                    approach_guidance=self.ils_selection(end).kind in (ils.REAL, ils.SIMULATED),
+                    preferred=end in self.world.runway_ends))
+            self._end_info_cache = infos
+        return self._end_info_cache
+
+    def _weather_inputs(self) -> dict:
+        state = self.weather_state
+        return {"wind_from": float(state["wind_direction_deg"]), "wind_kt": float(state["wind_speed_kt"]),
+                "visibility_km": float(state["visibility_km"])}
+
+    def arrival_demand_share(self) -> float:
+        """Share of arrivals in current demand: arrivals airborne on or offered to this position against
+        departures not yet airborne (Tower) or departing (Approach). Few aircraft: the traffic mix weights."""
+        arrivals = departures = 0
+        for plane in self.aircraft:
+            if plane.control == "RELEASED":
+                continue
+            if plane.flow == "ARR" and plane.movement_domain == "AIR":
+                arrivals += 1
+            elif plane.flow == "DEP" and (self.position != "tower" or plane.movement_domain == "SURFACE"):
+                departures += 1
+        if arrivals + departures < 4:
+            return 0.55                        # the arrival weight of the traffic mix (_kind_weights)
+        return arrivals / (arrivals + departures)
+
+    def automatic_configuration(self, current_arrivals: int | None = None) -> rc.Assessment:
+        return rc.propose(self.runway_end_infos(), closed=self.closed_runways, density=self.config.density,
+                          arrival_share=self.arrival_demand_share(), settings=self._runway_settings(),
+                          current_arrivals=current_arrivals, **self._weather_inputs())
+
+    def _desired_configuration(self, current_arrivals: int | None = None) -> tuple[rc.Configuration, list[str]]:
+        """Manual roles as chosen; automatic roles from the proposal, fitted around a manual role so the
+        combination stays valid (one direction per runway, no dependent runways)."""
+        auto = self.automatic_configuration(current_arrivals)
+        warnings = list(auto.warnings)
+        manual = {role: self.runway_manual[role] for role in rc.ROLES if self.runway_manual[role] is not None}
+        if auto.configuration is None:
+            return self._roles, warnings + auto.errors
+        if not manual:
+            return auto.configuration, warnings
+        if len(manual) == 2:
+            check = self._validate_roles(manual[rc.DEPARTURE], manual[rc.ARRIVAL])
+            return check.configuration or self._roles, check.warnings
+        fixed_role = next(iter(manual))
+        free_role = rc.ARRIVAL if fixed_role == rc.DEPARTURE else rc.DEPARTURE
+        fixed = manual[fixed_role]
+        chosen: list[str] = []
+        infos = {info.end: info for info in self.runway_end_infos()}
+        # As many runways as the automatic proposal gives that role; runways the controller did not take
+        # first (segregated operations), in the proposal's order, then every other eligible end by rank.
+        wanted = len(auto.configuration.role(free_role))
+        ranked = list(dict.fromkeys(list(auto.configuration.role(free_role)) + auto.configuration.ends
+                                    + [info.end for info in self.runway_end_infos()]))
+        ranked = [end for end in ranked if end not in fixed]
+        for end in ranked:
+            if len(chosen) >= wanted:
+                break
+            if not getattr(infos[end], free_role):
+                continue
+            trial = chosen + [end]
+            roles = {fixed_role: fixed, free_role: trial}
+            if self._validate_roles(roles[rc.DEPARTURE], roles[rc.ARRIVAL]).configuration is not None:
+                chosen = trial
+        if not chosen:                         # share the controller's runways (mixed operations)
+            chosen = [end for end in fixed if getattr(infos[end], free_role)]
+        roles = {fixed_role: fixed, free_role: chosen}
+        check = self._validate_roles(roles[rc.DEPARTURE], roles[rc.ARRIVAL])
+        return check.configuration or self._roles, warnings + check.warnings
+
+    def _validate_roles(self, departure, arrival) -> rc.Assessment:
+        return rc.validate(self.runway_end_infos(), list(departure), list(arrival), closed=self.closed_runways,
+                           settings=self._runway_settings(), **self._weather_inputs())
+
+    def runway_status(self) -> list[dict]:
+        """One row per usable runway end for the configuration panel: roles, mode, why it cannot be chosen."""
+        config = self._roles
+        auto = self.automatic_configuration()
+        rows = []
+        for info in self.runway_end_infos():
+            reasons = {}
+            for role in rc.ROLES:
+                problem = rc.end_problems(info, role, self.closed_runways)
+                if not problem:
+                    problem = auto.unavailable.get(info.end, "")
+                    if problem and info.end in config.ends:
+                        problem = ""
+                reasons[role] = problem
+            rows.append({"end": info.end, "runway": info.runway, "departure": info.end in config.departure,
+                         "arrival": info.end in config.arrival, "closed": info.runway in self.closed_runways,
+                         "reasons": reasons})
+        excluded = [{"end": key, "reason": reason} for key, reason in sorted(self.excluded_runways.items())]
+        return rows + [{"end": item["end"], "runway": item["end"], "departure": False, "arrival": False,
+                        "closed": False, "excluded": item["reason"],
+                        "reasons": {role: item["reason"] for role in rc.ROLES}} for item in excluded]
+
+    def configuration_text(self, config: rc.Configuration | None = None) -> str:
+        config = config or self._roles
+        if config.departure == config.arrival and len(config.ends) == 1:
+            return f"Runway {config.ends[0]} for departures and arrivals"
+        return f"DEP {' '.join(config.departure)} · ARR {' '.join(config.arrival)}"
+
+    def _check_selectable(self, ends) -> list[str]:
+        ends = list(dict.fromkeys(ends))
+        if not ends:
+            raise ValueError("Select at least one runway, or choose automatic.")
+        for end in ends:
+            if end not in self.usable_ends:
+                reason = self.excluded_runways.get(self.runway_id(end)) if end in self.runway_headings else None
+                reason = reason or self.excluded_runways.get(f"end {end}") or "it is not a runway end of this airport"
+                raise ValueError(f"Runway {end} cannot be selected: {reason}.")
+        return ends
+
+    def set_runway_configuration(self, departure: list[str] | None, arrival: list[str] | None) -> str:
+        """ATC runway configuration, each role independent: a list is the controller's selection for that
+        role (manual), None leaves it automatic. Refused, with the reasons, when the result would not be valid;
+        nothing changes then. The change waits while a runway leaving use (or reversing) is occupied."""
+        if not self.real_runways or self.position == "enroute":
+            raise ValueError("Runway selection needs the real airport layout (Tower or Approach).")
+        requested = {rc.DEPARTURE: None if departure is None else self._check_selectable(departure),
+                     rc.ARRIVAL: None if arrival is None else self._check_selectable(arrival)}
+        manual = {role: ends for role, ends in requested.items() if ends is not None}
+        if len(manual) == 2:
+            check = self._validate_roles(manual[rc.DEPARTURE], manual[rc.ARRIVAL])
+        elif manual:
+            only = next(iter(manual.values()))
+            check = self._validate_roles(only, only)         # the selection must be consistent in itself
+            role = next(iter(manual))
+            check.errors = [error.replace("arrivals", f"{role}s").replace("departures", f"{role}s")
+                            for error in check.errors]
+        else:
+            check = None
+        if check is not None and check.configuration is None:
+            raise ValueError(" ".join(dict.fromkeys(check.errors)))
+        previous = dict(self.runway_manual)
+        self.runway_manual = requested
+        desired, warnings = self._desired_configuration()
+        for role, ends in manual.items():
+            if not set(ends) <= set(desired.role(role)):
+                self.runway_manual = previous
+                raise ValueError(f"{rc.ROLE_LABELS[role]} runways {' '.join(ends)} cannot be combined with the "
+                                 "other runways in use.")
+        self.runway_override = (departure[0] if departure and departure == arrival and len(departure) == 1 else None)
+        self._apply_configuration(desired, warnings, announce=False)
+        target = self.pending_configuration or self._roles
+        modes = ", ".join(f"{rc.ROLE_LABELS[role]} {self.runway_mode(role)}" for role in rc.ROLES)
+        waiting = " once the runway leaving use is vacated" if self.pending_configuration else ""
+        text = f"Runway configuration {self.configuration_text(target)} ({modes}){waiting}."
+        self._system(text, "system")
+        return text
+
+    def set_runway_roles(self, role: str, ends: list[str] | None) -> str:
+        """Change one role (`ends`, or None for automatic) and keep the other role as it is."""
+        if role not in rc.ROLES:
+            raise ValueError(f"Unknown runway role: {role}.")
+        other = rc.ARRIVAL if role == rc.DEPARTURE else rc.DEPARTURE
+        values = {role: ends, other: self.runway_manual[other]}
+        return self.set_runway_configuration(values[rc.DEPARTURE], values[rc.ARRIVAL])
+
+    def set_runway(self, end: str | None) -> str:
+        """ATC runway selection (single-runway form): `end` puts departures and arrivals on that one runway
+        end (mixed operations, both roles manual); None returns both roles to automatic.
+
+        The change waits while a runway leaving use is occupied (as wind changes always have)."""
         if not self.real_runways or self.position == "enroute":
             raise ValueError("Runway selection needs the real airport layout (Tower or Approach).")
         if end is not None and end not in self.usable_ends:
             reason = self.excluded_runways.get(self.runway_id(end)) if end in self.runway_headings else None
             reason = reason or self.excluded_runways.get(f"end {end}") or "it is not a runway end of this airport"
             raise ValueError(f"Runway {end} cannot be selected: {reason}.")
+        if end is not None and self.runway_id(end) in self.closed_runways:
+            raise ValueError(f"Runway {end} cannot be selected: runway {self.runway_id(end)} is closed.")
         self.runway_override = end
-        self._request_weather_runway()
-        target = (self.pending_runways or self.active_runways)[0]
+        self.runway_manual = {rc.DEPARTURE: [end], rc.ARRIVAL: [end]} if end else {rc.DEPARTURE: None, rc.ARRIVAL: None}
+        desired, warnings = self._desired_configuration()
+        self._apply_configuration(desired, warnings, announce=False)
+        target = self.pending_configuration or self._roles
         how = "selected by ATC" if end else "by wind (automatic)"
-        waiting = " once the runway in use is vacated" if self.pending_runways else ""
-        text = f"Runway {target} {how}{waiting}. Wind proposes {self.proposed_runway()}."
+        waiting = " once the runway in use is vacated" if self.pending_configuration else ""
+        lead = target.ends[0] if end else self.configuration_text(target)
+        text = f"Runway {lead} {how}{waiting}. Wind proposes {self.proposed_runway()}."
         self._system(text, "system")
         return text
+
+    def close_runway(self, runway_id: str, reason: str = "closed by ATC") -> str:
+        """Close a runway to take-off and landing (it stays a runway for crossings, with clearances, as the
+        capability model allows). Refused while it is occupied or reserved by a clearance. Manual selections that used it lose it; a
+        role left empty returns to automatic. Arrivals not yet cleared to land on it are re-cleared to an
+        arrival runway (Approach) or sent around (Tower)."""
+        if not self.real_runways or self.position == "enroute":
+            raise ValueError("Runway closures need the real airport layout (Tower or Approach).")
+        if runway_id not in {info.runway for info in self.runway_end_infos()}:
+            raise ValueError(f"Runway {runway_id} is not used for take-off or landing at this airport.")
+        if runway_id in self.closed_runways:
+            raise ValueError(f"Runway {runway_id} is already closed.")
+        busy = self._runway_busy(runway_id)
+        if busy:
+            kind, callsign = busy
+            what = "occupied by" if kind == "occupied" else "reserved for"
+            raise ValueError(f"Runway {runway_id} is {what} {callsign}; close it once it is vacated.")
+        open_runways = {info.runway for info in self.runway_end_infos()} - set(self.closed_runways) - {runway_id}
+        if not open_runways:
+            raise ValueError(f"Runway {runway_id} is the last runway open for take-off and landing; closing the "
+                             "airport is not modelled.")
+        saved = (dict(self.closed_runways), dict(self.runway_manual), self.runway_override)
+        self.closed_runways[runway_id] = reason
+        notes = []
+        for role in rc.ROLES:
+            chosen = self.runway_manual[role]
+            if chosen is None:
+                continue
+            kept = [end for end in chosen if self.runway_id(end) not in self.closed_runways]
+            if kept != chosen:
+                self.runway_manual[role] = kept or None
+                notes.append(f"{rc.ROLE_LABELS[role]} selection lost runway {runway_id}"
+                             + ("" if kept else "; that role is automatic again"))
+        if self.runway_manual[rc.DEPARTURE] is None or self.runway_manual[rc.ARRIVAL] is None:
+            self.runway_override = None
+        desired, warnings = self._desired_configuration()
+        current = self._roles
+        if self._blocked_runways(current, desired):
+            # Other runways in use would lose a role while busy: take only the closed runway out now (its ends
+            # leave both roles) and keep the full change pending until they are free. If that would leave a
+            # role without a runway, the closure is refused for now: never a closed runway in use, never an
+            # aircraft stranded on a runway that lost its role.
+            interim = rc.Configuration(tuple(e for e in current.departure if self.runway_id(e) != runway_id),
+                                       tuple(e for e in current.arrival if self.runway_id(e) != runway_id))
+            if not (interim.departure and interim.arrival):
+                self.closed_runways, self.runway_manual, self.runway_override = saved
+                busy = ", ".join(sorted(self._blocked_runways(current, desired)))
+                raise ValueError(f"Runway {runway_id} cannot be closed now: runway {busy} is in use by an aircraft "
+                                 "and would lose its role. Close it once that runway is vacated.")
+            self._roles = interim
+            self._sync_occupancy()
+            self._after_configuration_change(current, announce=False)
+            self._apply_configuration(desired, warnings, announce=False)
+        else:
+            self._apply_configuration(desired, warnings, announce=False, force=True)
+        self._divert_from_closed(runway_id)
+        text = (f"Runway {runway_id} closed ({reason}). {'; '.join(notes) + '. ' if notes else ''}"
+                f"Configuration: {self.configuration_text()}.")
+        self._system(text, "alert")
+        return text
+
+    def reopen_runway(self, runway_id: str) -> str:
+        if runway_id not in self.closed_runways:
+            raise ValueError(f"Runway {runway_id} is not closed.")
+        del self.closed_runways[runway_id]
+        desired, warnings = self._desired_configuration()
+        self._apply_configuration(desired, warnings, announce=False)
+        text = f"Runway {runway_id} reopened. Configuration: {self.configuration_text(self.pending_configuration or self._roles)}."
+        self._system(text, "system")
+        return text
+
+    def _divert_from_closed(self, runway_id: str) -> None:
+        for plane in list(self.aircraft):
+            if plane.movement_domain != "AIR" or plane.flow != "ARR" or not plane.approach_runway:
+                continue
+            if self.runway_id(plane.approach_runway) != runway_id or plane.control == "RELEASED":
+                continue
+            if self.position == "tower":
+                self._go_around(plane, f"runway {runway_id} closed", penalise=False)
+            else:
+                target = self.arrival_runway_for(plane)
+                plane.approach_runway, plane.established = target, False
+                self.ils_tracks.pop(plane.callsign, None)
+                self._system(f"{plane.callsign}: runway {runway_id} closed, approach re-cleared to runway {target}.",
+                             "alert", plane.callsign)
+
+    def _runway_occupant(self, runway_id: str) -> str | None:
+        if self.ground is not None:
+            return self.ground.occupant(runway_id)
+        return self.runway_occupied_by
+
+    def _runway_busy(self, runway_id: str) -> tuple[str, str] | None:
+        """("occupied" | "reserved", callsign) when an aircraft is on the runway or holds a crossing, line-up
+        or take-off clearance onto it (the check every runway clearance uses), else None."""
+        if self.ground is not None:
+            return self._runway_user(runway_id)
+        return ("occupied", self.runway_occupied_by) if self.runway_occupied_by else None
+
+    def _blocked_runways(self, current: rc.Configuration, desired: rc.Configuration) -> set[str]:
+        """Runways in use that `desired` would take out of use, turn round or strip of a role while they are
+        busy. A role added to a busy runway is harmless (its users keep every role they had)."""
+        blocked = set()
+        for end in current.ends:
+            lost = [role for role in current.roles_of(end) if end not in desired.role(role)]
+            if lost:
+                runway = self.runway_id(end)
+                if self._runway_busy(runway):
+                    blocked.add(runway)
+        return blocked
+
+    def _apply_configuration(self, desired: rc.Configuration, warnings: list[str], *, announce: bool,
+                             force: bool = False) -> None:
+        """Put `desired` in use, or hold it pending while a runway in use that would leave use, change direction
+        or lose a role is busy (occupied, or reserved by a crossing, line-up or take-off clearance). Aircraft already committed (established on final, lined up, rolling) keep their runway;
+        others are told or re-cleared (see _after_configuration_change)."""
+        self.runway_warnings = list(dict.fromkeys(warnings))
+        current = self._roles
+        if desired == current:
+            self.pending_configuration = None
+            self.pending_runways = None
+            self._sync_occupancy()
+            return
+        if not force and self._blocked_runways(current, desired):
+            self.pending_configuration = desired
+            self.pending_runways = desired.ends
+            self._sync_occupancy()
+            return
+        self._roles = desired
+        self.pending_configuration = None
+        self.pending_runways = None
+        self._sync_occupancy()
+        self._after_configuration_change(current, announce)
+
+    def _after_configuration_change(self, previous: rc.Configuration, announce: bool) -> None:
+        if announce:
+            self._system(f"Runway configuration: {self.configuration_text()}.", "system")
+        waiting = [plane.callsign for plane in self.aircraft
+                   if plane.flow == "DEP" and plane.movement_domain == "SURFACE"
+                   and plane.phase in ("TAXIING", "HOLD SHORT") and plane.surface_runway
+                   and plane.surface_runway not in self._roles.departure]
+        if waiting and previous.departure != self._roles.departure:
+            self._system(f"{', '.join(waiting)} {'is' if len(waiting) == 1 else 'are'} taxiing to a runway no longer "
+                         f"used for departures: re-taxi to {' / '.join(self._roles.departure)}.", "alert", waiting[0])
+        if self.position == "approach":
+            for plane in self.aircraft:
+                if (plane.flow == "ARR" and plane.movement_domain == "AIR" and plane.control == "OWNED"
+                        and plane.approach_runway and not plane.established
+                        and plane.approach_runway not in self._roles.arrival):
+                    target = self.arrival_runway_for(plane)
+                    old, plane.approach_runway = plane.approach_runway, target
+                    self.ils_tracks.pop(plane.callsign, None)
+                    self._system(f"{plane.callsign}: runway {old} no longer used for arrivals, approach re-cleared "
+                                 f"to runway {target}.", "system", plane.callsign)
+
+    def _reconfigure(self, announce: bool = True, review: bool = False) -> None:
+        """Re-evaluate the configuration (weather change, demand review). Manual roles stay as chosen; an
+        automatic change is applied only when the outcome actually differs."""
+        current = None
+        if review and all(self.runway_manual[role] is None for role in rc.ROLES) and \
+                len(self._roles.ends) > 1 and set(self._roles.departure).isdisjoint(self._roles.arrival):
+            current = len(self._roles.arrival)
+        desired, warnings = self._desired_configuration(current)
+        target = self.pending_configuration or self._roles
+        if desired == target:
+            self.runway_warnings = list(dict.fromkeys(warnings))
+            return
+        self._apply_configuration(desired, warnings, announce=announce)
+
+    def arrival_runway_for(self, plane: Aircraft) -> str:
+        """Arrival runway for an aircraft: the active arrival runway with the fewest arrivals assigned to it
+        among those long enough for the type (then the configuration order)."""
+        options = self._compatible(plane.aircraft_variant_id, self._roles.arrival) or list(self._roles.arrival)
+        load = {end: sum(1 for other in self.aircraft if other.approach_runway == end and other is not plane)
+                for end in options}
+        return min(options, key=lambda end: (load[end], options.index(end)))
+
+    def _compatible(self, variant_id: str, ends, distance_nm: float | None = None) -> list[str]:
+        """Ends long enough for the aircraft type: its minimum runway length (estimated planning value),
+        relaxed for short sectors exactly as the traffic model's airport screen does (traffic.runway_screen)."""
+        return self._fitting(self.aircraft_variants.get(variant_id, {}), ends, distance_nm)
+
+    def _fitting(self, variant: dict, ends, distance_nm: float | None = None) -> list[str]:
+        factor = 1.0 if distance_nm is None else 0.85 if distance_nm < 800 else 0.92 if distance_nm < 1500 else 1.0
+        need_ft = float(variant.get("minimum_runway_length_ft") or 0) * factor
+        return [end for end in ends if self.runway_length_nm(end) * NM_M / 0.3048 >= need_ft]
+
+    def _runway_fit(self, kind: str):
+        """Traffic-choice filter: only types that can use a runway in use for that operation (real runway
+        geometry, Tower and Approach). None where no runway role applies."""
+        if not self.real_runways or self.position == "enroute" or kind not in ("arrival", "departure"):
+            return None
+        ends = self.arrival_runways if kind == "arrival" else self.departure_runways
+        return lambda variant, option: bool(self._fitting(variant, ends, option.distance_nm))
 
     def _request_weather_runway(self) -> None:
         if not self.real_runways:
             super()._request_weather_runway()
             return
-        best = self.runway_override or self._wind_runway(self.weather_state["wind_direction_deg"])
-        if best == self.active_runways[0] and not self.pending_runways:
-            return
-        if self._active_runway_occupant():
-            self.pending_runways = [best]
-        else:
-            self.active_runways = [best]
-            self.pending_runways = None
-        self._sync_occupancy()
+        self._reconfigure(announce=False)
 
     def _apply_pending_runways(self) -> None:
         if not self.real_runways:
             super()._apply_pending_runways()
             return
-        if self.pending_runways is not None and not self._active_runway_occupant():
-            self.active_runways = self.pending_runways
-            self.pending_runways = None
+        if self.pending_configuration is not None:
+            self._apply_configuration(self.pending_configuration, self.runway_warnings, announce=True)
         self._sync_occupancy()
+
+    def _review_runway_demand(self) -> None:
+        if not self.real_runways or self.position == "enroute":
+            return
+        if self.elapsed_seconds < self._next_demand_review:
+            return
+        self._next_demand_review = self.elapsed_seconds + int(self._runway_settings()["demand_review_s"])
+        if all(self.runway_manual[role] is not None for role in rc.ROLES):
+            return
+        self._reconfigure(announce=True, review=True)
 
     def _active_runway_occupant(self) -> str | None:
         if self.ground is None:
@@ -518,12 +929,28 @@ class PositionSession(Simulation):
     def area_radius(self) -> float:
         return {"tower": 14.0, "approach": TMA_RADIUS_NM, "enroute": self.world.enroute_radius_nm}[self.position]
 
+    @property
+    def controlling_fir(self):
+        """Registry FIR (atc.airspace.FirRecord) the hub lies in, or None where it is not confirmed."""
+        from atc.airspace import airspace
+        return airspace().fir_for_hub(self.hub["icao"])
+
+    @property
+    def neighbour_firs(self) -> list:
+        """FIRs adjacent to the controlling FIR according to the boundary data (data-driven; empty when the
+        controlling FIR's boundary is unavailable). Reserved for inter-FIR coordination; display only today."""
+        from atc.airspace import airspace
+        fir = self.controlling_fir
+        return airspace().neighbours(fir.id) if fir else []
+
     def wind_phrase(self) -> str:
         return f"{self.weather_state['wind_direction_deg']:03d} degrees {self.weather_state['wind_speed_kt']} knots"
 
     def runway_text(self) -> str:
         if self.position == "enroute":
             return self.hub["fir_label"]
+        if self.real_runways:
+            return f"{self.configuration_text()}, wind {self.weather['wind']}."
         return f"Runway {self.active_runways[0]} in use, wind {self.weather['wind']}."
 
     def layout_text(self) -> str:
@@ -628,7 +1055,7 @@ class PositionSession(Simulation):
         track = self.ils_tracks.get(plane.callsign)
         if track is not None and track.mode == "auto":
             return track.runway
-        return plane.approach_runway or (self.active_runways[0] if self.active_runways else "")
+        return plane.approach_runway or (self.arrival_runways[0] if self.arrival_runways else "")
 
     def ils_guidance(self, plane: Aircraft) -> dict | None:
         """ILS guidance for an airborne arrival: its approach runway (or the runway in use) with the
@@ -657,7 +1084,7 @@ class PositionSession(Simulation):
             return f"{plane.callsign} already has ILS auto-follow engaged."
         if plane.established:
             return f"{plane.callsign} is already established on final."
-        runway = plane.approach_runway or self.active_runways[0]
+        runway = plane.approach_runway or self.arrival_runway_for(plane)
         selection = self.ils_selection(runway)
         if selection.guidance is None:
             return f"No ILS for runway {runway}: {selection.reason}."
@@ -670,14 +1097,17 @@ class PositionSession(Simulation):
         localizer and glide path and follows each once captured (not an autoland). Until capture ATC keeps
         heading and altitude control."""
         plane = self._owned(callsign)
-        if runway and runway != (plane.approach_runway or self.active_runways[0]):
+        if runway and runway != plane.approach_runway:
             if self.real_runways and runway not in self.usable_ends:
                 raise ValueError(f"No approach to runway {runway}: it is not usable on this airport layout.")
+            if runway not in self.arrival_runways:
+                raise ValueError(f"Runway {runway} is not an arrival runway in use "
+                                 f"(ARR {' '.join(self.arrival_runways)}).")
             plane.approach_runway = runway
         reason = self.ils_auto_available(plane)
         if reason:
             raise ValueError(reason)
-        runway = plane.approach_runway or self.active_runways[0]
+        runway = plane.approach_runway or self.arrival_runway_for(plane)
         plane.approach_runway, plane.established = runway, False
         self.ils_tracks[callsign] = ils.IlsTrack(runway, mode="auto")
         self._resolve(plane, "VECTORS")
@@ -801,6 +1231,9 @@ class PositionSession(Simulation):
             if self.elapsed_seconds % 2 == 0:
                 self._monitor_conflicts()
             self._environment()
+            if self.pending_configuration is not None:
+                self._apply_pending_runways()          # applies as soon as no affected runway is busy
+            self._review_runway_demand()
             self._generate_traffic()
             self._cleanup()
             if self.config.duration_min and self.elapsed_seconds >= self.config.duration_min * 60:
@@ -1376,8 +1809,13 @@ class PositionSession(Simulation):
         if now == self.weather_shift_at:
             preset = "fair_b" if self.weather_preset_id == "fair_a" else "fair_a"
             self.set_weather(preset)
-            target = (self.pending_runways or self.active_runways)[0]
-            self._system(f"Wind shift to {self.weather['wind']}. Runway {target} becomes the runway in use.", "system")
+            if self.real_runways:
+                target = self.configuration_text(self.pending_configuration or self._roles)
+                self._system(f"Wind shift to {self.weather['wind']}. Runway configuration: {target}.", "system")
+            else:
+                target = (self.pending_runways or self.active_runways)[0]
+                self._system(f"Wind shift to {self.weather['wind']}. Runway {target} becomes the runway in use.",
+                             "system")
         if self.emergency_at >= 0 and now >= self.emergency_at:
             rng = random.Random(f"{self.seed}:emergency:{now}")
             self.emergency_at = now + int(300 + rng.expovariate(self.rules["emergencies_per_hour"] / 3600.0))
@@ -1429,7 +1867,7 @@ class PositionSession(Simulation):
 
     def conflicts(self) -> list[Conflict]:
         """Predicted and current conflicts among traffic that concerns this position."""
-        planes = [plane for plane in self.aircraft
+        planes = [plane for plane in self.separation_traffic()
                   if plane.movement_domain == "AIR" and plane.altitude >= 700]
         found: list[Conflict] = []
         horizontal_limit = self.settings["horizontal_separation_nm"]
@@ -1505,7 +1943,7 @@ class PositionSession(Simulation):
         if self.position == "approach" and kind == "departure" and prefill is None and automatic:
             if self.elapsed_seconds - self.last_departure_spawn < 80:
                 kind = "arrival"
-        choice = self.traffic.choose(rng, kind)
+        choice = self.traffic.choose(rng, kind, self._runway_fit(kind))
         if choice is None:
             return None
         option, variant = choice
@@ -1546,7 +1984,8 @@ class PositionSession(Simulation):
             altitude=altitude, assigned_altitude=assigned_altitude, assigned_heading=heading % 360, phase=phase,
             arrival=arrival, route=f"{option.origin} · {option.destination}", airline_icao=option.operator,
             radiotelephony=airline["radiotelephony"], registration=f"SIM{self.supplemental_index:04d}",
-            aircraft_variant_id=variant["id"], surface_runway=self.active_runways[0], flow=flow,
+            aircraft_variant_id=variant["id"], surface_runway=(self.departure_runways or self.active_runways)[0],
+            flow=flow,
             wake=variant["wake"], entered_at=self.elapsed_seconds)
         for key, value in extra.items():
             setattr(plane, key, value)
@@ -1564,14 +2003,20 @@ class PositionSession(Simulation):
         return None
 
     def _spawn_tower_arrival(self, rng, option, variant, prefill) -> Aircraft | None:
-        runway = self.active_runways[0]
         distance = 9.5 if prefill is None else 4.0 + prefill * 6.0
-        for other in self.aircraft:
-            if other.established and other.approach_runway == runway:
-                along, _ = self.final_geometry(runway, other.x, other.y)
-                if abs(along - distance) < 4.0:
-                    return None
-        if self.real_layout and not self._exit_available(runway):
+        runway = None
+        options = self._compatible(variant["id"], self.arrival_runways, option.distance_nm) if self.real_runways else self.arrival_runways
+        for candidate in sorted(options, key=lambda end: (sum(1 for o in self.aircraft if o.approach_runway == end),
+                                                          options.index(end))):
+            if any(other.established and other.approach_runway == candidate
+                   and abs(self.final_geometry(candidate, other.x, other.y)[0] - distance) < 4.0
+                   for other in self.aircraft):
+                continue
+            if self.real_layout and not self._exit_available(candidate):
+                continue
+            runway = candidate
+            break
+        if runway is None:
             return None
         x, y = self.final_point(runway, distance)
         plane = self._aircraft(rng, option, variant, x=x, y=y, heading=self.runway_headings[runway], speed=180,
@@ -1603,10 +2048,15 @@ class PositionSession(Simulation):
             return None
         order = sorted(compatible)
         rng.shuffle(order)
-        runway = self.active_runways[0]
-        stand_id = next((stand for stand in order[:8] if self.router.to_departure(stand, runway) is not None), None)
-        if stand_id is None:
+        runways = self._compatible(variant["id"], self.departure_runways, option.distance_nm)
+        load = {end: sum(1 for o in self.aircraft if o.flow == "DEP" and o.movement_domain == "SURFACE"
+                         and o.surface_runway == end) for end in runways}
+        runways.sort(key=lambda end: (load[end], self.departure_runways.index(end)))
+        found = next(((stand, end) for stand in order[:8] for end in runways
+                      if self.router.to_departure(stand, end) is not None), None)
+        if found is None:
             return None
+        stand_id, runway = found
         node = self.surface.nodes[self.surface.stands[stand_id].node]
         heading = self._parked_heading(stand_id)
         if heading is None:
@@ -1615,7 +2065,7 @@ class PositionSession(Simulation):
                                altitude=0, assigned_altitude=0, phase="PARKED", arrival=False, flow="DEP",
                                movement_domain="SURFACE", assigned_speed=0, request="TAXI",
                                request_since=self.elapsed_seconds, exit_fix=str(round(option.bearing) % 360),
-                               unit_to=self.hub["departure_name"])
+                               unit_to=self.hub["departure_name"], surface_runway=runway)
         self.ground.states[plane.callsign] = GroundState(stand=stand_id)
         self._pilot(plane, f"{self.station_name}, stand {self.stand_label(stand_id)}, request taxi.", "request",
                     action=True, delay=0 if prefill is not None else 2)
@@ -1652,7 +2102,7 @@ class PositionSession(Simulation):
             control, plan = "OWNED", [hub_point]
         ux, uy = unit(bearing)
         x, y = ux * distance, uy * distance
-        for other in self.aircraft:
+        for other in self.separation_traffic():
             if math.hypot(other.x - x, other.y - y) < 7 and abs(other.altitude - altitude) < 1500:
                 if prefill is not None:
                     return None
@@ -1665,7 +2115,9 @@ class PositionSession(Simulation):
                               exit_fix=gate.identifier)
 
     def _spawn_approach_departure(self, rng, option, variant, prefill) -> Aircraft | None:
-        runway = self.active_runways[0]
+        runways = (self._compatible(variant["id"], self.departure_runways, option.distance_nm) if self.real_runways
+                   else self.departure_runways) or self.departure_runways
+        runway = runways[self.supplemental_index % len(runways)]
         course = self.runway_headings[runway]
         gate = self.world.gate(option.bearing)
         cruise = self._cruise_level(option.bearing, variant, option.distance_nm, rng)
@@ -1678,7 +2130,7 @@ class PositionSession(Simulation):
             x, y, heading, speed = ux * distance, uy * distance, option.bearing, 250
             altitude = assigned = int(round(min(10000, 4000 + prefill * 8000) / 1000.0) * 1000)
         if any(math.hypot(other.x - x, other.y - y) < 5 and abs(other.altitude - altitude) < 1500
-               for other in self.aircraft):
+               for other in self.separation_traffic()):
             return None
         routed = prefill is not None or self.rules["auto_departure_route"]
         plane = self._aircraft(rng, option, variant, x=x, y=y, heading=heading, speed=speed, altitude=altitude,
@@ -1718,7 +2170,7 @@ class PositionSession(Simulation):
 
     def _clear_of_traffic(self, x: float, y: float, altitude: float) -> bool:
         return all(math.hypot(other.x - x, other.y - y) > 12 or abs(other.altitude - altitude) >= 1500
-                   for other in self.aircraft)
+                   for other in self.separation_traffic())
 
     def _spawn_enroute_overflight(self, rng, option, variant, prefill) -> Aircraft | None:
         ex, ey = self.world.project(*option.entry)
@@ -1800,10 +2252,42 @@ class PositionSession(Simulation):
         elif self.runway_occupied_by == plane.callsign:
             self._release_runway()
 
+    def _release_limit_passed(self, plane: Aircraft, distance: float) -> bool:
+        """True once a transferred (RELEASED) aircraft is past the point where the position stops working it.
+        Until 2026-11-24 the aircraft was removed here; it now stays on the display while it flies on, out to
+        the position's radar coverage (see `display_only`)."""
+        if self.position == "enroute":
+            return distance > self.area_radius + 22 or (plane.flow == "ARR" and distance < TMA_RADIUS_NM - 14)
+        if self.position == "approach" and plane.flow == "DEP":
+            return distance > self.area_radius + 14
+        if self.position == "tower":
+            return distance > 16
+        return distance > self.radar_range_nm * 1.35
+
+    @property
+    def radar_coverage_nm(self) -> float:
+        """How far transferred aircraft stay on the display (gameplay_profiles.json radar_view)."""
+        view = profiles().get("radar_view", {}).get(self.position, {})
+        return float(view.get("coverage_nm", 0.0))
+
+    def display_only(self, plane: Aircraft) -> bool:
+        """A transferred aircraft outside the position's area and past its old removal point: drawn for
+        situational awareness only. It flies on under the simulation as before, but no longer counts for
+        conflict alerts, spawn spacing or scoring (as when it was removed), and accepts no instructions."""
+        if plane.control != "RELEASED" or plane.movement_domain != "AIR":
+            return False
+        distance = self._distance(plane)
+        return distance > self.area_radius and self._release_limit_passed(plane, distance)
+
+    def separation_traffic(self) -> list[Aircraft]:
+        """Aircraft that take part in conflict prediction and spawn spacing (everything but display-only)."""
+        return [plane for plane in self.aircraft if not self.display_only(plane)]
+
     def _cleanup(self) -> None:
         if self.elapsed_seconds % 3:
             return
         limit = self.radar_range_nm * 1.35 if self.position != "tower" else 24.0
+        coverage = self.radar_coverage_nm
         for plane in list(self.aircraft):
             distance = self._distance(plane)
             if plane.movement_domain == "SURFACE":
@@ -1811,15 +2295,11 @@ class PositionSession(Simulation):
                     self._remove(plane)
                 continue
             if plane.control == "RELEASED":
-                gone = distance > limit
-                if self.position == "enroute":
-                    gone = distance > self.area_radius + 22 or (plane.flow == "ARR" and distance < TMA_RADIUS_NM - 14)
-                elif self.position == "approach" and plane.flow == "DEP":
-                    gone = distance > self.area_radius + 14
-                elif self.position == "tower":
-                    gone = distance > 16
-                if gone:
-                    self._remove(plane)
+                if self._release_limit_passed(plane, distance):
+                    # Keep it visible while it flies away from the area, out to the radar coverage.
+                    lingering = (distance > self.area_radius and distance <= coverage and self._outbound(plane))
+                    if not lingering:
+                        self._remove(plane)
             elif distance > limit + 10:
                 self._award("lost_aircraft", plane.callsign, f"{plane.callsign} left the area without control")
                 self._remove(plane)
@@ -1956,8 +2436,9 @@ class PositionSession(Simulation):
 
     def direct_options(self, plane: Aircraft) -> list[str]:
         if self.position == "approach":
-            runway = self.active_runways[0]
-            options = [f"IF_{runway}", f"FAF_{runway}", *OCTANTS, self.world.icao]
+            runway = plane.approach_runway if plane.approach_runway in self.arrival_runways else self.arrival_runways[0]
+            others = [f"{label}_{end}" for end in self.arrival_runways if end != runway for label in ("IF", "FAF")]
+            options = [f"IF_{runway}", f"FAF_{runway}", *others, *OCTANTS, self.world.icao]
         else:
             options = [f"T{name}" for name in OCTANTS] + [self.world.icao]
         if plane.exit_fix and plane.exit_fix not in options:
@@ -2004,11 +2485,14 @@ class PositionSession(Simulation):
         plane = self._owned(callsign)
         if self.position != "approach" or plane.flow != "ARR" or plane.movement_domain != "AIR":
             raise ValueError("Approach clearance applies to arrivals under Approach control.")
-        runway = runway or self.active_runways[0]
+        runway = runway or self.arrival_runway_for(plane)
         if self.real_runways and runway not in self.usable_ends:
             raise ValueError(f"No approach to runway {runway}: it is not usable on this airport layout.")
         if not self.real_runways and runway != self.active_runways[0]:
             raise ValueError(f"Runway {runway} is not in use.")
+        if runway not in self.arrival_runways:
+            raise ValueError(f"Runway {runway} is not an arrival runway in use "
+                             f"(ARR {' '.join(self.arrival_runways)}).")
         plane.approach_runway, plane.established = runway, False
         self.ils_tracks.pop(callsign, None)          # the straight-in clearance: ILS stays guidance only
         self._resolve(plane, "VECTORS")
@@ -2073,11 +2557,15 @@ class PositionSession(Simulation):
         options += [f"STAND:{stand}" for stand in ranked if stand in unknown][:5]
         return options
 
-    def _departure_ends(self) -> list[str]:
-        """Runway ends a departure may taxi to: usable ends of runways that passed validation (runways
-        excluded from take-off and landing are never offered)."""
-        ends = [end for end in self.usable_ends if self.surface.end_capability(end).get("departure")]
-        return sorted(ends, key=lambda end: (end not in self.active_runways, end))
+    def _departure_ends(self, plane: Aircraft | None = None) -> list[str]:
+        """Runway ends a departure may taxi to: the active departure runways (all of them usable ends of
+        runways that passed validation, with departure access), long enough for the type when known. The
+        aircraft's assigned runway comes first."""
+        ends = [end for end in self.departure_runways if self.surface.end_capability(end).get("departure")]
+        if plane is not None:
+            ends = self._compatible(plane.aircraft_variant_id, ends) or ends
+            return sorted(ends, key=lambda end: (end != plane.surface_runway, self.departure_runways.index(end)))
+        return ends
 
     def _taxi_options_real(self, plane: Aircraft) -> list[str]:
         state = self.ground.states.get(plane.callsign)
@@ -2085,7 +2573,7 @@ class PositionSession(Simulation):
             return []
         if plane.flow == "DEP":
             if plane.phase in ("PARKED", "TAXIING") or (plane.phase == "HOLD SHORT"):
-                return [f"RWY:{end}" for end in self._departure_ends()]
+                return [f"RWY:{end}" for end in self._departure_ends(plane)]
             return []
         if plane.phase in ("VACATED", "TAXIING"):
             return self._stand_choices(plane)
@@ -2094,7 +2582,7 @@ class PositionSession(Simulation):
     def taxi_option_label(self, option: str) -> str:
         kind, _, target = option.partition(":")
         if kind == "RWY":
-            return f"Runway {target}" + (" (in use)" if target in self.active_runways else "")
+            return f"Runway {target}" + (" (DEP)" if target in self.departure_runways else "")
         if kind == "STAND" and self.real_layout:
             stand = self.surface.stands[target]
             size = stand.size.max_wingspan_m
@@ -2310,8 +2798,9 @@ class PositionSession(Simulation):
 
     def _runway_checks(self, plane: Aircraft, action: str) -> str:
         runway = plane.surface_runway
-        if runway not in self.active_runways:
-            raise ValueError(f"Runway {runway} is no longer in use. Re-taxi {plane.callsign} to runway {self.active_runways[0]}.")
+        if runway not in self.departure_runways:
+            raise ValueError(f"Runway {runway} is not a departure runway in use. Re-taxi {plane.callsign} to runway "
+                             f"{' / '.join(self.departure_runways)}.")
         if self.real_layout:
             user = self._runway_user(self.runway_id(runway), plane.callsign)
             if user is not None:
@@ -2380,6 +2869,8 @@ class PositionSession(Simulation):
         if plane.landing_cleared:
             raise ValueError(f"{callsign} is already cleared to land.")
         along, _ = self.final_geometry(plane.approach_runway, plane.x, plane.y)
+        if self.real_runways and self.runway_id(plane.approach_runway) in self.closed_runways:
+            raise ValueError(f"Runway {plane.approach_runway} is closed.")
         if self.real_layout:
             if not self._exit_available(plane.approach_runway):
                 raise ValueError(f"Runway {plane.approach_runway} has no usable exit on this airport layout.")
@@ -2422,7 +2913,7 @@ class PositionSession(Simulation):
                 if self.ground.upcoming_crossing(plane.callsign, CROSSING_CLEARANCE_NM):
                     commands.append("cross")
             elif plane.phase == "HOLD SHORT":
-                if plane.surface_runway not in self.active_runways:
+                if plane.surface_runway not in self.departure_runways:
                     commands.append("taxi")
                 commands += ["lineup", "takeoff"]
             elif plane.phase in ("LINED UP", "LINING UP"):
@@ -2500,12 +2991,11 @@ class PositionSession(Simulation):
         """Arrivals ordered by estimated time to the runway (straight-line estimate)."""
         if self.position == "enroute":
             return []
-        runway = self.active_runways[0]
-        tx, ty = self.threshold_point(runway)
         rows = []
         for plane in self.aircraft:
             if plane.movement_domain != "AIR" or plane.flow != "ARR" or plane.phase == "GO AROUND":
                 continue
+            tx, ty = self.threshold_point(plane.approach_runway or self.arrival_runways[0])
             distance = math.hypot(plane.x - tx, plane.y - ty)
             eta = distance / max(120.0, plane.speed) * 60.0
             rows.append((eta, plane))
@@ -2562,6 +3052,14 @@ class PositionSession(Simulation):
         }
         if self.real_runways:
             state["session"]["runway_override"] = self.runway_override
+            pending = self.pending_configuration
+            state["session"]["runway_roles"] = {
+                "departure": list(self._roles.departure), "arrival": list(self._roles.arrival),
+                "manual": {role: (list(ends) if ends is not None else None) for role, ends in self.runway_manual.items()},
+                "closed": dict(self.closed_runways),
+                "pending": None if pending is None else {"departure": list(pending.departure),
+                                                         "arrival": list(pending.arrival)},
+                "next_review": int(self._next_demand_review)}
             state["session"]["ils_guidance"] = {callsign: track.to_dict()
                                                 for callsign, track in sorted(self.ils_tracks.items())}
         if self.real_layout:
@@ -2613,7 +3111,8 @@ class PositionSession(Simulation):
         if self.real_runways:
             if override is not None and override not in self.usable_ends:
                 raise ValueError("The saved runway selection is not a usable runway of this airport layout.")
-        elif "runway_override" in raw:
+            raw = {**raw, "_roles": self._parse_runway_roles(raw.get("runway_roles"))}
+        elif "runway_override" in raw or "runway_roles" in raw:
             raise ValueError("A schematic-layout save cannot carry a runway selection.")
         if self.real_runways:
             tracks = raw.get("ils_guidance", {})            # absent in saves written before hybrid ILS
@@ -2674,6 +3173,67 @@ class PositionSession(Simulation):
             if state.route is not None and state.route.purpose == "departure" and state.route.runway_end != plane.surface_runway:
                 raise ValueError(f"{plane.callsign}: departure route and assigned runway disagree.")
 
+    def _parse_runway_roles(self, raw) -> dict | None:
+        """Validate the saved departure/arrival configuration (absent in saves written before 2026-11-24:
+        None, and the saved single runway is kept, see _restore_runway_roles)."""
+        if raw is None:
+            return None
+        ends = set(self.usable_ends)
+        runways = {info.runway for info in self.runway_end_infos()}
+
+        def end_list(value, allow_none=False):
+            if value is None and allow_none:
+                return None
+            if not isinstance(value, list) or not value or any(item not in ends for item in value):
+                raise ValueError("The saved runway configuration refers to a runway end that is not usable.")
+            return list(value)
+        if not isinstance(raw, dict) or not isinstance(raw.get("manual"), dict) or not isinstance(raw.get("closed"), dict):
+            raise ValueError("Invalid saved runway configuration.")
+        closed = raw["closed"]
+        if any(key not in runways or not isinstance(value, str) for key, value in closed.items()):
+            raise ValueError("The saved runway closures refer to an unknown runway.")
+        parsed = {"departure": end_list(raw.get("departure")), "arrival": end_list(raw.get("arrival")),
+                  "manual": {role: end_list(raw["manual"].get(role), allow_none=True) for role in rc.ROLES},
+                  "closed": dict(closed), "pending": None}
+        if type(raw.get("next_review")) is not int:
+            raise ValueError("Invalid saved runway configuration.")
+        parsed["next_review"] = raw["next_review"]
+        checks = [(parsed["departure"], parsed["arrival"])]
+        pending = raw.get("pending")
+        if pending is not None:
+            if not isinstance(pending, dict):
+                raise ValueError("Invalid saved runway configuration.")
+            parsed["pending"] = (end_list(pending.get("departure")), end_list(pending.get("arrival")))
+            checks.append(parsed["pending"])
+        for departure, arrival in checks:
+            # Structural rules only (one direction per runway, no dependent pair, closures); weather
+            # guidelines never invalidate a saved configuration.
+            result = rc.validate(self.runway_end_infos(), departure, arrival, wind_from=None, wind_kt=0.0,
+                                 visibility_km=99.0, closed=closed, settings=self._runway_settings())
+            if result.configuration is None:
+                raise ValueError("The saved runway configuration is not valid: " + " ".join(result.errors))
+        return parsed
+
+    def _restore_runway_roles(self, parsed: dict | None) -> None:
+        if parsed is None:
+            # Older save: the single saved runway serves both roles; the saved override stays manual.
+            end = self.runway_override
+            self.runway_manual = ({rc.DEPARTURE: [end], rc.ARRIVAL: [end]} if end
+                                  else {rc.DEPARTURE: None, rc.ARRIVAL: None})
+            self.closed_runways = {}
+            self.pending_configuration = (rc.Configuration(tuple(self.pending_runways), tuple(self.pending_runways))
+                                          if self.pending_runways else None)
+            self._next_demand_review = self.elapsed_seconds + int(self._runway_settings()["demand_review_s"])
+            return
+        self._roles = rc.Configuration(tuple(parsed["departure"]), tuple(parsed["arrival"]))
+        self.runway_manual = dict(parsed["manual"])
+        self.closed_runways = dict(parsed["closed"])
+        pending = parsed["pending"]
+        self.pending_configuration = rc.Configuration(tuple(pending[0]), tuple(pending[1])) if pending else None
+        self.pending_runways = self.pending_configuration.ends if pending else None
+        self._next_demand_review = parsed["next_review"]
+        self.runway_warnings = []
+
     def restore_session_state(self, raw: dict) -> None:
         self.score = raw["score"]
         self.stats = {key: raw["stats"][key] for key in STAT_KEYS}
@@ -2687,6 +3247,7 @@ class PositionSession(Simulation):
         if self.real_runways:
             self.runway_override = raw.get("runway_override")
             self.ils_tracks = dict(raw.get("_ils", {}))
+            self._restore_runway_roles(raw.get("_roles"))
         if self.real_layout:
             self.ground.restore(*raw["_ground"])
             self._taxi_cache = {}

@@ -1,5 +1,5 @@
 {
-  "note": "Playable hubs. Station names are descriptive; FIR labels identify the real region the simplified circular en-route area is centred in. Boundaries, fixes and taxi layouts are synthetic. Runway geometry comes from the bundled OurAirports data.",
+  "note": "Playable hubs. Station names are descriptive; FIR labels identify the real region the simplified circular en-route area is centred in and match data/airspace/fir_registry.json. The circular en-route area, fixes and schematic taxi layouts are synthetic. Runway geometry comes from the bundled OurAirports data.",
   "hubs": [
     {
       "icao": "VVTS",
@@ -108,7 +108,7 @@
       "approach_name": "New York Approach",
       "departure_name": "New York Departure",
       "control_name": "New York Control",
-      "fir_label": "New York Center area (ZNY)",
+      "fir_label": "New York ARTCC (KZNY)",
       "enroute_radius_nm": 150
     },
     {
@@ -118,7 +118,7 @@
       "approach_name": "Atlanta Approach",
       "departure_name": "Atlanta Departure",
       "control_name": "Atlanta Control",
-      "fir_label": "Atlanta Center area (ZTL)",
+      "fir_label": "Atlanta ARTCC (KZTL)",
       "enroute_radius_nm": 150
     },
     {

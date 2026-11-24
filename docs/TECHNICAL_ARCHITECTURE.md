@@ -12,7 +12,7 @@
 | Airport surface | `atc/surface/` (`surface`, `routing`, `safety`, `ground`, `coverage`) | Qt-free runtime model of the shipped layouts in world coordinates, safe taxi routing, an independent route checker and aircraft ground movement. Used by Tower gameplay and the radar. |
 | Session | `atc/config.py`, `world.py`, `traffic.py`, `session.py` | Qt-free. Setup choices to rules, hub geometry, route-network traffic, position logic and scoring. |
 | Services | `atc/persistence.py`, `settings.py`, `audio.py`, `viewmath.py` | Save/load, player settings, audio director (Qt-free) and Qt audio backend, zoom/contrast maths. |
-| Interface | `atc/ui/` | `main_window`, `pages` (menu, setup, settings, help, about), `workstation`, `radar`, `airport_layer`, `comms`, `tutorial`, `theme`, `help_content`, `widgets`. |
+| Interface | `atc/ui/` | `main_window`, `pages` (menu, setup, settings, help, about), `workstation`, `radar`, `airport_layer`, `basemap_layer`, `comms`, `tutorial`, `theme`, `help_content`, `widgets`. |
 
 The interface calls validated commands on the simulation and reads state back; the simulation never imports Qt. Simulation-to-interface notifications are plain dictionaries drained with `drain_events()`.
 
@@ -33,6 +33,28 @@ The radar's heading vector uses `viewmath.heading_vector` (Qt-free) for directio
 ### Airport rendering
 
 `ui/airport_layer.AirportLayer` turns an `AirportSurface` into painter paths and per-edge polylines in world NM coordinates once, and paints them through `AirportLayer.transform`, which equals `RadarView.to_screen`. The static layer is cached as a pixmap covering the view plus half a view on each side, keyed by size, device pixel ratio, scale, theme colours and display flags plus the centre it was drawn for; panning inside the margin shifts the blit, a zoom animation scales it, and a simulation tick never redraws it. Runways in use, the approximate-data notice and the OSM attribution are drawn per frame. `RadarView.set_simulation()` attaches the session's `radar_surface` (the same `AirportSurface` object the aircraft move on) for real-layout Tower sessions; schematic sessions keep the schematic map. The selected surface aircraft's remaining route is drawn solid to its clearance limit and dashed beyond; every occupied runway is outlined. Details and measurements: `docs/reports/2026-11-19-airport-rendering.md`.
+
+### Departure and arrival runway roles (2026-11-25)
+
+`atc/runway_config.py` (Qt-free, pure) holds runway end eligibility, hard rules (closures, one direction
+per runway, no dependent or opposed runways), weather guidelines, the deterministic automatic proposal
+and manual validation. `PositionSession` keeps a `Configuration` (departure and arrival ends), a manual or
+automatic choice per role, closures and a pending configuration. `active_runways` is a compatibility view
+(their union, arrivals first). Spawns, taxi, approach, ILS and take-off checks use the role lists, while
+occupancy and separation stay airport-wide. `ui/runway_panel.RunwayPanel` edits the configuration; the
+radar tags each runway end in use DEP, ARR or DEP/ARR. Full description: `docs/RUNWAY_CONFIGURATION.md`.
+
+### Radar map, airspace and zoom (2026-11-24)
+
+Qt-free: `atc/airspace.py` handles the FIR registry and boundaries, data-driven adjacency and point lookup.
+`atc/basemap.py` builds a per-hub `GeoScene`: Natural Earth land, lakes and borders, and FIR rings, projected
+with the radar's own azimuthal-equidistant projection, at four simplification levels. `atc/radarmodel.py`
+holds the scale bands, layer visibility, zoom limits derived from each scope's extent (`gameplay_profiles.json`
+`radar_view`), ownership classes and label detail. In the UI, `ui/basemap_layer.BasemapLayer` paints under
+the range rings with a view-keyed pixmap cache and FIR labels placed clear of aircraft. `RadarView` attaches it
+for position sessions only, since legacy grids are not geographic. `PositionSession.display_only()` and
+`separation_traffic()` let handed-off aircraft stay on the display out to `coverage_nm` without affecting
+conflicts, spawning or command authority. Full description: `docs/RADAR_AND_AIRSPACE.md`.
 
 ### Tower gameplay on the airport surface (increment 3)
 

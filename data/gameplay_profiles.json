@@ -124,5 +124,22 @@
     "loc_dot_deg": 0.5, "gs_dot_deg": 0.35, "loc_full_scale_dots": 2.5,
     "max_intercept_deg": 45, "gs_capture_above_deg": 0.15, "gs_capture_below_deg": 0.1,
     "turn_rate_deg_s": 3, "decision_height_ft": 200, "lost_after_s": 3
+  },
+  "radar_view": {
+    "note": "Radar zoom limits and display coverage per position (presentation only; atc/radarmodel.py). The widest range is clamp(extent x max_factor, max_floor_nm, max_cap_nm); the extent is the position's own area (Tower 14 NM, Approach the 40 NM terminal area, En-route the control area or, with use_fir_extent, the controlling FIR's farthest boundary from the hub when that is larger). coverage_nm is how far aircraft transferred out of the position stay on the display before the simulation drops them; past the point where they used to be removed they no longer take part in conflict alerts or spawn spacing.",
+    "tower": {"min_nm": 1, "max_factor": 4.0, "max_floor_nm": 40, "max_cap_nm": 80, "coverage_nm": 40},
+    "approach": {"min_nm": 3, "max_factor": 5.0, "max_floor_nm": 150, "max_cap_nm": 300, "coverage_nm": 160},
+    "enroute": {"min_nm": 10, "max_factor": 2.5, "max_floor_nm": 400, "max_cap_nm": 1500, "use_fir_extent": true, "coverage_nm": 400}
+  },
+  "runway_configuration": {
+    "note": "Departure and arrival runway allocation (atc/runway_config.py). Gameplay values, not regulatory figures. Wind: max_tailwind_kt and max_crosswind_kt are guidelines (avoided automatically, warned when chosen manually). low_visibility_km: below it arrival runways need an instrument approach (real or simulated ILS). min_independent_spacing_m: runways closer than this (or intersecting) are dependent and never used together, because no dependent-runway procedures are modelled. max_flow_divergence_deg: runways pointing more than this apart (opposite flows) are never used together. runways_by_density: most runways in use at once for each traffic density. demand_review_s / demand_hysteresis: how often automatic mode re-checks the arrival share of demand and how far it must move before the split changes.",
+    "max_tailwind_kt": 5.0,
+    "max_crosswind_kt": 25.0,
+    "low_visibility_km": 1.5,
+    "min_independent_spacing_m": 760.0,
+    "max_flow_divergence_deg": 120.0,
+    "runways_by_density": {"low": 2, "medium": 2, "high": 3, "very_high": 4},
+    "demand_review_s": 600,
+    "demand_hysteresis": 0.1
   }
 }

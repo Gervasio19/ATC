@@ -1,5 +1,89 @@
 # Work Log
 
+## 2026-11-25 — Runway roles: acceptance review
+
+- All six decisions were approved by the Product Owner.
+- **Defects fixed:**
+  - D1: a role swap stranded an aircraft lined up on a runway that lost its departure role. Changes now wait
+    while a runway in use that would leave, turn round or lose a role is occupied or reserved by a clearance;
+    the pending change is retried each second.
+  - D2: a runway reserved by a take-off clearance could be closed. Closure now requires the runway to be free;
+    a closure that would strip a busy runway of a role is partial (the closed runway leaves at once) or, if a
+    role would be left empty, refused.
+  - Three regression tests were added.
+- **Tests:** `python -m pytest -q`: 423 passed, 1,361 subtests.
+- **Benchmark re-run:** 13 of 14 airports identical. KATL 7/12/1 → 7/11/1 (role change now waits). 221
+  movements; the earlier 221 was an addition error for 222. Infringements 0/0.
+- Docs corrected: `RUNWAY_CONFIGURATION.md`, `PROJECT_CONTEXT.md`, help text, report §6, §10 and §11.
+
+## 2026-11-25 — Independent departure and arrival runway assignment
+
+- **Audit:** one `active_runways` list (index 0 = the runway), one `runway_override`, `pending_runways` while
+  occupied; every consumer read index 0. Occupancy was already per runway.
+- **New `atc/runway_config.py`** (pure): eligibility; hard rules (closure, one direction per runway, dependent
+  < 760 m or intersecting, opposed > 120°); weather guidelines; deterministic proposal; manual validation.
+- **Session:**
+  - role configuration, manual/automatic per role, closures, pending, demand review every 600 s with
+    hysteresis;
+  - new API: `set_runway_configuration`, `set_runway_roles`, `close_runway`, `reopen_runway`;
+  - `set_runway` kept (one runway, both roles);
+  - `active_runways` is now a compatibility property;
+  - spawns, taxi, approach, ILS and take-off checks use the roles;
+  - the traffic choice only picks types that fit a runway in use for their operation.
+- **UI:** a Runways… panel (DEP/ARR lists, Automatic, reasons, closures) beside the top-bar selector; the
+  status bar shows the configuration; the radar tags DEP/ARR and draws every arrival runway's approach.
+- **Save:** optional `runway_roles`; older saves keep their single runway; schema 14.
+- **Found during validation and fixed:**
+  - opposite flows chosen at YSSY (now refused);
+  - departures put on a short runway, so heavies could not depart (departures now take the longest);
+  - an automatic role taking the controller's runway (now prefers others).
+- **Measurement** (30 min, 14 airports): 183 → 221 movements, 52 → 19 go-arounds, 0 taxi and 0 runway
+  infringements. FAOR seed 7 shows a 1,122 s unresolved taxiway deadlock. A five-seed comparison shows the
+  same with a single runway (seed 10, 1,268 s): a pre-existing reservation-recovery limit, recorded.
+- **Tests:**
+  - new `test_runway_config.py` (34) and `test_runway_panel.py` (4);
+  - approach, ground, UI and rendering tests updated to the role contract, intent kept;
+  - `python -m pytest -q`: 420 passed, 1,361 subtests.
+- Report: `docs/reports/2026-11-25-runway-roles.md`. Not committed.
+
+## 2026-11-24 — Radar basemap, FIR audit, scope zoom, surrounding traffic
+
+- Audit: the radar had no geography and FIR data was free-text labels. The zoom ladder was a fixed default ÷ 8
+  to × 3, and transferred aircraft were deleted 16–22 NM past the area.
+- Data, built by `tools/import_geodata.py` from pinned sources and reproducible byte for byte:
+  - `data/geo/basemap.json.gz`: Natural Earth v5.1.2
+  - `data/airspace/fir_boundaries.json.gz`: VAT-Spy at `aeeaa19`, CC BY-SA 4.0
+  - `data/airspace/fir_registry.json`: authored
+  VAT-Spy mixes network sectors, TMAs and groupings with FIRs, so only registry-named, unambiguous records
+  are used. Rejected records are listed with reasons.
+- FIR audit:
+  - all 14 hub FIR names confirmed
+  - KJFK and KATL relabelled as ARTCCs (KZNY, KZTL)
+  - RJJJ and YMMM boundaries unavailable, not reconstructed
+  - SBGR still unnamed (ICAO places São Paulo flows in both the Brasília and Curitiba FIRs)
+  - 44 neighbour records added as unverified
+  - 109 computed adjacencies; 7 source overlaps ≥ 5 % recorded
+- Radar:
+  - basemap layers with a visual hierarchy, a pixmap cache and four simplification levels
+  - FIR labels kept clear of traffic
+  - airspace panel and attribution
+  - gameplay areas labelled as gameplay
+  - derived zoom ladders and scale bands
+  - ownership classes by symbol and tag
+- Session:
+  - `display_only` / `separation_traffic` / `radar_coverage_nm` keep transferred aircraft visible without
+    changing conflicts, spawning, scoring or command authority
+  - `controlling_fir` / `neighbour_firs`
+- Tests:
+  - new `tests/test_airspace.py` (23) and `tests/test_radar_basemap.py` (11)
+  - `test_session.py` overflight test updated to the display-only contract
+  - `test_ground.py` legacy replay now permits only the extra display-only aircraft; everything else must
+    match the schema-13 fixtures exactly (it does; fixtures not regenerated)
+  - `python -m pytest -q`: 382 passed, 1,284 subtests (was 348 / 1,283)
+- Visual check: offscreen renders of the 7 manual scenarios in `docs/reports/assets/radar-airspace/`, reviewed
+  by eye. Hands-on interactive check still to do.
+- Report: `docs/reports/2026-11-24-radar-airspace.md`. Not committed (awaiting authorisation).
+
 ## 2026-11-22 — Workstreams 3 and 4 finalised (Product Owner decisions)
 
 - Guidance-only confirmed as: the ILS subsystem never moves an aircraft. The existing straight-in approach clearance is unchanged. ILS auto-follow stays a separate explicit clearance and is not an autoland.

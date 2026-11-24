@@ -1,0 +1,477 @@
+{
+ "note": "Authored FIR identity registry. Names and identifiers are labelled with how far they were checked (name_status). Boundaries are drawn only from the separate VAT-Spy-derived boundary file (fir_boundaries.json.gz) and only where 'boundary' names an unambiguous record. UIRs, TMAs, CTRs and ATC sectors are not FIRs and are not listed here. See docs/RADAR_AND_AIRSPACE.md.",
+ "name_statuses": {
+  "cross_checked": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+  "unverified": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP."
+ },
+ "firs": {
+  "EBBU": {
+   "name": "Brussels FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "EBBU"
+  },
+  "EDGG": {
+   "name": "Langen FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "EDGG"
+  },
+  "EDMM": {
+   "name": "Munich FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "EDMM"
+  },
+  "EDWW": {
+   "name": "Bremen FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "EDWW"
+  },
+  "EGPX": {
+   "name": "Scottish FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "EGPX"
+  },
+  "EGTT": {
+   "name": "London FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "EGTT"
+  },
+  "EHAA": {
+   "name": "Amsterdam FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "EHAA"
+  },
+  "EISN": {
+   "name": "Shannon FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "EISN"
+  },
+  "FACA": {
+   "name": "Cape Town FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "FACA"
+  },
+  "FAJA": {
+   "name": "Johannesburg FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "FAJA"
+  },
+  "FAJO": {
+   "name": "Johannesburg Oceanic FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "FAJO"
+  },
+  "FBGR": {
+   "name": "Gaborone FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "FBGR"
+  },
+  "FQBE": {
+   "name": "Beira FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "FQBE"
+  },
+  "FVHF": {
+   "name": "Harare FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "FVHF"
+  },
+  "FYWF": {
+   "name": "Windhoek FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "FYWF"
+  },
+  "KZBW": {
+   "name": "Boston ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZBW"
+  },
+  "KZDC": {
+   "name": "Washington ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZDC"
+  },
+  "KZHU": {
+   "name": "Houston ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZHU"
+  },
+  "KZID": {
+   "name": "Indianapolis ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZID"
+  },
+  "KZJX": {
+   "name": "Jacksonville ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZJX"
+  },
+  "KZMA": {
+   "name": "Miami ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZMA"
+  },
+  "KZME": {
+   "name": "Memphis ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZME"
+  },
+  "KZNY": {
+   "name": "New York ARTCC",
+   "kind": "ARTCC",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "KZNY"
+  },
+  "KZOB": {
+   "name": "Cleveland ARTCC",
+   "kind": "ARTCC",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "KZOB"
+  },
+  "KZTL": {
+   "name": "Atlanta ARTCC",
+   "kind": "ARTCC",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "KZTL"
+  },
+  "LFEE": {
+   "name": "Reims FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "LFEE"
+  },
+  "LFFF": {
+   "name": "Paris FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "LFFF"
+  },
+  "LFRR": {
+   "name": "Brest FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "LFRR"
+  },
+  "LPPO": {
+   "name": "Santa Maria Oceanic FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "LPPO"
+  },
+  "LSAS": {
+   "name": "Switzerland FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "LSAS"
+  },
+  "OEJD": {
+   "name": "Jeddah FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "OEJD"
+  },
+  "OIIX": {
+   "name": "Tehran FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "OIIX"
+  },
+  "OMAE": {
+   "name": "Emirates FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "OMAE"
+  },
+  "OOMM": {
+   "name": "Muscat FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "OOMM"
+  },
+  "OPKR": {
+   "name": "Karachi FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "OPKR"
+  },
+  "OPLR": {
+   "name": "Lahore FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "OPLR"
+  },
+  "OTDF": {
+   "name": "Doha FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "OTDF"
+  },
+  "RCAA": {
+   "name": "Taipei FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "RCAA"
+  },
+  "RJJJ": {
+   "name": "Fukuoka FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": null,
+   "boundary_note": "The source splits Japan into network sectors (RJDG, RJTG and an oceanic RJJJ record); the whole FIR is not available as one boundary and is not reconstructed."
+  },
+  "RPHI": {
+   "name": "Manila FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "RPHI"
+  },
+  "TJZS": {
+   "name": "San Juan FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "TJZS"
+  },
+  "VABF": {
+   "name": "Mumbai FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "VABF"
+  },
+  "VDPF": {
+   "name": "Phnom Penh FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "VDPF"
+  },
+  "VECF": {
+   "name": "Kolkata FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "VECF"
+  },
+  "VHHK": {
+   "name": "Hong Kong FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "VHHK"
+  },
+  "VIDF": {
+   "name": "Delhi FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "VIDF"
+  },
+  "VLVT": {
+   "name": "Vientiane FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "VLVT"
+  },
+  "VNSM": {
+   "name": "Kathmandu FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "VNSM"
+  },
+  "VTBB": {
+   "name": "Bangkok FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "VTBB"
+  },
+  "VVHM": {
+   "name": "Ho Chi Minh FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "VVHM"
+  },
+  "VVHN": {
+   "name": "Hanoi FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "VVHN"
+  },
+  "VYYF": {
+   "name": "Yangon FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "VYYF"
+  },
+  "WBFC": {
+   "name": "Kota Kinabalu FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "WBFC"
+  },
+  "WBGG": {
+   "name": "Kuching FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "WBGG"
+  },
+  "WIIF": {
+   "name": "Jakarta FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "WIIF"
+  },
+  "WMFC": {
+   "name": "Kuala Lumpur FIR",
+   "kind": "FIR",
+   "name_status": "unverified",
+   "name_source": "Name from general aviation knowledge; identifier matches the VAT-Spy boundary record. Not checked against ICAO Doc 7910 or the State AIP.",
+   "boundary": "WMFC"
+  },
+  "WSJC": {
+   "name": "Singapore FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": "WSJC"
+  },
+  "YMMM": {
+   "name": "Melbourne FIR",
+   "kind": "FIR",
+   "name_status": "cross_checked",
+   "name_source": "Airservices Australia: airspace south of the Brisbane/Melbourne FIR boundary is the Melbourne FIR; the Sydney basin lies in it. Identifier and name consistent across the project's hub data, the VAT-Spy FIR record identifier and general aviation references. Not checked against ICAO Doc 7910 or the State AIP ENR 2.1.",
+   "boundary": null,
+   "boundary_note": "The source has no Melbourne FIR boundary; Australia is split into network sectors. Not reconstructed."
+  }
+ },
+ "hubs": {
+  "VVTS": {
+   "fir": "VVHM"
+  },
+  "VVNB": {
+   "fir": "VVHN"
+  },
+  "WSSS": {
+   "fir": "WSJC"
+  },
+  "VTBS": {
+   "fir": "VTBB"
+  },
+  "VHHH": {
+   "fir": "VHHK"
+  },
+  "RJTT": {
+   "fir": "RJJJ"
+  },
+  "VIDP": {
+   "fir": "VIDF"
+  },
+  "OMDB": {
+   "fir": "OMAE"
+  },
+  "EGLL": {
+   "fir": "EGTT"
+  },
+  "EDDF": {
+   "fir": "EDGG"
+  },
+  "KJFK": {
+   "fir": "KZNY"
+  },
+  "KATL": {
+   "fir": "KZTL"
+  },
+  "YSSY": {
+   "fir": "YMMM"
+  },
+  "FAOR": {
+   "fir": "FAJA"
+  },
+  "SBGR": {
+   "fir": null,
+   "note": "Not confirmed. The community boundary data places the airport in Brasilia (SBBS), but ICAO material describes São Paulo terminal flows within both the Brasilia and Curitiba FIRs; DECEA's AIP has not been checked. No FIR is named."
+  }
+ },
+ "rejected_source_records": {
+  "XVCL": "VATSIM 'Mekong' grouping overlapping Ho Chi Minh/Hanoi/Bangkok; not a FIR.",
+  "CZQM": "Two overlapping records also overlapping CZQX; ambiguous.",
+  "CZQX": "Two overlapping records also overlapping CZQM; ambiguous.",
+  "ZGGG/ZGNN/ZJSY/ZPPP/ZSSS/ZSAM/ZWWW": "Chinese records are ACC areas, not the FIRs (Guangzhou ZGZU, Sanya ZJSA, Kunming ZPKM, Shanghai ZSHA, Urumqi ZWUQ); FIR boundaries unavailable.",
+  "VIUX/VIAR/VILK/VIJP/VAAH/VANP/VEBN": "Indian ACC sub-areas inside the Delhi, Mumbai and Kolkata FIRs.",
+  "EGVV/EGTM/EGTL/EIDW": "Military, TMA and ACC sub-areas, not FIRs.",
+  "EDXX/LSAZ": "FIS-only overlay / duplicate of LSAS.",
+  "FASA/FAMR/FQMA": "Network grouping, military sector and a sub-area, not FIRs.",
+  "TTZO": "Network identifier for Piarco oceanic; the FIR identifier is TTZP. Not used.",
+  "KZNY (oceanic record)": "New York Oceanic (real identifier KZWY) shares the KZNY record id; only the domestic record is used."
+ }
+}

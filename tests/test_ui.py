@@ -444,6 +444,7 @@ class WorkstationTests(unittest.TestCase):
 
     def test_real_layout_tower_offers_taxi_targets_crossings_and_holds(self):
         sim = self.start(position="tower", airport="VVNB", seed=4)
+        sim.set_runway_configuration(["11L"], None)       # departures from 11L: taxi routes cross runway 11R
         self.assertIsNotNone(self.workstation.radar.airport_layer)
         self.assertIs(self.workstation.radar.airport_layer.surface, sim.surface)
         parked = next(p for p in sim.aircraft if p.phase == "PARKED")
@@ -481,8 +482,15 @@ class WorkstationTests(unittest.TestCase):
             self.assertEqual(self.workstation.actions["approach"].text(), f"Cleared straight-in approach {other}")
         select.activated.emit(0)
         self.assertIsNone(sim.runway_override)
+        # The departure/arrival configuration panel opens from the same bar and acts on this session.
+        self.assertTrue(self.workstation.runway_panel_button.isVisibleTo(self.workstation))
+        self.workstation.show_runway_panel()
+        self.assertIs(self.workstation.runway_panel.sim, sim)
+        self.assertTrue(self.workstation.runway_panel.isVisible())
+        self.workstation.runway_panel.close()
         schematic = self.start(position="enroute", seed=4)
         self.assertFalse(self.workstation.runway_select.isVisibleTo(self.workstation))
+        self.assertFalse(self.workstation.runway_panel_button.isVisibleTo(self.workstation))
         self.assertEqual(schematic.runway_choices(), [])
 
     def test_each_position_shows_only_its_own_controls(self):

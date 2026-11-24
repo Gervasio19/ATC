@@ -102,7 +102,14 @@ class SelectionTests(unittest.TestCase):
                 with self.subTest(icao=icao, preset=preset):
                     self.assertIn(proposal, sim.usable_ends)
                     self.assertEqual(round(math.cos(math.radians(sim.runway_headings[proposal] - wind)), 2), best)
-                    self.assertEqual(sim.active_runways, [proposal])
+                    # The wind still leads: the proposal is in use, and no end in use exceeds the tailwind
+                    # guideline (departure/arrival roles since 2026-11-25; see test_runway_config.py).
+                    self.assertIn(proposal, sim.active_runways)
+                    limit = sim._runway_settings()["max_tailwind_kt"]
+                    speed = sim.weather_state["wind_speed_kt"]
+                    for end in sim.active_runways:
+                        tail = -speed * math.cos(math.radians(wind - sim.runway_headings[end]))
+                        self.assertLessEqual(tail, limit + 1e-9, end)
 
     def test_atc_override_survives_wind_changes_and_can_be_cancelled(self):
         sim = quiet(approach("YSSY"))
@@ -115,7 +122,8 @@ class SelectionTests(unittest.TestCase):
         sim.set_weather("fair_a")
         self.assertEqual(sim.active_runways, [other])                  # the controller's choice stands
         sim.set_runway(None)
-        self.assertEqual(sim.active_runways, [sim.proposed_runway()])
+        self.assertIn(sim.proposed_runway(), sim.active_runways)        # automatic again, led by the wind
+        self.assertEqual((sim.runway_mode("departure"), sim.runway_mode("arrival")), ("automatic", "automatic"))
         with self.assertRaisesRegex(ValueError, "not a runway end"):
             sim.set_runway("99X")
 
@@ -184,6 +192,14 @@ class ApproachFlightTests(unittest.TestCase):
         sim = quiet(approach("YSSY", mode="arcade"))
         other = next(end for end in sim.usable_ends if end not in sim.active_runways
                      and angle(sim.runway_headings[end], sim.runway_headings[sim.active_runways[0]]) > 45)
+        # Approaches go only to arrival runways in use: make `other` one first.
+        probe = sim.spawn("arrival")
+        probe.control = "OWNED"
+        with self.assertRaisesRegex(ValueError, "not an arrival runway in use"):
+            sim.clear_approach(probe.callsign, other)
+        sim.aircraft.remove(probe)
+        sim.set_runway_roles("arrival", [other])
+        self.assertIn(other, sim.arrival_runways)
         plane, end = self.fly(sim, other)
         self.assertEqual(end, other)
         along, offset = sim.final_geometry(other, plane.x, plane.y)

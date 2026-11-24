@@ -7,13 +7,42 @@ from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from atc import radarmodel
+from atc.basemap import GeoScene, build_scene
 from atc.navigation import turn_delta
 from atc.ui.airport_layer import AirportLayer
+from atc.ui.basemap_layer import BasemapLayer
 from atc.ui.theme import MONO, theme
 from atc.viewmath import heading_vector, ring_step, step_range, zoom_label, zoom_ladder
 from atc.world import OCTANTS, TMA_RADIUS_NM, unit
 
 LABEL_OFFSETS = ("ne", "se", "nw", "sw", "e", "w", "n", "s")
+OWNERSHIP_KEY = "● yours   ○ HO inbound   ○ XFR leaving   ◌ OUT outside (view only)"
+REFERENCE_AIRPORTS_NM = 1500.0      # large airports shown as reference points within this distance
+_SCENES: dict[str, GeoScene] = {}
+
+
+def geo_scene_for(sim) -> GeoScene | None:
+    """The projected geography of a position session's hub (cached per hub; immutable once built).
+    None for legacy scenario sessions: their map grid is illustrative, not geographic, so a real basemap
+    would be drawn in the wrong place."""
+    world = getattr(sim, "world", None)
+    if world is None or not getattr(sim, "is_position_session", False):
+        return None
+    scene = _SCENES.get(world.icao)
+    if scene is None:
+        airports = []
+        database = getattr(sim, "airport_database", None)
+        if database is not None:
+            for row in database.large_airports_near(world.latitude, world.longitude, REFERENCE_AIRPORTS_NM):
+                code = row.get("icao") or row["ident"]
+                if code == world.icao:
+                    continue
+                x, y = world.project(row["latitude"], row["longitude"])
+                airports.append({"icao": code, "name": row["name"], "x": x, "y": y})
+        scene = build_scene(world.icao, world.latitude, world.longitude, airports)
+        _SCENES[world.icao] = scene
+    return scene
 
 
 def ils_scope_label(sim, end: str) -> str:
@@ -48,6 +77,8 @@ class RadarView(QWidget):
         # AirportSurface the aircraft move on), or explicitly with set_surface.
         self.airport_layer: AirportLayer | None = None
         self.show_predictions = True
+        self.basemap: BasemapLayer | None = None
+        self.limits: radarmodel.ZoomLimits | None = None
         self.default_range = 40.0
         self.ladder = zoom_ladder(40)
         self.range_nm = 40.0
@@ -78,15 +109,19 @@ class RadarView(QWidget):
     def set_simulation(self, simulation, reset: bool = True) -> None:
         self.simulation = simulation
         self.default_range = float(simulation.radar_range_nm)
-        self.ladder = zoom_ladder(self.default_range)
         rules = getattr(simulation, "rules", None)
         self.show_predictions = True if rules is None else bool(rules["show_predictions"])
+        scene = geo_scene_for(simulation)
+        if scene is None:
+            self.basemap = None
+        elif self.basemap is None or self.basemap.scene is not scene:
+            self.basemap = BasemapLayer(scene)
         surface = getattr(simulation, "radar_surface", None)
         if surface is None:
             self.airport_layer = None
-            self.ladder = zoom_ladder(self.default_range)
         elif self.airport_layer is None or self.airport_layer.surface is not surface:
-            self.set_surface(surface)
+            self.airport_layer = AirportLayer(surface)
+        self._update_ladder()
         if reset:
             self.reset_view()
         self.update()
@@ -94,9 +129,31 @@ class RadarView(QWidget):
     def set_surface(self, surface) -> None:
         """Draw this AirportSurface as the airport map (None returns to the schematic map)."""
         self.airport_layer = AirportLayer(surface) if surface is not None else None
-        # Stand and gate numbers need a closer view than the schematic map ever did.
-        self.ladder = zoom_ladder(self.default_range, minimum=1 if surface is not None else 2)
+        self._update_ladder()
         self.update()
+
+    def _update_ladder(self) -> None:
+        """Zoom ladder from the scope's limits (atc.radarmodel.zoom_limits): close enough for stand numbers
+        on a real airport layout, wide enough for the scope's regional overview, never arbitrary."""
+        sim = self.simulation
+        minimum = 1 if self.airport_layer is not None else 2
+        fir_extent = None
+        if self.basemap is not None:
+            controlling = [fir for fir in self.basemap.scene.firs if fir.controlling]
+            if controlling:
+                fir_extent = radarmodel.fir_extent_nm(controlling[0].polygons_nm)
+        position = getattr(sim, "position", None) if getattr(sim, "is_position_session", False) else None
+        area = getattr(sim, "area_radius", None) if position else None
+        self.limits = radarmodel.zoom_limits(position, self.default_range, area, fir_extent, minimum)
+        if position is None:
+            self.ladder = zoom_ladder(self.default_range, minimum=minimum)
+        else:
+            self.ladder = zoom_ladder(self.default_range, minimum=minimum, maximum=self.limits.maximum_nm,
+                                      lowest=self.limits.minimum_nm)
+
+    @property
+    def band(self) -> str:
+        return radarmodel.band_for(self.range_nm)
 
     def set_theme(self, name: str) -> None:
         self.colours = theme(name)["radar"]
@@ -244,9 +301,11 @@ class RadarView(QWidget):
         model = f"{variant.get('manufacturer', '')} {variant.get('model', plane.aircraft_type)}".strip()
         state = {"PENDING": f"Offered by {plane.unit_from}", "RELEASED": f"Transferred to {plane.unit_to}"}.get(
             plane.control, plane.phase.title())
+        owner = radarmodel.OWNERSHIP_TEXT[self.ownership(plane)]
         return (f"<b>{plane.callsign}</b> · {plane.airline}<br>{model} · wake {plane.wake}<br>"
                 f"{plane.origin} → {plane.destination}<br>"
-                f"{plane.altitude:,.0f} ft · {plane.speed:.0f} kt · heading {plane.heading:03.0f}°<br>{state}")
+                f"{plane.altitude:,.0f} ft · {plane.speed:.0f} kt · heading {plane.heading:03.0f}°<br>{state}"
+                f"<br><i>{owner}</i>")
 
     # ------------------------------------------------------------------ painting
     def paintEvent(self, event) -> None:  # noqa: N802
@@ -258,6 +317,9 @@ class RadarView(QWidget):
         if sim is None:
             painter.end()
             return
+        if self.basemap is not None:
+            self.basemap.paint(painter, self.width(), self.height(), self.devicePixelRatioF(), self.center,
+                               self.scale(), self.range_nm, c, self._aircraft_screen_boxes())
         self._draw_rings(painter)
         if self.airport_layer is not None:
             self._map_surface(painter)
@@ -270,6 +332,20 @@ class RadarView(QWidget):
         self._draw_aircraft(painter)
         self._draw_overlays(painter)
         painter.end()
+
+    def _aircraft_screen_boxes(self) -> list[QRectF]:
+        """Screen area every aircraft symbol and its data block can occupy (the block may sit on any side),
+        kept clear by map labels so geography never covers traffic."""
+        boxes = []
+        for plane in self.simulation.aircraft:
+            point = self.to_screen(plane.x, plane.y)
+            if -120 <= point.x() <= self.width() + 120 and -80 <= point.y() <= self.height() + 80:
+                boxes.append(QRectF(point.x() - 115, point.y() - 50, 230, 100))
+        return boxes
+
+    def gameplay_layer_visible(self, layer: str) -> bool:
+        """Scale-band rule for gameplay layers; legacy sessions (no basemap) keep every layer."""
+        return self.basemap is None or radarmodel.layer_visible(layer, self.range_nm)
 
     # ------------------------------------------------------------------ assigned heading vectors
     @staticmethod
@@ -422,6 +498,7 @@ class RadarView(QWidget):
         transform = layer.transform(self.width(), self.height(), self.center, self.scale())
         layer.paint_active(painter, transform, self.colours, getattr(sim, "active_runways", ()),
                            self._occupied_runways())
+        self._draw_runway_roles(painter)
 
     def _occupied_runways(self):
         """Runway ids occupied now (real-layout sessions), else whether the single runway is occupied."""
@@ -500,13 +577,11 @@ class RadarView(QWidget):
         UNAVAILABLE) at the end of its centreline."""
         sim = self.simulation
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
-        origin = self.to_screen(0, 0)
-        radius = TMA_RADIUS_NM * self.scale()
-        painter.drawEllipse(origin, radius, radius)
-        active = sim.active_runways[0]
+        self._terminal_ring(painter)
+        arrivals = getattr(sim, "arrival_runways", None) or sim.active_runways[:1]
+        active = arrivals[0]
         for end in sim.usable_ends:
-            self._centreline_xy(painter, sim, end, 16 if end == active else 6, end == active)
+            self._centreline_xy(painter, sim, end, 16 if end in arrivals else 6, end in arrivals)
         for runway in sim.surface.runways.values():
             a, b = (runway.ends[end] for end in runway.designators)
             excluded = runway.id in sim.excluded_runways
@@ -517,21 +592,42 @@ class RadarView(QWidget):
         point = self.to_screen(x, y)
         painter.setPen(self._pen("route", 1.5))
         painter.drawLine(QPointF(point.x() - 4, point.y()), QPointF(point.x() + 4, point.y()))
-        if not self.display.get("show_fixes", True):
+        if not self.display.get("show_fixes", True) or not self.gameplay_layer_visible("gameplay_fixes"):
             return
         painter.setFont(self._font(8))
         for name in OCTANTS:
             fix = sim.navigation_points[name]
             self._fix(painter, fix.x, fix.y, name)
-        for label in ("FAF", "IF"):
-            fix = sim.navigation_points[f"{label}_{active}"]
-            self._fix(painter, fix.x, fix.y, label, diamond=True)
-        tx, ty = sim.threshold_point(active)
-        painter.setPen(self._pen("fix_text"))
-        self._text(painter, tx, ty, active)
-        if hasattr(sim, "ils_selection"):
-            lx, ly = sim.final_point(active, 16.5)
-            self._text(painter, lx, ly, ils_scope_label(sim, active))
+        for end in arrivals:
+            for label in ("FAF", "IF"):
+                fix = sim.navigation_points[f"{label}_{end}"]
+                self._fix(painter, fix.x, fix.y, label, diamond=True)
+            if hasattr(sim, "ils_selection"):
+                lx, ly = sim.final_point(end, 16.5)
+                painter.setPen(self._pen("fix_text"))
+                self._text(painter, lx, ly, ils_scope_label(sim, end))
+        self._draw_runway_roles(painter)
+
+    def runway_role_tags(self) -> list[tuple[str, str]]:
+        """(runway end, tag) for every end in use: DEP, ARR or DEP/ARR (real runway geometry only)."""
+        sim = self.simulation
+        if not getattr(sim, "real_runways", False) or not hasattr(sim, "runway_configuration"):
+            return []
+        config = sim.runway_configuration()
+        tags = []
+        for end in config.ends:
+            roles = [tag for role, tag in (("departure", "DEP"), ("arrival", "ARR")) if end in config.role(role)]
+            tags.append((end, "/".join(roles)))
+        return tags
+
+    def _draw_runway_roles(self, painter: QPainter) -> None:
+        """Role tag beside the threshold of every runway end in use (not colour alone: text)."""
+        sim = self.simulation
+        painter.setFont(self._font(8, bold=True))
+        for end, tag in self.runway_role_tags():
+            x, y = sim.threshold_point(end)
+            painter.setPen(self._pen("route"))
+            self._text(painter, x, y, f"{end} {tag}", 6, 14)
 
     def _centreline_xy(self, painter: QPainter, sim, end: str, length: float, active: bool) -> None:
         """Same styling as the schematic centreline, on the real runway end and heading."""
@@ -564,18 +660,14 @@ class RadarView(QWidget):
             self._map_approach_real(painter)
             return
         sim, world = self.simulation, self.simulation.world
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
-        origin = self.to_screen(0, 0)
-        radius = TMA_RADIUS_NM * self.scale()
-        painter.drawEllipse(origin, radius, radius)
+        self._terminal_ring(painter)
         for end in world.runway_ends:
             self._centreline(painter, world, end, 16 if end in sim.active_runways else 8, end in sim.active_runways)
         painter.setPen(self._pen("runway", 3))
         low, high = world.runway_ends
         self._line(painter, (world.threshold(low).x, world.threshold(low).y),
                    (world.threshold(high).x, world.threshold(high).y))
-        if not self.display.get("show_fixes", True):
+        if not self.display.get("show_fixes", True) or not self.gameplay_layer_visible("gameplay_fixes"):
             return
         painter.setFont(self._font(8))
         for name in OCTANTS:
@@ -585,6 +677,21 @@ class RadarView(QWidget):
         for label in ("FAF", "IF"):
             point = sim.navigation_points[f"{label}_{runway}"]
             self._fix(painter, point.x, point.y, label, diamond=True)
+
+    def _terminal_ring(self, painter: QPainter) -> None:
+        """The 40 NM terminal area of the Approach position: a gameplay construction, labelled as such so it is
+        never read as a real TMA boundary."""
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(self._pen("boundary", 1.2, Qt.PenStyle.DashLine))
+        origin = self.to_screen(0, 0)
+        radius = TMA_RADIUS_NM * self.scale()
+        painter.drawEllipse(origin, radius, radius)
+        if self.basemap is not None and radius > 60:
+            painter.setFont(self._font(7.5))
+            painter.setPen(self._pen("boundary"))
+            text = "TERMINAL AREA 40 NM · GAMEPLAY"
+            width = QFontMetricsF(painter.font()).horizontalAdvance(text)
+            painter.drawText(QPointF(origin.x() - width / 2, origin.y() + radius + 13), text)
 
     def _fix(self, painter: QPainter, x: float, y: float, name: str, diamond: bool = False) -> None:
         point = self.to_screen(x, y)
@@ -611,12 +718,22 @@ class RadarView(QWidget):
         painter.drawEllipse(origin, tma, tma)
         painter.setFont(self._font(8))
         painter.setPen(self._pen("fix_text"))
-        painter.drawText(QPointF(origin.x() - 12, origin.y() - tma - 4), "TMA")
-        painter.drawText(QPointF(origin.x() - 44, origin.y() + radius + 14), "AREA BOUNDARY")
+        if self.basemap is None:
+            painter.drawText(QPointF(origin.x() - 12, origin.y() - tma - 4), "TMA")
+        elif self.band == "terminal":
+            painter.drawText(QPointF(origin.x() - 40, origin.y() - tma - 4), "TERMINAL (GAMEPLAY)")
+        if self.basemap is not None:
+            # A circle centred on the hub, not a real FIR or sector boundary: say so on the scope.
+            text = f"CONTROL AREA {world.enroute_radius_nm:.0f} NM · GAMEPLAY (NOT FIR)"
+            width = QFontMetricsF(painter.font()).horizontalAdvance(text)
+            painter.drawText(QPointF(origin.x() - width / 2, origin.y() + radius + 14), text)
+        else:
+            painter.drawText(QPointF(origin.x() - 44, origin.y() + radius + 14), "AREA BOUNDARY")
         self._airport(painter, 0, 0, world.icao, major=True)
-        if self.display.get("show_fixes", True):
-            for row in world.neighbours:
-                self._airport(painter, row["x"], row["y"], row["icao"])
+        if self.display.get("show_fixes", True) and self.gameplay_layer_visible("gameplay_fixes"):
+            if self.basemap is None:            # the basemap draws reference airports itself
+                for row in world.neighbours:
+                    self._airport(painter, row["x"], row["y"], row["icao"])
             for name in OCTANTS:
                 point = sim.navigation_points[f"T{name}"]
                 screen = self.to_screen(point.x, point.y)
@@ -700,15 +817,33 @@ class RadarView(QWidget):
             return "overflight"
         return "arrival" if plane.arrival else "departure"
 
+    def ownership(self, plane) -> str:
+        """Display ownership class (atc.radarmodel): controlled / inbound / transferred / outside. Presentation
+        only: commands are still validated by the session's ownership rules."""
+        sim = self.simulation
+        area = getattr(sim, "area_radius", None) if getattr(sim, "is_position_session", False) else None
+        if area is None:
+            return radarmodel.ownership(plane.control, 0.0, float("inf"))
+        return radarmodel.ownership(plane.control, math.hypot(plane.x, plane.y), area)
+
     def _label_lines(self, plane) -> list[str]:
         sim = self.simulation
+        owner = self.ownership(plane)
         head = plane.callsign + (f" {plane.wake}" if plane.wake in ("H", "J") else "")
-        if plane.emergency:
+        if plane.emergency and plane.control != "RELEASED":
             head += " EMG"
         elif plane.control == "PENDING":
             head += " HO"
+        elif owner in (radarmodel.TRANSFERRED, radarmodel.OUTSIDE) and self.basemap is not None:
+            head += " " + radarmodel.OWNERSHIP_TAGS[owner]
         elif plane.request or plane.pending_error:
             head += " *"
+        detail = "full" if self.basemap is None else radarmodel.label_detail(self.band, owner,
+                                                                              plane.callsign == self.selected)
+        if detail == "none" and plane.movement_domain == "AIR":
+            return []
+        if detail == "callsign" and plane.movement_domain == "AIR":
+            return [head]
         if plane.movement_domain == "SURFACE":
             if plane.callsign != self.selected and plane.phase in ("PARKED", "AT GATE"):
                 return [head]
@@ -718,7 +853,7 @@ class RadarView(QWidget):
         if abs(assigned - plane.altitude) > 150:
             level += ("↑" if assigned > plane.altitude else "↓") + f"{assigned / 100:03.0f}"
         lines = [head, f"{level} {plane.speed / 10:02.0f}"]
-        if plane.control == "RELEASED":
+        if plane.control == "RELEASED" or detail == "short":
             return lines
         position = getattr(sim, "position", "approach")
         if position == "enroute":
@@ -735,10 +870,12 @@ class RadarView(QWidget):
         return lines
 
     def _draw_symbol(self, painter: QPainter, plane, point: QPointF, colour: QColor) -> None:
-        painter.setPen(QPen(colour, 1.4))
         owned = plane.control == "OWNED"
+        outside = self.basemap is not None and self.ownership(plane) == radarmodel.OUTSIDE
+        # Filled = yours; hollow = not yours; hollow and dotted = outside your airspace (awareness only).
+        painter.setPen(QPen(colour, 1.2 if outside else 1.4, Qt.PenStyle.DotLine if outside else Qt.PenStyle.SolidLine))
         painter.setBrush(colour if owned else QColor(self.colours["bg"]))
-        size = 4.4 if owned else 3.6
+        size = 4.4 if owned else 3.2 if outside else 3.6
         if plane.movement_domain == "SURFACE":
             painter.drawRect(QRectF(point.x() - size, point.y() - size, size * 2, size * 2))
         elif plane.flow == "OVF" or plane.phase == "ENROUTE":
@@ -774,9 +911,11 @@ class RadarView(QWidget):
             colour = QColor(self.colours[key])
             selected = plane.callsign == self.selected
             dim = plane.control == "RELEASED"
+            outside = dim and self.basemap is not None and self.ownership(plane) == radarmodel.OUTSIDE
             if dim:
-                colour.setAlpha(150)
-            if self.display.get("show_trails", True) and plane.movement_domain == "AIR":
+                colour.setAlpha(120 if outside else 150)
+            if self.display.get("show_trails", True) and plane.movement_domain == "AIR" and \
+                    not (outside and self.band == "regional"):
                 painter.setPen(Qt.PenStyle.NoPen)
                 trail = QColor(colour)
                 for age, (hx, hy) in enumerate(plane.history[-8:]):
@@ -815,6 +954,8 @@ class RadarView(QWidget):
                 painter.drawEllipse(point, 15, 15)
             # data block with collision-avoiding placement
             lines = self._label_lines(plane)
+            if not lines:
+                continue                      # symbol only (regional overview)
             width = max(metrics.horizontalAdvance(line) for line in lines) + 4
             height = line_height * len(lines)
             rect = None
@@ -856,12 +997,68 @@ class RadarView(QWidget):
         x, y = positions[anchor]
         return QRectF(x, y, width, height)
 
+    def airspace_panel_lines(self) -> list[str]:
+        """Top-right panel: which FIR is in view, which area the player controls, the scale band. Every line
+        says where its information comes from or that it is a gameplay construction."""
+        sim, scene = self.simulation, self.basemap.scene if self.basemap else None
+        if scene is None:
+            return []
+        lines = []
+        fir = next((f for f in scene.firs if f.controlling), None)
+        if fir is not None:
+            lines.append(f"{fir.label.upper()}  boundary: VAT-Spy (approx.)")
+        elif scene.controlling_fir:
+            lines.append(f"{scene.controlling_fir}: FIR boundary unavailable")
+        else:
+            lines.append("FIR not confirmed for this airport")
+        neighbours = [f.id for f in scene.firs if not f.controlling]
+        if neighbours:
+            lines.append("Adjacent: " + " ".join(neighbours))
+        radius = getattr(sim.world, "enroute_radius_nm", 0)
+        area = {"tower": "aerodrome (runways and taxiways)", "approach": "terminal area 40 NM (gameplay)",
+                "enroute": f"control area {radius:.0f} NM (gameplay, not FIR)"}
+        lines.append(f"You control: {sim.station_name} · {area.get(sim.position, '')}")
+        lines.append(f"Scale: {self.band.upper()}  ·  zoom {self.ladder[0]}-{self.ladder[-1]} NM")
+        return lines
+
+    def _draw_airspace_panel(self, painter: QPainter) -> None:
+        lines = self.airspace_panel_lines()
+        if not lines:
+            return
+        painter.setFont(self._font(7.5))
+        metrics = QFontMetricsF(painter.font())
+        width = min(self.width() * 0.5, max(metrics.horizontalAdvance(line) for line in lines) + 16)
+        height = metrics.height() * len(lines) + 10
+        rect = QRectF(self.width() - width - 44, 10, width, height)
+        background = QColor(self.colours["bg"])
+        background.setAlpha(200)
+        painter.setBrush(background)
+        painter.setPen(self._pen("ring_major", 1))
+        painter.drawRoundedRect(rect, 4, 4)
+        for row, line in enumerate(lines):
+            painter.setPen(self._pen("fir_text" if row == 0 else "grid_text"))
+            painter.drawText(QPointF(rect.left() + 8, rect.top() + 5 + metrics.ascent() + row * metrics.height()),
+                             metrics.elidedText(line, Qt.TextElideMode.ElideRight, int(width - 16)))
+        # Track ownership key: shape and tag, not colour alone.
+        key = OWNERSHIP_KEY
+        painter.setPen(self._pen("grid_text"))
+        painter.drawText(QPointF(self.width() - metrics.horizontalAdvance(key) - 14, self.height() - 30), key)
+        attribution = "Map: Natural Earth · FIR: VAT-Spy, CC BY-SA 4.0 (community data, approximate)"
+        painter.drawText(QPointF(14, self.height() - (44 if self.airport_layer is not None else 30)), attribution)
+        scene = self.basemap.scene
+        notice = scene.fir_note if scene.fir_note and not any(f.controlling for f in scene.firs) else ""
+        if notice and self.airport_layer is None:
+            painter.setPen(self._pen("inferred"))
+            painter.drawText(QPointF(14, self.height() - 44),
+                             metrics.elidedText(notice, Qt.TextElideMode.ElideRight, int(self.width() * 0.6)))
+
     def _draw_overlays(self, painter: QPainter) -> None:
         c = self.colours
         if self.airport_layer is not None:
             self._draw_surface_notices(painter)
         else:
             self._draw_data_notices(painter)
+        self._draw_airspace_panel(painter)
         painter.setFont(self._font(9, bold=True))
         painter.setPen(self._pen("grid_text"))
         painter.drawText(14, self.height() - 14, self.zoom_text())

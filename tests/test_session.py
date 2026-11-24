@@ -377,7 +377,13 @@ class PositionScopeTests(unittest.TestCase):
         self.assertIn("handoff", sim.commands_for(plane))
         self.assertTrue(run_until(sim, lambda: plane.control == "RELEASED", 3000))
         self.assertEqual((sim.stats["handoffs"], sim.stats["wrong_exit"], sim.stats["missed_handoff"]), (1, 0, 0))
-        self.assertTrue(run_until(sim, lambda: sim.get(plane.callsign) is None, 600))
+        # Past its old removal point it stays on the display for awareness only, then leaves at the coverage.
+        self.assertTrue(run_until(sim, lambda: sim.display_only(plane), 600))
+        self.assertNotIn(plane, sim.separation_traffic())
+        with self.assertRaisesRegex(ValueError, "transferred"):
+            sim.issue_altitude(plane.callsign, 20000)
+        self.assertTrue(run_until(sim, lambda: sim.get(plane.callsign) is None, 4000))
+        self.assertGreater(sim._distance(plane), sim.radar_coverage_nm - 5)
 
     def test_enroute_arrival_requests_descent_and_must_be_low_at_the_terminal_boundary(self):
         sim = quiet(session(position="enroute"))

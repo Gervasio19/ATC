@@ -61,6 +61,8 @@ class AlignmentTests(unittest.TestCase):
                 view(radar, (extent.center().x(), extent.center().y()), 3)
                 image = frame(radar)
                 runway_colour = QColor(radar.colours["runway"])
+                outline = QColor(radar.colours["boundary"])          # runways in use are outlined (paint_active)
+                in_use = {session.surface.runway_of_end(end).id for end in session.active_runways}
                 checked = 0
                 for runway in surface.runways.values():
                     a, b = (runway.ends[d] for d in runway.designators)
@@ -73,7 +75,8 @@ class AlignmentTests(unittest.TestCase):
                         # the 5 x 5 neighbourhood (the runway is wider than that at this zoom).
                         around = [image.pixelColor(int(point.x()) + dx, int(point.y()) + dy)
                                   for dx in range(-2, 3) for dy in range(-2, 3)]
-                        self.assertTrue(any(close(pixel, runway_colour, 12) for pixel in around),
+                        expected = [runway_colour] + ([outline] if runway.id in in_use else [])
+                        self.assertTrue(any(close(pixel, colour, 12) for pixel in around for colour in expected),
                                         f"{icao} {runway.id} at {f}: no runway colour near {point}")
                         checked += 1
                 self.assertGreater(checked, 0)

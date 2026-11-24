@@ -6,11 +6,15 @@ A Windows air traffic control game. Work **Tower**, **Approach/Departure** or **
 
 - **Main menu and session setup**: game mode (Arcade, Standard, Realistic), operational position, airport or sector, difficulty (Easy to Expert), traffic density (Low to Very High), weather, time of day, session length, seed, and optional advanced rule overrides. A summary panel shows the actual rules each choice produces.
 - **Three positions with different jobs**
-  - *Tower*: taxi, line-up, take-off and landing clearances on one runway, go-arounds, runway occupancy.
+  - *Tower*: taxi, line-up, take-off and landing clearances, go-arounds, runway occupancy.
+  - *Departure and arrival runways* are configured separately: automatic (wind, weather, traffic demand, more runways at higher density) or chosen by you per role, with runway closures. Crossing runways, parallels closer than 760 m and opposite flows are never used together. See [docs/RUNWAY_CONFIGURATION.md](docs/RUNWAY_CONFIGURATION.md).
   - *Approach/Departure*: accept arrivals, vector and sequence them onto the ILS, climb departures to their exit gate.
   - *En-route*: accept aircraft from adjacent sectors, resolve conflicts at cruise levels, descend arrivals to the terminal boundary, hand off before the area boundary.
 - **15 hubs**: Ho Chi Minh City, Hanoi, Singapore, Bangkok, Hong Kong, Tokyo Haneda, Delhi, Dubai, London Heathrow, Frankfurt, New York JFK, Atlanta, Sydney, Johannesburg, São Paulo Guarulhos.
 - **Radar**: three complete themes (Black, Ocean Blue, Green), de-cluttered data blocks, conflict and separation-loss display, pan, cursor-anchored zoom in whole-NM steps.
+  - *Geographic map*: land, coastline, country borders and reference airports (Natural Earth). FIR boundaries are drawn as approximate community data (VAT-Spy). The controlling FIR is named and stronger; neighbouring FIRs are labelled; gameplay areas are labelled as gameplay.
+  - *Zoom per position*: Tower 1–50 NM, Approach 3–200 NM, En-route out to a regional view around the FIR (up to 1500 NM). Map detail and labels thin out as the view widens.
+  - *Traffic you have handed off* stays visible as it flies into neighbouring airspace, marked `XFR`/`OUT` with hollow symbols; it cannot be instructed.
 - **Audio**: a distinct generated tone per event class, pilot transmissions spoken with the computer's text-to-speech voices, priority queueing, volume groups, per-alert switches. Spoken audio is synthetic speech, not recorded radio.
 - **Communications panel**: full transcript, "reply needed" highlighting and filter, click a callsign to select the aircraft.
 - **Help and tutorial**: in-game help pages and a skippable guided tutorial that can be repeated from the menu.
@@ -50,7 +54,7 @@ $env:QT_QPA_PLATFORM = "offscreen"
 python -m unittest discover -s tests      # or: python -m pytest -q
 ```
 
-130 tests cover simulation regression, aviation data validity, traffic generation across seeds and hubs, the three positions, save/load, audio queueing, and the user interface (menu navigation, setup, settings persistence, themes, zoom display, help and tutorial).
+The tests cover simulation regression, the FIR registry and boundaries, the radar map, zoom limits and traffic ownership, aviation data validity, traffic generation across seeds and hubs, the three positions, save/load, audio queueing, and the user interface (menu navigation, setup, settings persistence, themes, zoom display, help and tutorial).
 
 ## Build the Windows installer
 
@@ -77,15 +81,19 @@ The installer is per-user, lets the user choose the folder, adds a Start Menu sh
 | Fleets of 48 airlines | **Estimates** from general public knowledge, labelled `estimated_public_knowledge` |
 | Route networks | Mostly labelled estimates; 14 route records from operator sources |
 | Flight numbers, times, taxi layouts, fixes, sector shapes | Generated for the game |
+| Coastlines and country borders | Natural Earth v5.1.2 (public domain) |
+| FIR names | Registry: 14 hub FIRs cross-checked, neighbours unverified |
+| FIR boundaries | VAT-Spy community data, **CC BY-SA 4.0**, approximate, not official |
 
 See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Nothing here is suitable for real flight planning or air traffic control.
 
 ## Known limits
 
 - Tower plays on the real airport layout (OpenStreetMap, validated, unverified against official publications) at 14 of the 15 hubs. At VTBS, VHHH, KJFK and KATL it is restricted to the runways that passed validation (the others stay runways for crossings but are not used for take-off or landing); it is not offered at OMDB, where no runway passed. Approach uses the real runway geometry where it passed validation (all hubs except OMDB, which keeps a schematic runway with a warning). No ILS data is bundled, so approaches are straight-in approaches on the runway centreline and no glide path is shown.
-- Arrival gates, exit points, the 40 NM terminal ring and the circular en-route area are synthetic; FIR names are labels for the region, not real boundaries.
+- Arrival gates, exit points, the 40 NM terminal ring and the circular en-route area are synthetic. The en-route circle is not the FIR and may cross real FIR boundaries. FIR boundaries are approximate community data. They are unavailable for Tokyo (Fukuoka FIR) and Sydney (Melbourne FIR), and the São Paulo FIR is not confirmed. No real ATC sectors, TMAs, airways or waypoints are drawn.
+- Traffic only exists where the game simulates it: around the controlled area and aircraft handed off from it. Neighbouring FIRs do not have their own traffic.
 - No ground vehicles, no pushback (aircraft start taxiing from the stand), no SID/STAR procedures, no holding patterns. Ground separation is predictive: at least 60 m between aircraft reference points, and in addition at least 15 m between the two aircraft footprints (length × wingspan, oriented along the route), so the larger requirement applies; checked along each aircraft's predicted route every second; aircraft give way and wait, they are never rerouted automatically. Parallel taxiways closer than 60 m cannot be passed in opposite directions at the same time, and head-on meetings on one taxiway are left to ATC.
-- Tower has no local pattern traffic and uses one runway end at a time for arrivals and departures.
+- Tower has no local pattern traffic. Dependent-runway procedures (close parallels, crossing runways) and opposite-direction operations are not modelled, so such runways are never used together; airports with close parallels (VVTS, VVNB, SBGR) therefore operate one runway at a time.
 - The player's own transmissions are not spoken, and there is no voice recognition.
 - The legacy authored VVTS scenarios remain loadable from older save files but are no longer offered in the menu.
 

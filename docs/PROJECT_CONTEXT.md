@@ -1,5 +1,57 @@
 # Project Context
 
+## Current state (2026-11-25): independent departure and arrival runways
+
+- Departure and arrival runways are separate roles at Tower and Approach on the real layout
+  (`atc/runway_config.py`, `PositionSession`). Each role is automatic or manual. A runway end may serve
+  both (mixed), and `active_runways` is the union, arrivals first.
+- **Automatic mode:**
+  - wind direction per runway (the existing rule);
+  - wind and visibility guidelines;
+  - mutually independent runways only (no crossing runways, no parallels under 760 m, no opposite flows);
+  - capped by density, 2/2/3/4;
+  - split by demand with hysteresis;
+  - departures on the longest runways.
+- **Manual mode:**
+  - per-role selections persist; invalid ones are refused with reasons;
+  - closures and reopenings with fallback to automatic;
+  - changes wait while a runway that would leave use, turn round or lose a role is occupied or reserved by
+    a clearance; such a runway cannot be closed either.
+- **Eligibility** is unchanged (`usable_ends` from the capability model). Occupancy and separation stay
+  airport-wide, and committed aircraft keep their runway.
+- **UI:** the top-bar selector, plus a **Runways…** panel (DEP/ARR, automatic/manual, reasons, closures).
+  The radar tags DEP/ARR.
+- Save schema unchanged (14), with optional `runway_roles`. 30-minute measurement: 183 → 221 movements,
+  0 taxi and 0 runway infringements. FAOR seed 7 shows an unresolved taxiway deadlock, which also occurs
+  with a single runway at other seeds (pre-existing reservation limit). Report:
+  `docs/reports/2026-11-25-runway-roles.md`. Product Owner decisions are listed there in §10.
+
+## Current state (2026-11-24): radar map, FIR data, zoom, surrounding traffic
+
+- The radar has a geographic basemap for position sessions:
+  - land, coastline, lakes and country borders from Natural Earth (public domain)
+  - reference airports
+  - FIR boundaries: the controlling FIR is stronger and named, neighbours are labelled
+  The map uses the radar's own projection. Legacy scenario grids get no basemap. Modules: `atc/airspace.py`,
+  `atc/basemap.py`, `atc/radarmodel.py`, `atc/ui/basemap_layer.py`. Details: `docs/RADAR_AND_AIRSPACE.md`.
+- FIR data is two layers:
+  - an authored registry, `data/airspace/fir_registry.json`: 58 records, the 14 hub FIRs cross-checked, the
+    neighbours unverified
+  - VAT-Spy boundaries, `data/airspace/fir_boundaries.json.gz`: CC BY-SA 4.0, community data, approximate,
+    not official; 56 boundaries, with computed adjacency and validation
+  The audit confirmed every hub FIR name. KJFK and KATL are now New York ARTCC (KZNY) and Atlanta ARTCC
+  (KZTL). The RJJJ and YMMM boundaries are unavailable and stated on the scope. SBGR's FIR remains
+  unconfirmed. Gameplay areas are labelled as gameplay, never as FIR, TMA or sector. No real sectors,
+  UIRs, airways or waypoints exist.
+- Zoom limits are derived from the scope extent (`gameplay_profiles.json` `radar_view`): Tower 1–50 NM,
+  Approach 3–200 NM, En-route up to 400–1500 NM according to the FIR. Four scale bands control layers,
+  simplification and label detail.
+- Handed-off aircraft stay on the scope while outbound, out to `coverage_nm` (40 / 160 / 400 NM).
+  Past their old removal point they are `display_only`: excluded from conflicts and spawn spacing, and still
+  refusing all instructions. Ownership classes are shown by symbol and tag (`HO`, `XFR`, `OUT`). Traffic in
+  neighbouring FIRs is not generated (audited, extension proposed).
+- Save schema unchanged (14). Report: `docs/reports/2026-11-24-radar-airspace.md`.
+
 ## Current state (2026-11-22)
 
 - Tower coverage: 14 of 15 hubs on the real layout. The importer classification is unchanged; a per-mode capability model (`atc/surface/capabilities.py`) restricts Tower at VTBS, VHHH, KJFK and KATL to the runways that passed validation, because their only critical findings are runway-local reference disagreements and every taxi-network check passed. OMDB stays refused (no runway passed; the reference contradicts itself). The restricted-Tower policy and the OMDB exception await Product Owner approval. Report: `docs/reports/2026-11-20-tower-coverage-remediation.md`.

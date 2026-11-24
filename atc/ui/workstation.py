@@ -16,6 +16,7 @@ from atc.config import profiles
 from atc.persistence import save_session
 from atc.ui.comms import CommsLog
 from atc.ui.radar import RadarView
+from atc.ui.runway_panel import RunwayPanel
 from atc.ui.theme import theme
 from atc.ui.widgets import button, caption, card, column, label, line, restyle
 
@@ -147,6 +148,11 @@ class Workstation(QWidget):
         self.runway_select.setToolTip("Runway in use: automatic from the wind, or chosen by you")
         self.runway_select.activated.connect(self._runway_selected)
         row.addWidget(self.runway_select)
+        self.runway_panel_button = button("Runways…", self.show_runway_panel, name="tool",
+                                          tooltip="Departure and arrival runways, automatic or chosen by you; "
+                                                  "runway closures")
+        row.addWidget(self.runway_panel_button)
+        self.runway_panel: RunwayPanel | None = None
         row.addStretch(1)
         self.score_label = label("SCORE 0", "score")
         self.score_label.setToolTip("Points for aircraft handled minus penalties. Open Debrief for the breakdown.")
@@ -359,7 +365,7 @@ class Workstation(QWidget):
         self.radar.set_simulation(simulation)
         view = view or {}
         radar_range = view.get("radar_range_nm")
-        if isinstance(radar_range, (int, float)) and 1 <= radar_range <= 600:
+        if isinstance(radar_range, (int, float)) and 1 <= radar_range <= 2000:
             self.radar.set_range(radar_range)
         chosen = view.get("selected_callsign")
         self.speed_group.button(simulation.speed_multiplier).setChecked(True)
@@ -429,12 +435,29 @@ class Workstation(QWidget):
         self.runway_select.blockSignals(True)
         self.runway_select.clear()
         self.runway_select.setVisible(bool(choices))
+        self.runway_panel_button.setVisible(bool(choices))
         if choices:
             self.runway_select.addItem(f"RWY auto (wind: {sim.proposed_runway()})", None)
             for end in choices:
                 self.runway_select.addItem(f"RWY {end}", end)
             self.runway_select.setCurrentIndex(max(0, self.runway_select.findData(sim.runway_override)))
         self.runway_select.blockSignals(False)
+
+    def show_runway_panel(self) -> None:
+        if self.runway_panel is None or self.runway_panel.sim is not self.sim:
+            if self.runway_panel is not None:
+                self.runway_panel.close()
+            self.runway_panel = RunwayPanel(self.sim, self)
+            self.runway_panel.changed.connect(self._runway_panel_changed)
+        self.runway_panel.refresh()
+        self.runway_panel.show()
+        self.runway_panel.raise_()
+
+    def _runway_panel_changed(self, text: str) -> None:
+        self._status(text)
+        self._fill_runway_select()
+        self._taxi_target_key = None
+        self.radar.update()
 
     def _runway_selected(self, index: int) -> None:
         """Runway choice is not tied to a selected aircraft, so it does not go through _run."""
@@ -665,10 +688,21 @@ class Workstation(QWidget):
         if sim.position == "enroute" and sim.is_position_session:
             self.environment_label.setText(sim.hub["fir_label"])
         else:
-            runway = " / ".join(sim.active_runways)
             occupied = f" · occupied by {sim.runway_occupied_by}" if sim.runway_occupied_by else ""
-            pending = f" → {sim.pending_runways[0]} when vacated" if sim.pending_runways else ""
-            self.environment_label.setText(f"RWY {runway}{pending}{occupied} · wind {sim.weather['wind']} · {sim.weather['conditions']}")
+            if getattr(sim, "real_runways", False):
+                runway = sim.configuration_text()
+                pending = (f" → {sim.configuration_text(sim.pending_configuration)} when vacated"
+                           if sim.pending_configuration else "")
+                warn = " ⚠" if sim.runway_warnings else ""
+                self.environment_label.setText(f"{runway}{pending}{warn}{occupied} · wind {sim.weather['wind']} · "
+                                               f"{sim.weather['conditions']}")
+                self.environment_label.setToolTip(chr(10).join(sim.runway_warnings))
+                if self.runway_panel is not None and self.runway_panel.isVisible():
+                    self.runway_panel.refresh()
+            else:
+                runway = " / ".join(sim.active_runways)
+                pending = f" → {sim.pending_runways[0]} when vacated" if sim.pending_runways else ""
+                self.environment_label.setText(f"RWY {runway}{pending}{occupied} · wind {sim.weather['wind']} · {sim.weather['conditions']}")
             if self.runway_select.isVisible() and hasattr(sim, "proposed_runway"):
                 if self.runway_select.itemText(0) != f"RWY auto (wind: {sim.proposed_runway()})":
                     self._fill_runway_select()
@@ -839,10 +873,11 @@ class Workstation(QWidget):
         if "handoff" in commands:
             self.actions["handoff"].setText(f"Handoff to {plane.unit_to}" if plane.unit_to else "Handoff")
         if "approach" in commands and hasattr(sim, "approach_label"):
-            runway = sim.active_runways[0]
+            runway = sim.arrival_runway_for(plane) if hasattr(sim, "arrival_runway_for") else sim.active_runways[0]
             self.actions["approach"].setText(f"Cleared {sim.approach_label(runway)} approach {runway}")
         if "ils_auto" in commands and hasattr(sim, "ils_selection"):
-            runway = plane.approach_runway or sim.active_runways[0]
+            runway = plane.approach_runway or (sim.arrival_runway_for(plane) if hasattr(sim, "arrival_runway_for")
+                                               else sim.active_runways[0])
             self.actions["ils_auto"].setText(f"{sim.ils_selection(runway).label} auto-follow {runway}")
         if real_taxi:
             self.actions["taxi"].setText("Taxi (re-route)" if plane.phase == "TAXIING" else "Taxi")
@@ -873,7 +908,7 @@ class Workstation(QWidget):
         """Refill the taxi-target list when the aircraft, its phase or its route changes (not every tick)."""
         state = self.sim.ground.states.get(plane.callsign)
         key = (plane.callsign, plane.phase, id(state.route) if state else None, state.stand if state else "",
-               tuple(self.sim.active_runways))
+               tuple(self.sim.active_runways), tuple(getattr(self.sim, "departure_runways", ())))
         if key == self._taxi_target_key:
             return
         self._taxi_target_key = key

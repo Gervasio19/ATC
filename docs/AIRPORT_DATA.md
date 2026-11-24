@@ -247,6 +247,14 @@ Performance on this machine (8 cores): a single departure route takes 6–8 ms m
 RJTT and YSSY (p95 ≤ 38 ms, max 64 ms); one all-ends search from a stand takes about 110 ms at EDDF.
 The full coverage test runs in about one minute in parallel.
 
+## Runway roles
+
+Which runway ends may take departure or arrival roles follows from this data: only the `usable_ends`
+(runway geometry passed, take-off and landing permitted, end with departure and arrival access). Allocation,
+manual selection, dependent-runway rules (spacing below 760 m between centrelines, or intersecting) and
+closures are described in `docs/RUNWAY_CONFIGURATION.md`. The layout files and their classification are
+unchanged by runway roles.
+
 ## Saves
 
 Schema-14 Tower saves record the `layout_version` and store taxi routes as node and edge ids of that

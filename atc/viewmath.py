@@ -5,15 +5,23 @@ import math
 
 # Radar range steps in whole nautical miles. Every wheel notch moves exactly one step, so the
 # displayed value is always the true range and never needs rounding.
-RANGE_STEPS = (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 170, 200, 250, 300, 400, 500)
+RANGE_STEPS = (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 170, 200, 250, 300, 400, 500,
+               600, 800, 1000, 1200, 1500)
 
 
-def zoom_ladder(default_range_nm: float, minimum: int = 2) -> list[int]:
-    """Whole-NM ranges available around a position's default range (an eighth to three times).
+def zoom_ladder(default_range_nm: float, minimum: int = 2, maximum: int | None = None,
+                lowest: int | None = None) -> list[int]:
+    """Whole-NM ranges available around a position's default range.
 
+    Without `maximum` / `lowest` the ladder runs from an eighth to three times the default (the original
+    behaviour). Position sessions pass limits derived from their scope (atc.radarmodel.zoom_limits).
     `minimum` lowers the closest step (1 NM when a real airport layout is shown in Tower)."""
     default = max(minimum, int(round(default_range_nm)))
-    low, high = max(minimum, default // 8), default * 3
+    low = max(minimum, default // 8) if lowest is None else max(minimum, min(int(lowest), default))
+    if maximum is None:
+        high = default * 3
+    else:   # the widest ladder step not beyond the derived maximum, never below the default
+        high = max([default] + [step for step in RANGE_STEPS if step <= maximum])
     steps = set(RANGE_STEPS) | ({1} if minimum <= 1 else set())
     return sorted({step for step in steps if low <= step <= high} | {default})
 

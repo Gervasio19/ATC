@@ -35,12 +35,16 @@ a small window.</p>
 <ul>
 <li><b>Circle</b>: arrival. <b>Triangle</b>: departure. <b>Diamond</b>: overflight. <b>Square</b>: on the ground.</li>
 <li><b>Filled</b> symbols are yours. <b>Hollow</b> symbols are not on your frequency (offered to you, or already
-transferred).</li>
+transferred). A <b>hollow dotted</b> symbol is outside your airspace and shown only so you can see what is
+coming and going; it cannot be given instructions.</li>
 <li>The short line ahead of an aircraft shows where it will be in one minute. Dots behind it are its trail.</li>
 </ul>
 <h3>Data block</h3>
 <p>Line 1 is the callsign. <b>H</b> or <b>J</b> after it marks a heavy or super wake category. <b>HO</b> means a
-handoff is offered, <b>*</b> means the pilot is waiting for an answer, <b>EMG</b> is an emergency.</p>
+handoff is offered, <b>*</b> means the pilot is waiting for an answer, <b>EMG</b> is an emergency.
+<b>XFR</b> marks an aircraft you have transferred that is still in or near your area; <b>OUT</b> one that is
+beyond it. As you zoom out the blocks of traffic that is not yours get shorter, and in the widest view only
+your own aircraft keep a callsign.</p>
 <p>Line 2 is the level in hundreds of feet and the speed in tens of knots: <code>080↓050 23</code> means
 passing 8,000 ft descending to 5,000 ft at 230 knots.</p>
 <p>Line 3 is the aircraft type and where it is going: the exit gate, the origin, or <code>ILS</code> once it is
@@ -49,6 +53,19 @@ established on final.</p>
 <p>Colours depend on the radar theme (Settings), but the roles are constant: arrivals, departures and
 overflights each have their own colour; the selected aircraft is highlighted; amber is a predicted conflict;
 red is a loss of separation; violet is a handoff offer; magenta is an emergency.</p>
+<h3>Map</h3>
+<p>Behind the traffic: land and coastline, country borders (dotted) and reference airports (small squares),
+from Natural Earth. Flight Information Region boundaries are dash-dot lines: the FIR your airport lies in is
+drawn stronger and named; neighbouring FIRs are thinner and labelled with their identifier. FIR boundaries come
+from community flight-simulation data (VAT-Spy) and are approximate, not official charts. Where no reliable
+boundary exists (Tokyo, Sydney) or the FIR is not confirmed (São Paulo) the panel top-right says so instead of
+drawing one.</p>
+<p>The circles you control (the 40 NM terminal area, the en-route control area) are gameplay areas and are
+labelled as such; they are not real airspace and may cross FIR boundaries. Real ATC sector, TMA and airway
+data are not available and are not drawn.</p>
+<p>Each position has its own zoom range: Tower down to 1 NM, Approach out to 200 NM, En-route out to the
+region around the controlling FIR. Further out, map detail, fixes and labels are reduced so the picture stays
+readable.</p>
 """),
     ("Mouse and keyboard", """
 <h2>Mouse controls</h2>
@@ -98,8 +115,8 @@ the real airport layout (OpenStreetMap; runways, taxiways, holding points and st
 to see its taxi route: solid up to where it is cleared, dashed beyond, with a cross at its clearance limit.</p>
 <h3>Departures</h3>
 <ol>
-<li>A parked aircraft requests taxi. Pick the runway in <b>Taxi to</b> (the runway in use comes first) and
-press <b>Taxi</b>. The shortest valid route is computed for you.</li>
+<li>A parked aircraft requests taxi. Pick the runway in <b>Taxi to</b> (only departure runways in use are
+offered; the one assigned to the aircraft comes first) and press <b>Taxi</b>. The shortest valid route is computed for you.</li>
 <li>If the route crosses another runway the aircraft stops at that runway's holding point and asks to cross.
 Give <b>Cross runway</b> when that runway is free.</li>
 <li>At its runway's holding point it stops before the bar and reports ready. Give <b>Line up and wait</b>
@@ -130,7 +147,9 @@ are outlined in red.</li>
 <li>An arrival with no landing clearance, or facing an occupied or reserved runway, goes around at about half
 a mile. That costs points.</li>
 <li>You cannot line up, depart or cross an aircraft when an arrival is within 2.5 NM of that runway.</li>
-<li>Wind decides the runway in use. At higher difficulty the wind can shift and the runway changes.</li>
+<li>Departures and arrivals have their own runways (DEP and ARR, tagged beside each runway on the scope). One
+runway can serve both. Wind decides the direction; at higher difficulty the wind can shift and the runways
+change. Aircraft already on final or lined up keep their runway.</li>
 </ul>
 <p>Tower is available only where the airport layout passed validation; it is labelled approximate. Stand
 sizes are estimated from stand spacing. Sessions restored from older save files keep their schematic
@@ -150,9 +169,18 @@ layout.</p>
 </ol>
 <h3>Runways and approach data</h3>
 <ul>
-<li>Runways are drawn where they really are, from the airport layout. The runway in use follows the wind
-(<b>RWY auto</b> in the top bar); choose another runway there to override it. Approach clearances are
-for the runway in use. The change waits while that runway is occupied.</li>
+<li>Runways are drawn where they really are, from the airport layout. <b>RWY auto</b> in the top bar lets
+the simulation choose; picking one runway there puts departures and arrivals on it. <b>Runways…</b> opens the
+runway configuration: departure and arrival runways chosen separately, each automatic or yours, with the
+reason any runway cannot be chosen, and runway closures. Automatic mode follows the wind, the weather and
+the demand, and uses more runways at higher traffic density.</li>
+<li>Runways that cross, or parallel runways closer than 760 m, are never used at the same time (dependent
+runway procedures are not modelled), nor are runways pointing in opposite directions. A runway is used in
+one direction at a time.</li>
+<li>Approach clearances are for arrival runways in use. A change waits while a runway that would leave use or lose a role is occupied or has an aircraft cleared
+onto it; such a runway cannot be closed until then.
+Closing a runway sends its arrivals around (Tower) or re-clears them to another arrival runway
+(Approach).</li>
 <li>Runways whose geometry failed validation are dotted and cannot be selected. Where no runway passed
 (OMDB) the scope keeps the old schematic runway and says its position is unverified.</li>
 <li><b>REAL ILS</b> comes only from sourced navigation data, with its frequency, course and glide slope.
@@ -201,7 +229,9 @@ FL170), where they go to Approach.</li>
 and make sure each one is handed off before it leaves the area. In Realistic mode every handoff is manual.</p>
 <p>Eastbound aircraft cruise at odd levels and westbound at even levels, so crossing traffic at the same
 level is where conflicts come from.</p>
-<p>The area is a simplified circle named after the real region it sits in; it is not the actual FIR boundary.</p>
+<p>The area is a simplified circle named after the real region it sits in; it is not the actual FIR boundary.
+The real FIR boundary and its neighbours are drawn on the map (see Reading the radar). Zoom out to see traffic
+you have handed off continuing into the neighbouring airspace.</p>
 """),
     ("Conflicts and separation", """
 <h2>Conflict detection and separation</h2>

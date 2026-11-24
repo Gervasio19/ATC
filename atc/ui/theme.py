@@ -18,6 +18,8 @@ THEMES = {
             "handoff": "#b9a3ff", "request": "#ffe08a", "banner_bg": "#1a0f10", "vector": "#ffffff",
             "apron": "#121c22", "terminal": "#26343c", "taxiway": "#3a4d56", "hold": "#ffd166", "stand": "#8fb7c6",
             "inferred": "#ff9f43",
+            "land": "#0a1217", "coast": "#1d2c34", "border": "#2b3b44", "fir": "#a08f55", "fir_neighbour": "#6b6244",
+            "fir_text": "#b3a473", "airport_ref": "#55707b",
         },
         "chrome": {
             "window": "#0a0f13", "panel": "#111a20", "panel_alt": "#16222a", "border": "#25343d",
@@ -37,6 +39,8 @@ THEMES = {
             "handoff": "#cdbcff", "request": "#fff0a8", "banner_bg": "#2a1320", "vector": "#ffffff",
             "apron": "#0d2740", "terminal": "#1d3d5c", "taxiway": "#2f5f88", "hold": "#ffe27a", "stand": "#9cc7ea",
             "inferred": "#ffab5e",
+            "land": "#0a2238", "coast": "#1d4565", "border": "#2c5577", "fir": "#c2a865", "fir_neighbour": "#7d6f4b",
+            "fir_text": "#d1bb85", "airport_ref": "#6295c0",
         },
         "chrome": {
             "window": "#071726", "panel": "#0c2238", "panel_alt": "#113050", "border": "#1d4468",
@@ -56,6 +60,8 @@ THEMES = {
             "handoff": "#f1ffd0", "request": "#fff3a0", "banner_bg": "#1f0d08", "vector": "#7fe8ff",
             "apron": "#06200d", "terminal": "#0f3519", "taxiway": "#1f6130", "hold": "#ffd24a", "stand": "#7fd18f",
             "inferred": "#ffad29",
+            "land": "#04120a", "coast": "#0f3519", "border": "#17461f", "fir": "#b0ac4f", "fir_neighbour": "#6a6830",
+            "fir_text": "#c4c06a", "airport_ref": "#3a8a4b",
         },
         "chrome": {
             "window": "#040c06", "panel": "#08160c", "panel_alt": "#0d2213", "border": "#17401f",

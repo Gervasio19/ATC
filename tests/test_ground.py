@@ -265,7 +265,12 @@ class ReroutingTests(unittest.TestCase):
         sim.issue_taxi(plane.callsign)
         sim.tick(60)
         before = (plane.x, plane.y)
-        other = next(option for option in sim.taxi_options(plane) if option != f"RWY:{sim.active_runways[0]}")
+        # Taxi clearances go to departure runways in use (2026-11-25): ATC changes the departure runway
+        # first, then re-routes the taxiing aircraft to it.
+        new_end = next(end for end in sim.usable_ends if end != plane.surface_runway)
+        sim.set_runway_configuration([new_end], None)
+        other = f"RWY:{new_end}"
+        self.assertIn(other, sim.taxi_options(plane))
         text = sim.issue_taxi(plane.callsign, other)
         self.assertIn(f"runway {other[4:]}", text)
         state = sim.ground.states[plane.callsign]
@@ -283,7 +288,9 @@ class ReroutingTests(unittest.TestCase):
         plane = sim.spawn("departure")
         self.assertTrue(depart_to_holding_point(sim, plane))
         route = sim.ground.states[plane.callsign].route
-        other = next(option for option in sim.taxi_options(plane) if option != f"RWY:{plane.surface_runway}")
+        new_end = next(end for end in sim.usable_ends if end != plane.surface_runway)
+        sim.set_runway_configuration([new_end], None)               # departures now use another runway
+        other = f"RWY:{new_end}"
         self.assertEqual(len(sim.ground.reroute_start(plane.callsign, allow_turnaround=True)), 1)   # forward only
         with self.assertRaisesRegex(ValueError, "turning round is not permitted.*width data.*another instruction"):
             sim.issue_taxi(plane.callsign, other)                # would need the turn-round from the holding point
@@ -655,6 +662,7 @@ class AirportCoverageTests(unittest.TestCase):
         operational = {s.id for s in sim.surface.operational_stands()}
         self.assertIn(stand, operational)
         if sim.router.to_departure(stand, "03R") is None:          # known data limitation (OSM_CORRECTIONS.md)
+            sim.set_runway_configuration(["03R"], None)              # taxi only to a departure runway in use
             with self.assertRaisesRegex(ValueError, "No valid taxi route"):
                 sim.issue_taxi(plane.callsign, "RWY:03R")
             self.assertEqual(plane.phase, "PARKED")
@@ -758,6 +766,12 @@ class LegacyCompatibilityTests(unittest.TestCase):
                 snapshot = json.loads(json.dumps(sim.snapshot(), sort_keys=True))
                 self.assertEqual(snapshot["session"].pop("airport_layout"), {"mode": "schematic"})
                 expected = json.loads((LEGACY / f"schema13_{name}.after300.json").read_text(encoding="utf-8"))
+                # Since 2026-11-24 aircraft handed off by the player stay on the display past the point where
+                # they used to be removed (display-only: no conflicts, spawning, scoring or commands). They are
+                # the only permitted difference; everything else must replay exactly.
+                lingering = {plane.callsign for plane in sim.aircraft if sim.display_only(plane)}
+                self.assertFalse(lingering & {row["callsign"] for row in expected["aircraft"]})
+                snapshot["aircraft"] = [row for row in snapshot["aircraft"] if row["callsign"] not in lingering]
                 self.assertEqual(snapshot, expected)
 
     def test_schema_13_is_not_silently_converted_to_the_real_layout(self):

@@ -201,14 +201,20 @@ class TrafficModel:
     def options(self, kind: str) -> list[RouteOption]:
         return {"arrival": self.arrivals, "departure": self.departures, "overflight": self.overflights}[kind]
 
-    def choose(self, rng: random.Random, kind: str) -> tuple[RouteOption, dict] | None:
+    def choose(self, rng: random.Random, kind: str, fits=None) -> tuple[RouteOption, dict] | None:
+        """One flight of `kind`. `fits(variant, option)`, when given, keeps only aircraft that can use a runway
+        currently in use for that operation; with nothing excluded the draws are exactly as without it."""
         options = self.options(kind)
+        if fits is not None:
+            options = [option for option in options if any(fits(item["variant"], option) for item in self.fleet(option))]
         if not options:
             return None
         weights = [option.weight * (self.rules["cargo_factor"] if option.cargo else self.rules["passenger_factor"])
                    for option in options]
         option = rng.choices(options, weights=weights, k=1)[0]
         fleet = self.fleet(option)
+        if fits is not None:
+            fleet = [item for item in fleet if fits(item["variant"], option)]
         # Airlines with both passenger aircraft and freighters fly more of the freighters at night.
         fleet_weights = [item["weight"] * (self.rules["cargo_factor"] if item["variant"]["category"] == "cargo"
                                            and not option.cargo else 1.0) for item in fleet]
