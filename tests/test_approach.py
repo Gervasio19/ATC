@@ -130,11 +130,12 @@ class SelectionTests(unittest.TestCase):
     def test_override_waits_while_the_runway_in_use_is_occupied(self):
         sim = PositionSession(SessionConfig(position="tower", airport="VVTS", seed=5))
         active = sim.active_runways[0]
+        before = list(sim.active_runways)
         other = sim.opposite_end(active)
         sim.ground.occupy(sim.runway_id(active), "XXX")
         sim._sync_occupancy()
         sim.set_runway(other)
-        self.assertEqual((sim.active_runways, sim.pending_runways), ([active], [other]))
+        self.assertEqual((sim.active_runways, sim.pending_runways), (before, [other]))
         sim.ground.release(sim.runway_id(active), "XXX")
         sim._apply_pending_runways()
         self.assertEqual(sim.active_runways, [other])

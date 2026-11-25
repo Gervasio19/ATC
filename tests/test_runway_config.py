@@ -100,13 +100,26 @@ class AllocationTests(unittest.TestCase):
         self.assertNotEqual(before, after)
 
     def test_dependent_and_intersecting_runways_are_never_used_together(self):
+        # Close parallels (2026-11-25 revision): used together only segregated, never the same role on both.
         close = airport(2, spacing_m=300.0)
-        self.assertEqual(len(propose(close).configuration.ends), 1)
+        config = propose(close).configuration
+        self.assertEqual(len(config.ends), 2)
+        self.assertEqual((len(config.departure), len(config.arrival)), (1, 1))
+        self.assertTrue(set(config.departure).isdisjoint(config.arrival))
         crossing = end_pair("A", "09", "27", 90.0, 0.0) + end_pair("B", "18", "36", 180.0, 0.0)
         self.assertEqual(len(propose(crossing, wind_from=225.0).configuration.ends), 1)
-        refused = rc.validate(close, ["270"], ["271"], wind_from=270.0, wind_kt=5, visibility_km=10, closed={})
+        refused = rc.validate(close, ["270", "271"], ["271"], wind_from=270.0, wind_kt=5, visibility_km=10, closed={})
         self.assertIsNone(refused.configuration)
         self.assertIn("300 m apart", refused.errors[0])
+        self.assertIn("segregated", refused.errors[0])
+        # Too close for segregated use, and converging runways: dependent, never together.
+        too_close = airport(2, spacing_m=150.0)
+        self.assertEqual(len(propose(too_close).configuration.ends), 1)
+        self.assertIsNone(rc.validate(too_close, ["270"], ["271"], wind_from=270.0, wind_kt=5, visibility_km=10,
+                                      closed={}).configuration)
+        converging = end_pair("A", "09", "27", 90.0, 0.0) + end_pair("B", "10", "28", 103.0, 400.0)
+        self.assertEqual(rc.relation(converging[0], converging[2], rc.DEFAULT_SETTINGS), rc.DEPENDENT)
+        self.assertEqual(len(propose(converging, wind_from=270.0).configuration.ends), 1)
 
     def test_one_direction_per_runway_and_no_opposite_flows(self):
         ends = airport(2)
@@ -183,7 +196,9 @@ class SessionConfigurationTests(unittest.TestCase):
     def test_invalid_manual_selections_are_refused_and_change_nothing(self):
         sim = quiet(tower("VVTS"))
         before = (sim.runway_configuration(), dict(sim.runway_manual))
-        cases = [(["25R"], ["25L"], "367 m apart"),                       # close parallels (dependent)
+        cases = [(["25R", "25L"], ["25L"], "367 m apart"),                # close parallels, DEP on both
+                 (["25L"], ["25L", "25R"], "segregated"),                 # close parallels, ARR on both
+                 (["25L"], ["07R"], "both directions"),                   # reciprocal ends of one runway
                  (["07L"], ["25L"], "opposite directions"),
                  (["07L", "25R"], ["25R"], "both directions"),
                  ([], None, "at least one runway"),
@@ -349,11 +364,15 @@ class SafetyTests(unittest.TestCase):
             for preset in ("fair_a", "fair_b", "rain", "fog"):
                 sim.set_weather(preset)
                 ends = [infos[end] for end in sim.active_runways]
+                config = sim.runway_configuration()
                 with self.subTest(icao=icao, preset=preset):
                     self.assertEqual(len({info.runway for info in ends}), len(ends))
                     for first, second in itertools.combinations(ends, 2):
                         self.assertFalse(rc.dependent(first, second, settings), (first.end, second.end))
                         self.assertFalse(rc.opposed(first, second, settings), (first.end, second.end))
+                        if rc.close_parallel(first, second, settings):          # segregated only
+                            self.assertFalse(set(config.roles_of(first.end)) & set(config.roles_of(second.end)),
+                                             (first.end, second.end))
 
     def test_departures_only_use_departure_runways(self):
         sim = quiet(tower("EGLL", seed=6))

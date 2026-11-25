@@ -247,13 +247,14 @@ class PositionScopeTests(unittest.TestCase):
         self.assertIn("ready for departure", sim.communication_log[-1]["text"])
         sim.line_up(plane.callsign)
         # Occupancy starts when the aircraft physically passes the holding bar, not with the clearance.
-        self.assertIsNone(sim.runway_occupied_by)
-        self.assertTrue(run_until(sim, lambda: sim.runway_occupied_by == plane.callsign, 60))
+        runway = sim.runway_id(plane.surface_runway)
+        self.assertIsNone(sim.ground.occupant(runway))
+        self.assertTrue(run_until(sim, lambda: sim.ground.occupant(runway) == plane.callsign, 60))
         self.assertTrue(run_until(sim, lambda: plane.phase == "LINED UP", 120))
         sim.clear_takeoff(plane.callsign)
         self.assertTrue(run_until(sim, lambda: plane.movement_domain == "AIR"))
         self.assertTrue(run_until(sim, lambda: plane.control == "RELEASED"))
-        self.assertIsNone(sim.runway_occupied_by)
+        self.assertIsNone(sim.ground.occupant(runway))
         self.assertEqual((sim.stats["departures"], sim.stats["handled"]), (1, 1))
         self.assertGreater(sim.score, 0)
         self.assertTrue(run_until(sim, lambda: sim.get(plane.callsign) is None))
@@ -272,7 +273,12 @@ class PositionScopeTests(unittest.TestCase):
         self.assertIsNone(sim.runway_occupied_by)
         self.assertEqual((sim.stats["landings"], plane.request), (1, "TAXI_IN"))
         sim.issue_taxi(plane.callsign)
-        self.assertTrue(run_until(sim, lambda: plane.phase == "AT GATE"))
+
+        def at_gate():
+            if plane.request == "CROSS":
+                sim.clear_crossing(plane.callsign)
+            return plane.phase == "AT GATE"
+        self.assertTrue(run_until(sim, at_gate))
         self.assertTrue(run_until(sim, lambda: sim.get(plane.callsign) is None))
 
     def test_tower_arrival_without_clearance_goes_around_and_costs_points(self):
@@ -285,11 +291,12 @@ class PositionScopeTests(unittest.TestCase):
 
     def test_tower_protects_the_runway(self):
         sim = quiet(session(position="tower"))
+        sim.set_runway("25L")                                   # departures and arrivals on the same runway
         departure = sim.spawn("departure")
         sim.issue_taxi(departure.callsign)
         run_until(sim, lambda: departure.phase == "HOLD SHORT")
         arrival = sim.spawn("arrival")
-        run_until(sim, lambda: sim.world.final_geometry(arrival.approach_runway, arrival.x, arrival.y)[0] < 2.0)
+        run_until(sim, lambda: sim.final_geometry(arrival.approach_runway, arrival.x, arrival.y)[0] < 2.0)
         with self.assertRaisesRegex(ValueError, "short final"):
             sim.clear_takeoff(departure.callsign)
         sim.clear_landing(arrival.callsign)
@@ -312,7 +319,7 @@ class PositionScopeTests(unittest.TestCase):
         self.assertEqual(sim.communication_log[-1]["category"], "initial_contact")
         runway = sim.active_runways[0]
         course = sim.runway_headings[runway]
-        plane.x, plane.y = sim.world.final_point(runway, 13.0, 0.6)
+        plane.x, plane.y = sim.final_point(runway, 13.0, 0.6)
         plane.heading = plane.assigned_heading = (course - 20) % 360
         plane.altitude = plane.assigned_altitude = 3000
         plane.navigation_mode, plane.speed, plane.assigned_speed = "VECTOR", 200, 200
@@ -322,7 +329,7 @@ class PositionScopeTests(unittest.TestCase):
         self.assertTrue(run_until(sim, lambda: plane.control == "RELEASED", 400))
         self.assertEqual(plane.unit_to, sim.hub["tower_name"])
         self.assertEqual(sim.stats["handoffs"], 1)
-        _, offset = sim.world.final_geometry(runway, plane.x, plane.y)
+        _, offset = sim.final_geometry(runway, plane.x, plane.y)
         self.assertLess(abs(offset), 0.3)
         self.assertTrue(run_until(sim, lambda: sim.get(plane.callsign) is None, 400))
 
@@ -466,7 +473,7 @@ class PositionScopeTests(unittest.TestCase):
         sim.weather_shift_at = sim.elapsed_seconds + 3
         sim.tick(5)
         self.assertNotEqual(sim.active_runways[0], before)
-        self.assertEqual(sim.active_runways[0], sim.world.opposite(before))
+        self.assertEqual(sim.active_runways[0], sim.opposite_end(before))
 
     def test_session_ends_at_its_time_limit_and_reports_a_summary(self):
         sim = session(duration_min=15, mode="arcade")

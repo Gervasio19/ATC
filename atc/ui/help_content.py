@@ -174,8 +174,12 @@ the simulation choose; picking one runway there puts departures and arrivals on 
 runway configuration: departure and arrival runways chosen separately, each automatic or yours, with the
 reason any runway cannot be chosen, and runway closures. Automatic mode follows the wind, the weather and
 the demand, and uses more runways at higher traffic density.</li>
-<li>Runways that cross, or parallel runways closer than 760 m, are never used at the same time (dependent
-runway procedures are not modelled), nor are runways pointing in opposite directions. A runway is used in
+<li>Untick <b>Automatic</b> for a role to choose its runways yourself, then press <b>Apply</b>; until then
+nothing changes, and <b>Revert</b> discards the choice. Each role switches back to automatic on its own.</li>
+<li>Close parallel runways (parallel, 210–760 m apart, such as 25L and 25R at Tan Son Nhat) can be used
+together only segregated: one for departures, the other for arrivals. A take-off from one waits while an
+arrival to the other is within 2.5 NM on final. Runways that cross or converge, or parallels closer than
+210 m, are never used at the same time, nor are runways pointing in opposite directions. A runway is used in
 one direction at a time.</li>
 <li>Approach clearances are for arrival runways in use. A change waits while a runway that would leave use or lose a role is occupied or has an aircraft cleared
 onto it; such a runway cannot be closed until then.

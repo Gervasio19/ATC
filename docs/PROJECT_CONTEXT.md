@@ -1,5 +1,30 @@
 # Project Context
 
+## Current state (2026-11-25, later): runway allocation audit, close parallels, panel fixes
+
+- All 14 playable airports were audited (OMDB is not playable at Tower).
+  - Runway identification (reciprocal ends, L/C/R sides) was correct everywhere.
+  - Runway pairs are now classified by geometry (`runway_config.relation`): independent (760 m or more),
+    close parallel (parallel within 5°, 210 to 760 m) or dependent (crossing, converging, or under 210 m).
+  - Close parallels are used together **segregated only**: one runway for departures, the other for
+    arrivals. Examples: VVTS DEP 25L · ARR 25R, also VVNB, SBGR, VIDP 11L/11R, KATL 08L/08R and EDDF
+    07C/07R.
+  - Take-off from a close parallel waits while an arrival to the other runway is within 2.5 NM on final.
+  - In automatic mode, a lone independent runway is paired with its close parallel (VVTS, VVNB, SBGR).
+  - Crossing, converging, opposite-flow and reciprocal combinations are still refused.
+- **Runways panel.** The once-a-second refresh no longer overwrites unapplied choices, so Automatic can be
+  switched off per role. Apply and Revert are explicit, and each role shows a per-role reason computed with
+  the Apply validation. The top-bar selector shows "DEP … manual · ARR … auto" instead of claiming "auto".
+- **Benchmark fix (D3).** A departure is no longer spawned at a stand inside the separation envelope of an
+  aircraft moving on the surface. This was found at SBGR by the benchmark and is pre-existing.
+- **Results.**
+  - Save schema unchanged (14).
+  - Tests: 444 passed, 1,911 subtests.
+  - 30-minute benchmark: 221 → 230 movements, 0 taxi and 0 runway infringements at every airport. The FAOR
+    deadlock is unchanged (pre-existing).
+  - Report: `docs/reports/2026-11-25-runway-allocation-audit.md`. This revises Product Owner decision 2 of
+    the runway-roles increment, at the Product Owner's request.
+
 ## Current state (2026-11-25): independent departure and arrival runways
 
 - Departure and arrival runways are separate roles at Tower and Approach on the real layout

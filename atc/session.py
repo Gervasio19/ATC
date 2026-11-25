@@ -495,16 +495,18 @@ class PositionSession(Simulation):
     def runway_status(self) -> list[dict]:
         """One row per usable runway end for the configuration panel: roles, mode, why it cannot be chosen."""
         config = self._roles
-        auto = self.automatic_configuration()
         rows = []
         for info in self.runway_end_infos():
             reasons = {}
             for role in rc.ROLES:
                 problem = rc.end_problems(info, role, self.closed_runways)
-                if not problem:
-                    problem = auto.unavailable.get(info.end, "")
-                    if problem and info.end in config.ends:
-                        problem = ""
+                if not problem and info.end not in config.role(role):
+                    # Why adding this end to the role in use would be refused (the same rules as a manual
+                    # selection), so the reason matches what Apply would say.
+                    roles = {r: list(config.role(r)) for r in rc.ROLES}
+                    roles[role].append(info.end)
+                    trial = self._validate_roles(roles[rc.DEPARTURE], roles[rc.ARRIVAL])
+                    problem = trial.errors[0] if trial.errors else ""
                 reasons[role] = problem
             rows.append({"end": info.end, "runway": info.runway, "departure": info.end in config.departure,
                          "arrival": info.end in config.arrival, "closed": info.runway in self.closed_runways,
@@ -2041,6 +2043,33 @@ class PositionSession(Simulation):
                 return self.router.arrival_heading(edge_id, stand.node)
         return None
 
+    def _stand_heading(self, stand_id: str, runway: str) -> float:
+        heading = self._parked_heading(stand_id)
+        return heading if heading is not None else (self.runway_headings[runway] + 270) % 360
+
+    def _stand_clear_of_traffic(self, stand_id: str, variant: dict, heading: float) -> bool:
+        """A new aircraft parked at `stand_id` would keep the ground separation minimum from every aircraft
+        that is moving on the surface (taxiing, stopped on a taxiway, on a runway). Parked aircraft and aircraft
+        still at their stand are not counted (the existing parked model). Without this check a departure could
+        appear inside the envelope of an aircraft that had just left the neighbouring stand."""
+        rules = self.ground.separation
+        node = self.surface.nodes[self.surface.stands[stand_id].node]
+        pose = self.ground._pose_straight(node.x, node.y, heading)
+        mine = rules.footprint(variant)
+        for other in self.aircraft:
+            if other.movement_domain != "SURFACE" or other.phase in ("PARKED", "AT GATE"):
+                continue
+            state = self.ground.states.get(other.callsign)
+            if self.ground._at_stand(other, state):
+                continue
+            theirs = self._footprint(other)
+            reach = rules.reach_nm(mine, theirs)
+            if abs(other.x - node.x) > reach or abs(other.y - node.y) > reach:
+                continue
+            if rules.margin_m(pose, mine, self.ground.pose_of(other), theirs) < 0:
+                return False
+        return True
+
     def _spawn_tower_departure_real(self, rng, option, variant, prefill) -> Aircraft | None:
         """Departure parked at a free stand compatible with its wingspan, with a taxi route to the runway."""
         compatible, _ = self.ground.stand_options(float(variant.get("wingspan_m", 80.0)))
@@ -2053,14 +2082,13 @@ class PositionSession(Simulation):
                          and o.surface_runway == end) for end in runways}
         runways.sort(key=lambda end: (load[end], self.departure_runways.index(end)))
         found = next(((stand, end) for stand in order[:8] for end in runways
-                      if self.router.to_departure(stand, end) is not None), None)
+                      if self.router.to_departure(stand, end) is not None
+                      and self._stand_clear_of_traffic(stand, variant, self._stand_heading(stand, end))), None)
         if found is None:
             return None
         stand_id, runway = found
         node = self.surface.nodes[self.surface.stands[stand_id].node]
-        heading = self._parked_heading(stand_id)
-        if heading is None:
-            heading = (self.runway_headings[runway] + 270) % 360
+        heading = self._stand_heading(stand_id, runway)
         plane = self._aircraft(rng, option, variant, x=node.x, y=node.y, heading=heading, speed=0,
                                altitude=0, assigned_altitude=0, phase="PARKED", arrival=False, flow="DEP",
                                movement_domain="SURFACE", assigned_speed=0, request="TAXI",
@@ -2815,7 +2843,28 @@ class PositionSession(Simulation):
             traffic = self._on_short_final(runway, 2.5)
             if traffic is not None:
                 raise ValueError(f"Cannot {action}: {traffic.callsign} is on short final.")
+        if action == "clear for take-off" and self.real_runways:
+            # Dependent departures (close parallel runways, atc/runway_config.py): take-off waits while an
+            # arrival to a close parallel runway is on short final, so a go-around never meets a departure
+            # climbing out beside it.
+            hold = float(self._runway_settings()["close_parallel_departure_hold_nm"])
+            for end in self.close_parallel_ends(runway):
+                traffic = self._on_short_final(end, hold)
+                if traffic is not None:
+                    raise ValueError(f"Cannot {action}: {traffic.callsign} is on short final for the close parallel "
+                                     f"runway {traffic.approach_runway}; take-off after it has landed.")
         return runway
+
+    def close_parallel_ends(self, end: str) -> list[str]:
+        """Usable ends of the runways that are close parallels of `end`'s runway (segregated use only)."""
+        if not self.real_runways:
+            return []
+        infos = {info.end: info for info in self.runway_end_infos()}
+        mine = infos.get(end)
+        if mine is None:
+            return []
+        settings = self._runway_settings()
+        return [info.end for info in infos.values() if rc.close_parallel(mine, info, settings)]
 
     def line_up(self, callsign: str) -> str:
         plane = self._owned(callsign)

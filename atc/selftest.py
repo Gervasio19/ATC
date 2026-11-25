@@ -14,6 +14,39 @@ import time
 import traceback
 
 
+def _runway_panel_check(window, simulation, wait) -> dict:
+    """Runway configuration panel at VVTS Tower: Automatic switched off for departures survives the
+    workstation's periodic refresh, and DEP 25L / ARR 25R (close parallels, segregated) is applied through the
+    panel; then both roles return to automatic."""
+    result: dict = {"ok": False, "initial": simulation.configuration_text()}
+    workstation = window.workstation
+    workstation.show_runway_panel()
+    panel = workstation.runway_panel
+    panel.automatic["departure"].setChecked(False)
+    panel.automatic["arrival"].setChecked(False)
+    for _ in range(3):
+        workstation._tick()
+        wait(50)
+    result["automatic_off_kept"] = (not panel.automatic["departure"].isChecked()
+                                    and not panel.automatic["arrival"].isChecked())
+    for end, box in panel.boxes["departure"].items():
+        box.setChecked(end == "25L")
+    for end, box in panel.boxes["arrival"].items():
+        box.setChecked(end == "25R")
+    panel.apply()
+    result["applied"] = simulation.configuration_text()
+    result["modes"] = {role: simulation.runway_mode(role) for role in ("departure", "arrival")}
+    result["selector"] = workstation.runway_select.currentText()
+    simulation.set_runway(None)
+    workstation._fill_runway_select()
+    panel.close()
+    result["restored"] = simulation.configuration_text()
+    result["ok"] = bool(result["automatic_off_kept"]
+                        and (simulation.pending_configuration is not None or "DEP 25L" in result["applied"])
+                        and result["modes"] == {"departure": "manual", "arrival": "manual"})
+    return result
+
+
 def run(report_path: str) -> int:
     from PySide6.QtCore import QEventLoop, QTimer
     from PySide6.QtWidgets import QApplication
@@ -76,11 +109,14 @@ def run(report_path: str) -> int:
             sessions[position] = {"aircraft": len(simulation.aircraft), "clock": simulation.clock.strip(),
                                   "page": type(window.stack.currentWidget()).__name__,
                                   "log_entries": len(simulation.communication_log)}
+            if position == "tower":
+                report["runway_panel"] = _runway_panel_check(window, simulation, wait)
         report["sessions"] = sessions
         report["steps"].append("three positions started and ticked")
         window.workstation.end()
         window.close()
-        report["ok"] = bool(report["start_page"] == "MainMenuPage" and len(sessions) == 3)
+        report["ok"] = bool(report["start_page"] == "MainMenuPage" and len(sessions) == 3
+                            and report.get("runway_panel", {}).get("ok"))
     except Exception:  # noqa: BLE001 - the report must capture any failure
         report["error"] = traceback.format_exc()
     try:

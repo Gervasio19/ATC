@@ -183,7 +183,7 @@ class DepartureTests(unittest.TestCase):
         stand = sim.ground.states[plane.callsign].stand
         sim.issue_taxi(plane.callsign)
         route = sim.ground.states[plane.callsign].route
-        expected = sim.router.to_departure(stand, sim.active_runways[0])
+        expected = sim.router.to_departure(stand, sim.departure_runways[0])
         self.assertEqual((route.nodes, route.edges), (expected.nodes, expected.edges))
         self.assertEqual(check_route(sim.surface, route), [])
 
@@ -461,6 +461,7 @@ class ArrivalTests(unittest.TestCase):
 
     def test_landing_on_an_occupied_runway_is_prevented(self):
         sim = quiet(tower())
+        sim.set_runway("25L")                                   # departures and arrivals on the same runway
         departure = sim.spawn("departure")
         self.assertTrue(depart_to_holding_point(sim, departure))
         sim.line_up(departure.callsign)

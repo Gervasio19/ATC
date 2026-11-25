@@ -10,16 +10,23 @@ Rules (settings in gameplay_profiles.json `runway_configuration`):
 * A physical runway is used in one direction at a time, whatever its roles.
 * Runways used together must not point in opposite directions (heading difference over
   `max_flow_divergence_deg`): opposite-direction operations are not modelled.
-* Two runways are *dependent* when they intersect or lie closer than `min_independent_spacing_m` (centreline
-  segments); the simulation has no dependent-runway procedures (its occupancy and runway-path checks are per
-  runway), so dependent runways are never active together.
+* Two physical runways relate in one of three ways (`relation`), from their validated centreline geometry,
+  never from their designators:
+  - *independent*: no closer than `min_independent_spacing_m` (centreline segments);
+  - *close parallel*: parallel (within `max_parallel_divergence_deg`), not intersecting, at least
+    `min_close_parallel_spacing_m` but under `min_independent_spacing_m` apart. They may be used together
+    only *segregated*: one serves departures, the other arrivals, never the same role on both. Take-off from
+    one waits while an arrival to the other is on short final (the session's dependent-departure rule);
+  - *dependent*: intersecting (crossing runways), converging, or too close. Never active together: the
+    simulation has no procedures for them.
 * Automatic mode: each runway takes its into-wind end (largest headwind, the existing rule and tie-breaks);
   ends beyond the tailwind limit, and arrival ends without an approach in low visibility, are avoided while a
   suitable alternative exists. Runways are ranked by the same key as the existing wind proposal, a set of
   mutually independent runways is chosen greedily, capped by the traffic density, and split between arrivals
   and departures by demand (never a fixed ratio). One runway: both roles on it.
-* Manual mode: any non-empty set of eligible, open, mutually independent ends in one direction per runway;
-  weather guidelines produce warnings, not refusals.
+  A close parallel joins a lone runway as a segregated pair (departures on the longer runway).
+* Manual mode: any non-empty set of eligible, open ends, one direction per runway, no dependent pair, close
+  parallels segregated; weather guidelines produce warnings, not refusals.
 """
 from __future__ import annotations
 
@@ -35,6 +42,9 @@ DEFAULT_SETTINGS = {
     "max_crosswind_kt": 25.0,
     "low_visibility_km": 1.5,
     "min_independent_spacing_m": 760.0,
+    "min_close_parallel_spacing_m": 210.0,
+    "max_parallel_divergence_deg": 5.0,
+    "close_parallel_departure_hold_nm": 2.5,
     "max_flow_divergence_deg": 120.0,
     "runways_by_density": {"low": 2, "medium": 2, "high": 3, "very_high": 4},
     "demand_review_s": 600,
@@ -113,8 +123,50 @@ def runway_spacing_m(first: EndInfo, second: EndInfo) -> float:
     return _segment_distance(first.threshold, first.far_end, second.threshold, second.far_end) * NM_M
 
 
+INDEPENDENT, CLOSE_PARALLEL, DEPENDENT, SAME_RUNWAY = "independent", "close_parallel", "dependent", "same_runway"
+
+
+def parallel(first: EndInfo, second: EndInfo, settings: dict) -> bool:
+    """The two centrelines are parallel within `max_parallel_divergence_deg` (whatever the direction)."""
+    settings = {**DEFAULT_SETTINGS, **settings}
+    difference = abs((first.heading - second.heading + 90.0) % 180.0 - 90.0)
+    return difference <= settings["max_parallel_divergence_deg"]
+
+
+def relation(first: EndInfo, second: EndInfo, settings: dict) -> str:
+    """How two physical runways may be used together, from their validated geometry (see the module notes)."""
+    settings = {**DEFAULT_SETTINGS, **settings}
+    if first.runway == second.runway:
+        return SAME_RUNWAY
+    spacing = runway_spacing_m(first, second)
+    if spacing >= settings["min_independent_spacing_m"]:
+        return INDEPENDENT
+    if spacing >= max(1.0, settings["min_close_parallel_spacing_m"]) and parallel(first, second, settings):
+        return CLOSE_PARALLEL
+    return DEPENDENT
+
+
 def dependent(first: EndInfo, second: EndInfo, settings: dict) -> bool:
-    return first.runway != second.runway and runway_spacing_m(first, second) < settings["min_independent_spacing_m"]
+    """Intersecting, converging or too close: never in use together (close parallels are not dependent)."""
+    return relation(first, second, settings) == DEPENDENT
+
+
+def close_parallel(first: EndInfo, second: EndInfo, settings: dict) -> bool:
+    """Close parallel runways: usable together only segregated (one departures, the other arrivals)."""
+    return relation(first, second, settings) == CLOSE_PARALLEL
+
+
+def segregation_problem(first: EndInfo, first_roles, second: EndInfo, second_roles, settings: dict) -> str:
+    """Why two close parallel runways cannot carry these roles together ('' when they can): a role on both."""
+    settings = {**DEFAULT_SETTINGS, **settings}
+    shared = [role for role in ROLES if role in first_roles and role in second_roles]
+    if not shared:
+        return ""
+    what = " and ".join(ROLE_LABELS[role] for role in shared)
+    return (f"Runways {first.end} and {second.end} are close parallel runways "
+            f"({runway_spacing_m(first, second):.0f} m apart, under {settings['min_independent_spacing_m']:.0f} m): "
+            f"they can be used together only segregated, one for departures and the other for arrivals; {what} on "
+            "both is not modelled (no simultaneous dependent procedures).")
 
 
 def opposed(first: EndInfo, second: EndInfo, settings: dict) -> bool:
@@ -209,11 +261,20 @@ def propose(ends: list[EndInfo], *, wind_from: float | None, wind_kt: float, vis
                                f"is used ({'; '.join(weather_problems(chosen[0], DEPARTURE, wind_from, wind_kt, visibility_km, settings))}).")
     independent: list[EndInfo] = []
     for info in pool:
-        if any(dependent(info, other, settings) or opposed(info, other, settings) for other in independent):
+        if any(relation(info, other, settings) != INDEPENDENT or opposed(info, other, settings)
+               for other in independent):
             continue
         independent.append(info)
     total = runway_count(len(independent), density, settings)
     selected = independent[:total]
+    if len(selected) == 1 and runway_count(len(pool), density, settings) >= 2:
+        # Only one independent runway: a close parallel in the same direction may join it segregated.
+        only = selected[0]
+        partner = next((info for info in pool if close_parallel(only, info, settings)
+                        and not opposed(only, info, settings)
+                        and ((only.departure and info.arrival) or (only.arrival and info.departure))), None)
+        if partner is not None:
+            selected = [only, partner]
     if len(selected) == 1:
         only = selected[0]
         arrivals = [only] if only.arrival else []
@@ -273,6 +334,8 @@ def validate(ends: list[EndInfo], departure: list[str], arrival: list[str], *, w
         if other != info.end:
             result.errors.append(f"Runway {info.runway} cannot be used in both directions ({other} and {info.end}) "
                                  "at the same time.")
+    roles = {info.end: {role for role, chosen in ((DEPARTURE, departure), (ARRIVAL, arrival)) if info.end in chosen}
+             for info in infos}
     for index, first in enumerate(infos):
         for second in infos[index + 1:]:
             if opposed(first, second, settings):
@@ -281,11 +344,16 @@ def validate(ends: list[EndInfo], departure: list[str], arrival: list[str], *, w
                     "operations are not modelled.")
             elif dependent(first, second, settings):
                 spacing = runway_spacing_m(first, second)
-                how = "intersect" if spacing < 1.0 else f"are only {spacing:.0f} m apart"
+                how = "intersect" if spacing < 1.0 else (
+                    f"are only {spacing:.0f} m apart" + ("" if parallel(first, second, settings) else " and converge"))
                 result.errors.append(
                     f"Runways {first.end} and {second.end} {how}: closer than "
                     f"{settings['min_independent_spacing_m']:.0f} m, they cannot be used at the same time "
                     "(no dependent-runway procedures are modelled).")
+            elif close_parallel(first, second, settings):
+                problem = segregation_problem(first, roles[first.end], second, roles[second.end], settings)
+                if problem:
+                    result.errors.append(problem)
     if not result.errors:
         result.configuration = Configuration(tuple(dict.fromkeys(departure)), tuple(dict.fromkeys(arrival)))
         _finish(result, ends, wind_from, wind_kt, visibility_km, settings)
@@ -312,6 +380,12 @@ def _finish(result: Assessment, ends, wind_from, wind_kt, visibility_km, setting
         if near is not None:
             result.unavailable[info.end] = (f"dependent on runway {near.end} in use "
                                             f"({runway_spacing_m(info, near):.0f} m)")
+            continue
+        mixed = next((other for other in in_use if close_parallel(info, other, settings)
+                      and len(config.roles_of(other.end)) == 2), None)
+        if mixed is not None:
+            result.unavailable[info.end] = (f"close parallel to runway {mixed.end}, which serves DEP and ARR "
+                                            f"({runway_spacing_m(info, mixed):.0f} m)")
             continue
         against = next((other for other in in_use if opposed(info, other, settings)), None)
         if against is not None:

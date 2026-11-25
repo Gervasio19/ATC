@@ -3,7 +3,8 @@
 This document is for developers working on runway assignment. Code: `atc/runway_config.py` (pure rules),
 `PositionSession` in `atc/session.py` (state, application, aircraft assignment, persistence),
 `atc/ui/runway_panel.py` (panel) and `atc/ui/radar.py` (role tags). Settings: `gameplay_profiles.json`
-`runway_configuration`. Report: `docs/reports/2026-11-25-runway-roles.md`.
+`runway_configuration`. Reports: `docs/reports/2026-11-25-runway-roles.md` (the increment) and
+`docs/reports/2026-11-25-runway-allocation-audit.md` (14-airport audit, close parallels, panel fixes).
 
 ## Model
 
@@ -17,18 +18,39 @@ This document is for developers working on runway assignment. Code: `atc/runway_
   rules, so no role can be given to them. Crossing and occupancy permissions are unchanged. Sessions where
   Tower is unavailable have no real runway geometry and cannot change roles.
 - **Runway ends are not interchangeable.** A physical runway is used in one direction at a time across both
-  roles.
+  roles. Ends are paired into physical runways by the validated layout (`runway_id`, `opposite_end`), never by
+  designator; the audit test checks that designators agree with that geometry (reciprocal numbers, L/C/R on
+  the correct side) at all 14 airports.
+
+## Runway relationships (`runway_config.relation`)
+
+Every pair of physical runways is classified from the closest distance between their validated centreline
+segments and their headings:
+
+| Relation | Geometry | Use together |
+|---|---|---|
+| independent | at least `min_independent_spacing_m` (760 m) apart | any roles |
+| close parallel | parallel within `max_parallel_divergence_deg` (5°), not intersecting, `min_close_parallel_spacing_m` (210 m) to 760 m | segregated only: one runway departures, the other arrivals |
+| dependent | intersecting (crossing), converging, or under 210 m | never |
+
+Close parallels at the playable airports: VVTS (367 m), VVNB (252 m), SBGR (374 m), VIDP 11L/29R–11R/29L
+(380 m), KATL 08L/26R–08R/26L (305 m), EDDF 07C/25C–07R/25L (517 m). Dependent pairs: RJTT 04/22 × 16R/34L
+and YSSY 07/25 × 16R/34L (crossing), VIDP 09/27 × 10/28 (437 m, converging 13°), EDDF 18/36 with 07C/25C
+(620 m) and 07R/25L (584 m), KJFK 04R/22L with 13L/31R and 13R/31L (about 240 m, perpendicular).
+
+**Dependent departures.** On a close parallel used for departures, a take-off clearance is refused while an
+arrival to the parallel runway is established inside `close_parallel_departure_hold_nm` (2.5 NM) on final
+(`PositionSession._runway_checks`). Line-up and wait stays allowed. A go-around therefore never meets a
+departure climbing out beside it. Wake turbulence between the parallels is not modelled (as before).
 
 ## Hard rules (refused in manual mode, never chosen automatically)
 
 1. The end is eligible and its runway is not **closed**.
 2. One direction per physical runway.
-3. No two runways that intersect or lie closer than `min_independent_spacing_m` (760 m, centreline
-   segments). The simulation's runway checks are per runway (occupancy, runway-path intruder, short final)
-   and model no dependent-runway procedures. Affected pairs: VVTS (367 m), VVNB (252 m), SBGR (374 m), the
-   VIDP pairs (380 m and 437 m), KATL 08L/08R (305 m), EDDF 07C/25C with 07R/25L (517 m) and with 18 (620 m),
-   KJFK 04R/22L with 13L and 13R (about 240 m), and crossing runways at RJTT and YSSY.
-4. No opposite flows: no two runways whose headings differ by more than `max_flow_divergence_deg` (120°).
+3. No two dependent runways (intersecting, converging, or under 210 m; see the table above).
+4. Close parallels only segregated: no role on both runways of a close-parallel pair. DEP 25L / ARR 25R at
+   VVTS is allowed; DEP 25L + 25R, or ARR on both, is refused. Proximity alone does not refuse a pair.
+5. No opposite flows: no two runways whose headings differ by more than `max_flow_divergence_deg` (120°).
 
 ## Weather guidelines (avoided automatically, warned when chosen manually)
 
@@ -43,7 +65,9 @@ This document is for developers working on runway assignment. Code: `atc/runway_
    wind rule: headwind fraction to two decimals, then the runway the schematic world used, then length,
    then designator. The first-ranked runway is `proposed_runway()`.
 3. Greedily keep a set of mutually independent, non-opposed runways in ranking order.
-4. Cap the number at `runways_by_density` (low 2, medium 2, high 3, very high 4).
+4. Cap the number at `runways_by_density` (low 2, medium 2, high 3, very high 4). When only one independent
+   runway results and the cap allows two, its best-ranked close parallel in the same direction joins it as a
+   segregated pair (VVTS DEP 25L · ARR 25R, VVNB DEP 29L · ARR 29R, SBGR DEP 28R · ARR 28L in a westerly).
 5. With one runway, both roles go on it. Otherwise arrivals get `round(n × arrival share)` runways, at least
    one of each role. The share comes from current demand (arrivals airborne against departures still on the
    ground), or 0.55, the arrival weight of the traffic mix, while there are fewer than 4 aircraft.
@@ -59,6 +83,15 @@ The configuration is re-evaluated:
 Nothing changes when the outcome is the same.
 
 ## Manual mode and fallback
+
+- **Panel.** Each role has its own Automatic switch. Unchecking it starts a manual draft from the runways the
+  role uses now; nothing changes until Apply. The workstation refreshes the panel every second, but a refresh
+  never overwrites a draft (switches and boxes), so Automatic can be switched off reliably. A refused Apply
+  keeps the draft with the reasons; Revert discards it. Each inactive end shows, per role, the reason adding
+  it would be refused, computed with the same validation as Apply.
+- **Top-bar selector.** "RWY auto" only while both roles are automatic; one entry per runway end (both roles
+  on it); and, while the roles are set separately with at least one manual, an entry such as
+  "DEP 25L manual · ARR 25R auto" showing that configuration.
 
 - `set_runway_configuration(departure, arrival)` sets both roles at once. A list is a manual selection;
   None leaves that role automatic. `set_runway_roles(role, ends)` changes one role.
@@ -104,6 +137,8 @@ Nothing changes when the outcome is the same.
 ## Persistence
 
 Real-layout saves carry `session.runway_roles`: departure, arrival, manual per role, closures, pending and
-next review. They are validated on load, and a configuration breaking a hard rule is refused. Saves written
+next review. They are validated on load, and a configuration breaking a hard rule is refused (including the
+same role on both close parallels). Every save written by the previous build loads unchanged: its
+configurations never contained a close-parallel pair, which was refused then. Saves written
 before this change have no `runway_roles`: their single runway serves both roles and a saved selection stays
 manual. There is no schema change (14).

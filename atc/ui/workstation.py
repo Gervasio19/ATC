@@ -428,19 +428,39 @@ class Workstation(QWidget):
             self.altitude.addItem(level_text(value), value)
         self._fill_runway_select()
 
-    def _fill_runway_select(self) -> None:
-        """Runway selector (real runway geometry only): "Auto" follows the wind proposal."""
+    MANUAL_ROLES = "__manual_roles__"      # selector entry standing for a per-role manual configuration
+
+    def _runway_select_items(self) -> list[tuple[str, object]]:
+        """Selector entries (real runway geometry only): "auto" while both roles are automatic, one entry per
+        runway end (both roles on it), and, while the roles are set separately with at least one manual, an
+        entry showing that configuration so the selector never claims "auto" when it is not."""
         sim = self.sim
         choices = sim.runway_choices() if hasattr(sim, "runway_choices") else []
+        if not choices:
+            return []
+        items = [(f"RWY auto (wind: {sim.proposed_runway()})", None)]
+        if sim.runway_override is None and any(sim.runway_mode(role) == "manual" for role in ("departure", "arrival")):
+            config = sim.runway_configuration()
+            modes = {role: "auto" if sim.runway_mode(role) == "automatic" else "manual"
+                     for role in ("departure", "arrival")}
+            items.append((f"DEP {' '.join(config.departure)} {modes['departure']} · "
+                          f"ARR {' '.join(config.arrival)} {modes['arrival']}", self.MANUAL_ROLES))
+        items += [(f"RWY {end}", end) for end in choices]
+        return items
+
+    def _fill_runway_select(self) -> None:
+        sim = self.sim
+        items = self._runway_select_items()
         self.runway_select.blockSignals(True)
         self.runway_select.clear()
-        self.runway_select.setVisible(bool(choices))
-        self.runway_panel_button.setVisible(bool(choices))
-        if choices:
-            self.runway_select.addItem(f"RWY auto (wind: {sim.proposed_runway()})", None)
-            for end in choices:
-                self.runway_select.addItem(f"RWY {end}", end)
-            self.runway_select.setCurrentIndex(max(0, self.runway_select.findData(sim.runway_override)))
+        self.runway_select.setVisible(bool(items))
+        self.runway_panel_button.setVisible(bool(items))
+        for text, data in items:
+            self.runway_select.addItem(text, data)
+        if items:
+            current = sim.runway_override if sim.runway_override is not None else (
+                self.MANUAL_ROLES if self.runway_select.findData(self.MANUAL_ROLES) >= 0 else None)
+            self.runway_select.setCurrentIndex(max(0, self.runway_select.findData(current)))
         self.runway_select.blockSignals(False)
 
     def show_runway_panel(self) -> None:
@@ -462,6 +482,8 @@ class Workstation(QWidget):
     def _runway_selected(self, index: int) -> None:
         """Runway choice is not tied to a selected aircraft, so it does not go through _run."""
         end = self.runway_select.itemData(index)
+        if end == self.MANUAL_ROLES:              # the configuration already in use: nothing to change
+            return
         try:
             self._status(self.sim.set_runway(end))
         except ValueError as error:
@@ -704,7 +726,8 @@ class Workstation(QWidget):
                 pending = f" → {sim.pending_runways[0]} when vacated" if sim.pending_runways else ""
                 self.environment_label.setText(f"RWY {runway}{pending}{occupied} · wind {sim.weather['wind']} · {sim.weather['conditions']}")
             if self.runway_select.isVisible() and hasattr(sim, "proposed_runway"):
-                if self.runway_select.itemText(0) != f"RWY auto (wind: {sim.proposed_runway()})":
+                shown = [self.runway_select.itemText(i) for i in range(self.runway_select.count())]
+                if shown != [text for text, _ in self._runway_select_items()]:
                     self._fill_runway_select()
         self._refresh_attention()
         self._refresh_strips()

@@ -451,7 +451,7 @@ class WorkstationTests(unittest.TestCase):
         self.workstation.select(parked.callsign)
         self.assertTrue(self.workstation.taxi_target.isVisibleTo(self.workstation))
         labels = [self.workstation.taxi_target.itemText(i) for i in range(self.workstation.taxi_target.count())]
-        self.assertTrue(labels[0].startswith(f"Runway {sim.active_runways[0]}"))
+        self.assertTrue(labels[0].startswith(f"Runway {sim.departure_runways[0]}"))
         self.workstation.taxi_target.setCurrentIndex(self.workstation.taxi_target.findData("RWY:11L"))
         self.workstation.actions["taxi"].click()
         self.assertEqual((parked.phase, parked.surface_runway), ("TAXIING", "11L"))

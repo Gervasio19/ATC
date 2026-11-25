@@ -1,5 +1,28 @@
 # Work Log
 
+## 2026-11-25 — Global runway allocation audit, fixes and release
+
+- **Audit of the 14 playable airports.** Covered identification, relationships, DEP/ARR pairings,
+  automatic/manual switching and eligibility. Matrix in `docs/reports/2026-11-25-runway-allocation-audit.md`
+  §3. Identification was correct everywhere.
+- **D1 (all airports).** The panel's one-second refresh reset the Automatic switches and boxes, and the
+  top-bar selector showed "auto" for per-role manual settings.
+  - Fix: the panel keeps a draft, with Apply and Revert; the selector shows the per-role manual
+    configuration.
+- **D2 (VVTS, VVNB, SBGR; manually VIDP, EDDF, KATL).** Proximity under 760 m refused close parallels.
+  - Fix: a close-parallel relation, used segregated only, with a dependent-departure hold of 2.5 NM;
+    automatic mode pairs a lone runway with its close parallel.
+- **D3 (found by the benchmark, pre-existing).** A departure could spawn inside a moving aircraft's
+  separation envelope (SBGR, 30 taxi pair-seconds).
+  - Fix: a stand clearance check at spawn.
+- **Tests.** New `tests/test_runway_allocation_audit.py` (21 tests, data-driven over 14 airports). Nine
+  existing tests were updated for the end of VVTS/VVNB single-runway defaults, with intent kept (report §6).
+  - Full suite: 444 passed, 1,911 subtests.
+- **Benchmark.** Baseline re-run on `536913e`, compared with the new build: 221 → 230 movements, 19 → 14
+  go-arounds, 0 taxi and 0 runway infringements, FAOR deadlock unchanged.
+- **Packaged self-test.** Now exercises the Runways panel: Automatic off through ticks, then DEP 25L /
+  ARR 25R applied.
+
 ## 2026-11-25 — Runway roles: acceptance review
 
 - All six decisions were approved by the Product Owner.

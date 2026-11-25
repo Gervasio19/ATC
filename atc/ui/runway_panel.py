@@ -4,6 +4,10 @@ Opened from the workstation's top bar beside the quick runway selector. Every ru
 DEPARTURE and under ARRIVAL with its status; ends that cannot be chosen are disabled and say why. Physical
 runways can be closed and reopened. All rules live in the session (atc/runway_config.py); this panel only
 collects the choice and shows the result or the refusal.
+
+The panel holds the controller's edits as a draft: the workstation refreshes it every second, and a refresh
+updates the status texts but never overwrites an unapplied choice (the Automatic switches and the runway
+boxes). Apply puts the draft in use (or shows the refusal and keeps it); Revert discards it.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ class RunwayPanel(QDialog):
         self.boxes: dict[str, dict[str, QCheckBox]] = {}
         self.status: dict[str, dict[str, QLabel]] = {}
         self.close_buttons: dict[str, QPushButton] = {}
+        self.draft = False             # unapplied edits: refresh() leaves the switches and boxes alone
         root = QVBoxLayout(self)
         root.addWidget(label("RUNWAY CONFIGURATION", "station"))
         self.summary = label("", "mono")
@@ -38,12 +43,13 @@ class RunwayPanel(QDialog):
             group = QGroupBox(ROLE_TITLES[role])
             grid = QGridLayout(group)
             auto = QCheckBox("Automatic (wind, weather, demand)")
-            auto.toggled.connect(self._mode_toggled)
+            auto.toggled.connect(lambda checked, r=role: self._mode_toggled(r, checked))
             self.automatic[role] = auto
             grid.addWidget(auto, 0, 0, 1, 2)
             self.boxes[role], self.status[role] = {}, {}
             for row, item in enumerate(self._rows(), start=1):
                 box = QCheckBox(f"RWY {item['end']}")
+                box.toggled.connect(self._box_toggled)
                 state = label("", "muted")
                 self.boxes[role][item["end"]] = box
                 self.status[role][item["end"]] = state
@@ -71,6 +77,8 @@ class RunwayPanel(QDialog):
         actions = QHBoxLayout()
         actions.addStretch(1)
         actions.addWidget(button("Apply", self.apply, name="primary", tooltip="Put this configuration in use"))
+        actions.addWidget(button("Revert", self.revert, name="tool",
+                                 tooltip="Discard unapplied changes and show the configuration in use"))
         actions.addWidget(button("Close panel", self.close, name="tool"))
         root.addLayout(actions)
         self.refresh()
@@ -86,15 +94,17 @@ class RunwayPanel(QDialog):
                              + (f"   →   {sim.configuration_text(pending)} once vacated" if pending else ""))
         rows = {item["end"]: item for item in self._rows()}
         for role in rc.ROLES:
-            auto = sim.runway_mode(role) == "automatic"
-            self.automatic[role].blockSignals(True)
-            self.automatic[role].setChecked(auto)
-            self.automatic[role].blockSignals(False)
+            if not self.draft:
+                self.automatic[role].blockSignals(True)
+                self.automatic[role].setChecked(sim.runway_mode(role) == "automatic")
+                self.automatic[role].blockSignals(False)
+            auto = self.automatic[role].isChecked()
             for end, box in self.boxes[role].items():
                 item = rows[end]
-                box.blockSignals(True)
-                box.setChecked(item[role])
-                box.blockSignals(False)
+                if not self.draft:
+                    box.blockSignals(True)
+                    box.setChecked(item[role])
+                    box.blockSignals(False)
                 reason = item["reasons"][role]
                 box.setEnabled(not auto and not item["closed"])
                 both = item[rc.DEPARTURE] and item[rc.ARRIVAL]
@@ -104,17 +114,33 @@ class RunwayPanel(QDialog):
                     text = "Active" + (" · DEP + ARR" if both else "")
                 else:
                     text = "Inactive" + (f" · {reason}" if reason else "")
-                self.status[role][end].setText(text)
+                self.status[role][end].setText(text if len(text) <= 64 else text[:61] + "…")
+                self.status[role][end].setToolTip(reason)
                 box.setToolTip(reason or ("Serves departures and arrivals" if both else ""))
         for runway, close in self.close_buttons.items():
             close.setText("Reopen" if runway in sim.closed_runways else "Close")
-        self.warnings.setText("\n".join(f"⚠ {warning}" for warning in sim.runway_warnings))
+        notes = [f"⚠ {warning}" for warning in sim.runway_warnings]
+        if self.draft:
+            notes.append("Unapplied changes: Apply to put them in use, Revert to discard.")
+        self.warnings.setText("\n".join(notes))
 
-    def _mode_toggled(self, _checked: bool) -> None:
-        for role in rc.ROLES:
-            auto = self.automatic[role].isChecked()
-            for end, box in self.boxes[role].items():
-                box.setEnabled(not auto and end not in self._closed_ends())
+    def _mode_toggled(self, role: str, auto: bool) -> None:
+        """Automatic on or off for one role. Turning it off starts a manual choice from the runways that role
+        uses now; nothing changes in the simulation until Apply."""
+        self.draft = True
+        closed = self._closed_ends()
+        in_use = set(self.sim.runway_configuration().role(role))
+        for end, box in self.boxes[role].items():
+            if not auto:
+                box.blockSignals(True)
+                box.setChecked(end in in_use)
+                box.blockSignals(False)
+            box.setEnabled(not auto and end not in closed)
+        self.refresh()
+
+    def _box_toggled(self, _checked: bool) -> None:
+        self.draft = True
+        self.refresh()
 
     def _closed_ends(self) -> set[str]:
         return {item["end"] for item in self._rows() if item["closed"]}
@@ -134,12 +160,18 @@ class RunwayPanel(QDialog):
         try:
             text = self.sim.set_runway_configuration(departure, arrival)
         except ValueError as error:
-            self.message.setText(str(error))
+            self.message.setText(str(error))      # the draft stays, so the choice can be corrected
             self.refresh()
             return
+        self.draft = False
         self.message.setText(text)
         self.refresh()
         self.changed.emit(text)
+
+    def revert(self) -> None:
+        self.draft = False
+        self.message.setText("")
+        self.refresh()
 
     def _toggle_closed(self, runway: str) -> None:
         try:
@@ -148,6 +180,7 @@ class RunwayPanel(QDialog):
         except ValueError as error:
             self.message.setText(str(error))
             return
+        self.draft = False                       # a closure changes the configuration in use: show it
         self.message.setText(text)
         self.refresh()
         self.changed.emit(text)
