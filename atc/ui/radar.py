@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QWidget
 from atc import radarmodel
 from atc.basemap import GeoScene, build_scene
 from atc.navigation import turn_delta
-from atc.ui.airport_layer import AirportLayer
+from atc.ui.airport_layer import LOD_STANDS, AirportLayer
 from atc.ui.basemap_layer import BasemapLayer
 from atc.ui.theme import MONO, theme
 from atc.viewmath import heading_vector, ring_step, step_range, zoom_label, zoom_ladder
@@ -499,6 +499,30 @@ class RadarView(QWidget):
         layer.paint_active(painter, transform, self.colours, getattr(sim, "active_runways", ()),
                            self._occupied_runways())
         self._draw_runway_roles(painter)
+        self._draw_parked_traffic(painter)
+
+    def _draw_parked_traffic(self, painter: QPainter) -> None:
+        """Initial parked traffic at its stands: static silhouettes in the stand colour, drawn with the airport
+        map. They are not radar targets: no symbol, label or tag, and they cannot be selected."""
+        parked = getattr(self.simulation, "parked_aircraft", None)
+        metres = self.scale() / 1852.0                     # pixels per metre
+        if not parked or metres < LOD_STANDS:
+            return
+        colour = QColor(self.colours["stand"])
+        colour.setAlpha(170)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(colour)
+        size = max(3.0, min(14.0, 22.0 * metres))          # about half a narrow-body length
+        for flight in parked:
+            point = self.to_screen(flight.plane.x, flight.plane.y)
+            if not (-20 <= point.x() <= self.width() + 20 and -20 <= point.y() <= self.height() + 20):
+                continue
+            ux, uy = unit(flight.plane.heading)
+            px, py = uy, ux                                 # screen-space perpendicular (y grows downwards)
+            nose = QPointF(point.x() + ux * size, point.y() - uy * size)
+            left = QPointF(point.x() - ux * size * 0.6 - px * size * 0.7, point.y() + uy * size * 0.6 - py * size * 0.7)
+            right = QPointF(point.x() - ux * size * 0.6 + px * size * 0.7, point.y() + uy * size * 0.6 + py * size * 0.7)
+            painter.drawPolygon(QPolygonF([nose, left, point, right]))
 
     def _occupied_runways(self):
         """Runway ids occupied now (real-layout sessions), else whether the single runway is occupied."""

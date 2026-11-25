@@ -130,6 +130,11 @@ Give <b>Cross runway</b> when that runway is free.</li>
 taxi. A compatible free stand is proposed first in <b>Taxi to</b>; choose another if you prefer and press
 <b>Taxi</b>.</li>
 </ol>
+<h3>Parked aircraft</h3>
+<p>The airport starts with many aircraft already parked (half to four fifths of the stands). They are drawn
+as small shapes at their stands, have no data block and take no instructions. When one is due to depart it
+calls you for taxi like any departure and appears as a normal track. If an arrival finds no free stand it can
+reach, an aircraft parked at a suitable stand is made ready to leave.</p>
 <h3>While taxiing</h3>
 <ul>
 <li><b>Hold position</b> stops an aircraft; <b>Continue taxi</b> lets it go on.</li>

@@ -1,5 +1,27 @@
 # Project Context
 
+## Current state (2026-11-25, latest): initial parked airport traffic
+
+- **Population.** Every Tower session on the real layout (14 airports) starts with 50–80 % (random per
+  session) of its parking capacity occupied.
+  - Capacity: operational stands that fit the smallest departure type, or of unknown size. Nothing is
+    invented.
+  - Aircraft: stand-compatible types from the departure traffic model, with unique callsigns and a `SIMP`
+    registration series.
+  - At least 20 % of the stands for each stand size stay free.
+- **Parked vs active.** Parked aircraft live in `PositionSession.parked_aircraft`, outside `aircraft`.
+  - They are not radar targets and take no instructions; the radar draws them as static shapes at stands.
+  - Their stands are held in `GroundControl.parked_stands`.
+- **Activation.** A scheduled departure activates the parked instance itself, keeping its identity and
+  stand, and the normal taxi workflow follows. An arrival waiting 30 s with no reachable stand releases a
+  parked aircraft on a stand it can reach.
+- **New Game.** Each session uses its own random stream (`{seed}:parked:{airport}`) and a fresh session
+  object. Parked traffic leaves scheduled traffic draws unchanged: `measure_tower --no-parked` reproduces
+  the previous build exactly.
+- **Saves.** Schema 14 with optional `parked_traffic`; older saves have none.
+- **Results.** Tests: 466 passed, 1,965 subtests. Benchmark: 0 taxi and 0 runway infringements at all
+  airports. Report: `docs/reports/2026-11-25-parked-traffic.md`.
+
 ## Current state (2026-11-25, later): runway allocation audit, close parallels, panel fixes
 
 - All 14 playable airports were audited (OMDB is not playable at Tower).

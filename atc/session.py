@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import random
+from dataclasses import dataclass
 from functools import lru_cache
 
 from atc.airportdata.schema import layout_path
@@ -23,7 +24,7 @@ from atc.surface.ground import GROUND_PHASES, KT_MS, GroundControl, GroundState,
 from atc.surface.routing import TaxiRouter
 from atc.surface.safety import check_route
 from atc.surface.separation import SeparationRules, fallback_footprint
-from atc.surface.surface import NM_M, SurfaceUnavailable, load_surface
+from atc.surface.surface import INCOMPATIBLE, NM_M, SurfaceUnavailable, load_surface
 from atc.traffic import TrafficModel
 from atc.traffic_management import _SPACING_NM, ArrivalSlot
 from atc.world import OCTANT_SPOKEN, OCTANTS, TAXI_SPEED_KT, TMA_RADIUS_NM, build_world, octant_for, unit
@@ -161,6 +162,16 @@ def separation_rules() -> SeparationRules:
     return SeparationRules.from_profile(profiles()["surface_movement"], fallback)
 
 
+@dataclass
+class ParkedFlight:
+    """An aircraft of the initial parked traffic: a real Aircraft instance waiting at `stand`, outside the ATC
+    lifecycle (not in `aircraft`, so never a radar target, strip or conflict participant) until a scheduled
+    departure activates it. `distance_nm` is its route length (runway-length relaxation, as for spawns)."""
+    plane: Aircraft
+    stand: str
+    distance_nm: float
+
+
 class PositionSession(Simulation):
     def __init__(self, config: SessionConfig, layout: str | None = None) -> None:
         """`layout` is "real" (the AirportSurface: new Tower sessions) or "schematic" (the original
@@ -216,6 +227,7 @@ class PositionSession(Simulation):
             self.weather_shift_at = rng.randint(480, 1200)
         self.next_supplemental_seconds = 20
         self._prefill()
+        self._populate_parked_traffic()
         self.log("SYSTEM", "", f"{self.station_name}: position open. {self.runway_text()}", "system")
 
     # ------------------------------------------------------------------ construction hooks
@@ -224,6 +236,8 @@ class PositionSession(Simulation):
         self.airport = self.world.airport_dict()
         self.navigation_points = dict(self.world.points)
         self.surface = self.router = self.ground = None
+        self.parked_aircraft: list[ParkedFlight] = []
+        self._stand_release: dict[str, str] = {}             # waiting arrival -> parked aircraft released for it
         self._taxi_cache: dict = {}
         self.runway_override: str | None = None
         # Departure / arrival runway roles (atc/runway_config.py). `active_runways` is their union.
@@ -1237,6 +1251,7 @@ class PositionSession(Simulation):
                 self._apply_pending_runways()          # applies as soon as no affected runway is busy
             self._review_runway_demand()
             self._generate_traffic()
+            self._free_stands_for_waiting_arrivals()
             self._cleanup()
             if self.config.duration_min and self.elapsed_seconds >= self.config.duration_min * 60:
                 self.finished = True
@@ -1938,13 +1953,18 @@ class PositionSession(Simulation):
             # One runway: keep arrivals apart and only add a departure when a stand is free.
             if kind == "arrival" and self.elapsed_seconds - self.last_arrival_spawn < self.rules["arrival_spacing_s"]:
                 kind = "departure"
-            if kind == "departure" and self._free_stand() is None:
+            if kind == "departure" and self._free_stand() is None and not self.parked_aircraft:
                 kind = "arrival"
                 if self.elapsed_seconds - self.last_arrival_spawn < self.rules["arrival_spacing_s"]:
                     return None
         if self.position == "approach" and kind == "departure" and prefill is None and automatic:
             if self.elapsed_seconds - self.last_departure_spawn < 80:
                 kind = "arrival"
+        if self.position == "tower" and kind == "departure" and self.parked_aircraft:
+            plane = self._activate_parked(rng)
+            if plane is not None:
+                self.aircraft.append(plane)
+                return plane
         choice = self.traffic.choose(rng, kind, self._runway_fit(kind))
         if choice is None:
             return None
@@ -1959,6 +1979,156 @@ class PositionSession(Simulation):
                                       f"{plane.origin} to {plane.destination}.", "handoff_request", action=True)
         return plane
 
+    # ------------------------------------------------------------------ initial parked traffic
+    def _parked_settings(self) -> dict:
+        return {"occupancy_min": 0.5, "occupancy_max": 0.8, **profiles().get("parked_traffic", {})}
+
+    def parking_capacity(self) -> list[str]:
+        """Stands the initial parked traffic may use: operational stands of the airport layout that accept the
+        smallest wingspan among this airport's departure fleet, or whose size is unknown (no data to exclude
+        them). Only Tower on the real layout has stands; nothing is invented elsewhere."""
+        if self.ground is None:
+            return []
+        spans = [float(item["variant"].get("wingspan_m", 80.0)) for option in self.traffic.options("departure")
+                 for item in self.traffic.fleet(option)]
+        if not spans:
+            return []
+        smallest = min(spans)
+        return sorted(stand.id for stand in self.surface.operational_stands()
+                      if stand.size.accepts(smallest) != INCOMPATIBLE)
+
+    def parked_occupancy(self) -> tuple[int, int]:
+        """(stands of the parking capacity occupied by any aircraft, parking capacity)."""
+        capacity = set(self.parking_capacity())
+        return len(capacity & set(self.ground.stand_status())) if self.ground else 0, len(capacity)
+
+    def _populate_parked_traffic(self) -> None:
+        """Fill 50-80 % (random per session, `parked_traffic` profile) of the parking capacity with parked
+        aircraft, counting stands already taken by the initial active traffic. Each aircraft gets a stand that
+        fits its wingspan where the layout gives a size, and an airline, type and route from the departure
+        traffic model (so it can later depart from a runway in use). Deterministic for a given seed."""
+        self.parked_aircraft = []
+        if self.ground is None:
+            return
+        self.ground.parked_stands = {}
+        capacity = self.parking_capacity()
+        if not capacity:
+            return
+        settings = self._parked_settings()
+        low, high = float(settings["occupancy_min"]), float(settings["occupancy_max"])
+        rng = random.Random(f"{self.seed}:parked:{self.config.airport}")
+        target = int(round(len(capacity) * rng.uniform(low, high)))
+        target = max(math.ceil(len(capacity) * low), min(math.floor(len(capacity) * high), target))
+        taken = set(self.ground.stand_status())
+        free = [stand for stand in capacity if stand not in taken]
+        rng.shuffle(free)
+        need = target - (len(capacity) - len(free))
+        runway_fit = self._runway_fit("departure")
+        # Large stands are scarce (SBGR has one stand for a 60 m wingspan): for every stand size, keep at least
+        # `large_stand_reserve` of the stands that can take aircraft that big (and at least one) free, so arriving
+        # aircraft of every size still find a stand.
+        share = float(settings.get("large_stand_reserve", 0.2))
+        sizes = {stand: self.surface.stands[stand].size.max_wingspan_m for stand in capacity}
+        thresholds = sorted({size for size in sizes.values() if size is not None})
+        total_ge = {limit: sum(1 for size in sizes.values() if size is not None and size >= limit) for limit in thresholds}
+        free_ge = {limit: sum(1 for stand in free if sizes[stand] is not None and sizes[stand] >= limit)
+                   for limit in thresholds}
+        reserve = {limit: max(1, math.ceil(share * total_ge[limit])) for limit in thresholds}
+        for stand_id in free:
+            if len(self.parked_aircraft) >= need:
+                break
+            limit_s = sizes[stand_id]
+            if limit_s is not None and any(free_ge[limit] - 1 < reserve[limit] for limit in thresholds if limit <= limit_s):
+                continue
+            size = self.surface.stands[stand_id].size
+
+            def fits(variant, option, size=size):
+                return (size.accepts(float(variant.get("wingspan_m", 80.0))) != INCOMPATIBLE
+                        and (runway_fit is None or runway_fit(variant, option)))
+            choice = self.traffic.choose(rng, "departure", fits)
+            if choice is not None:
+                self._park(rng, choice[0], choice[1], stand_id)
+                for limit in thresholds:
+                    if limit_s is not None and limit <= limit_s:
+                        free_ge[limit] -= 1
+
+    def _park(self, rng: random.Random, option, variant: dict, stand_id: str) -> Aircraft:
+        """One parked aircraft at `stand_id`, built by the same identity code as every flight (callsign unique
+        among active and parked aircraft). Its registration has its own series (SIMP0001...), so the flight
+        counter that seeds the scheduled traffic is not advanced: scheduled traffic draws stay as they were."""
+        node = self.surface.nodes[self.surface.stands[stand_id].node]
+        runway = (self.departure_runways or self.active_runways)[0]
+        plane = self._aircraft(rng, option, variant, x=node.x, y=node.y, heading=self._stand_heading(stand_id, runway),
+                               speed=0, altitude=0, assigned_altitude=0, phase="PARKED", arrival=False, flow="DEP",
+                               movement_domain="SURFACE", assigned_speed=0, request="",
+                               exit_fix=str(round(option.bearing) % 360), unit_to=self.hub["departure_name"])
+        plane.registration = f"SIMP{len(self.parked_aircraft) + 1:04d}"
+        self.parked_aircraft.append(ParkedFlight(plane, stand_id, float(option.distance_nm)))
+        self.ground.parked_stands[stand_id] = plane.callsign
+        return plane
+
+    def _free_stands_for_waiting_arrivals(self) -> None:
+        """An arrival that has waited `stand_wait_s` after vacating with no free stand it can reach: the parked
+        aircraft on a stand that fits it and that it can reach becomes a departure (requests taxi through the
+        normal workflow), so the gate is freed when it pushes back. One such departure per waiting arrival."""
+        if self.ground is None or not self.parked_aircraft or self.elapsed_seconds % 10:
+            return
+        wait = int(self._parked_settings().get("stand_wait_s", 30))
+        releasing = {arrival: departure for arrival, departure in self._stand_release.items()
+                     if (plane := self.get(departure)) is not None and plane.movement_domain == "SURFACE"
+                     and plane.phase == "PARKED"}
+        self._stand_release = releasing
+        for plane in self.aircraft:
+            if (plane.flow != "ARR" or plane.phase != "VACATED" or plane.request != "TAXI_IN"
+                    or self.elapsed_seconds - plane.request_since < wait or plane.callsign in releasing):
+                continue
+            if self._taxi_options_real(plane):
+                continue
+            span = self._wingspan(plane)
+            fitting = {flight.stand: flight for flight in self.parked_aircraft
+                       if self.surface.stands[flight.stand].size.accepts(span) != INCOMPATIBLE}
+            reachable = self._route_candidates(plane, sorted(fitting))
+            nearest = sorted(reachable, key=lambda stand: (round(reachable[stand][0].length_nm, 9), stand))
+            rng = random.Random(f"{self.seed}:release:{self.elapsed_seconds}:{plane.callsign}")
+            departure = self._activate_parked(rng, [fitting[stand] for stand in nearest], shuffle=False)
+            if departure is not None:
+                self.aircraft.append(departure)
+                self._stand_release[plane.callsign] = departure.callsign
+                self._system(f"{plane.callsign} is waiting for a stand: {departure.callsign} at stand "
+                             f"{self.stand_label(self.ground.states[departure.callsign].stand)} is ready to leave.",
+                             "system", plane.callsign)
+
+    def _activate_parked(self, rng: random.Random, flights: list | None = None,
+                         shuffle: bool = True) -> Aircraft | None:
+        """A Tower departure from the parked traffic: the parked aircraft itself (same instance, callsign,
+        registration, type and stand) joins the ATC lifecycle and requests taxi. Only one that can use a
+        departure runway in use, has a taxi route to it and stands clear of moving traffic; None when no parked
+        aircraft can go. `flights` restricts and orders the candidates."""
+        candidates = list(self.parked_aircraft if flights is None else flights)
+        if shuffle:
+            rng.shuffle(candidates)
+        for flight in candidates[:12]:
+            plane = flight.plane
+            runways = self._compatible(plane.aircraft_variant_id, self.departure_runways, flight.distance_nm)
+            load = {end: sum(1 for o in self.aircraft if o.flow == "DEP" and o.movement_domain == "SURFACE"
+                             and o.surface_runway == end) for end in runways}
+            runways.sort(key=lambda end: (load[end], self.departure_runways.index(end)))
+            variant = self.aircraft_variants.get(plane.aircraft_variant_id, {})
+            if not self._stand_clear_of_traffic(flight.stand, variant, plane.heading):
+                continue
+            runway = next((end for end in runways if self.router.to_departure(flight.stand, end) is not None), None)
+            if runway is None:
+                continue
+            self.parked_aircraft.remove(flight)
+            self.ground.parked_stands.pop(flight.stand, None)
+            plane.surface_runway, plane.request = runway, "TAXI"
+            plane.request_since = plane.entered_at = self.elapsed_seconds
+            self.ground.states[plane.callsign] = GroundState(stand=flight.stand)
+            self._pilot(plane, f"{self.station_name}, stand {self.stand_label(flight.stand)}, request taxi.", "request",
+                        action=True, delay=2)
+            return plane
+        return None
+
     def _prefill(self) -> None:
         count = max(2, round(self.rules["traffic_target"] * 0.6))
         kinds = list(self._kind_weights())
@@ -1969,12 +2139,17 @@ class PositionSession(Simulation):
 
     def _callsign(self, rng: random.Random, operator: str) -> str:
         used = {plane.callsign for plane in self.aircraft}
+        used |= {flight.plane.callsign for flight in getattr(self, "parked_aircraft", ())}
         for _ in range(50):
             number = rng.randint(100, 999) if rng.random() < 0.6 else rng.randint(1000, 8999)
             callsign = f"{operator}{number}"
             if callsign not in used:
                 return callsign
-        return f"{operator}{9000 + self.supplemental_index % 1000}"
+        for offset in range(1000):                     # unique even when the random draws keep colliding
+            callsign = f"{operator}{9000 + (self.supplemental_index + offset) % 1000}"
+            if callsign not in used:
+                return callsign
+        return f"{operator}{self.supplemental_index}"
 
     def _aircraft(self, rng: random.Random, option, variant: dict, *, x: float, y: float, heading: float,
                   speed: float, altitude: float, assigned_altitude: int, phase: str, arrival: bool, flow: str,
@@ -3113,7 +3288,63 @@ class PositionSession(Simulation):
                                                 for callsign, track in sorted(self.ils_tracks.items())}
         if self.real_layout:
             state["session"]["surface"] = self.ground.to_dict([plane.callsign for plane in self.aircraft])
+        if self.ground is not None:
+            state["session"]["parked_traffic"] = [
+                {"callsign": f.plane.callsign, "registration": f.plane.registration, "operator": f.plane.airline_icao,
+                 "variant": f.plane.aircraft_variant_id, "origin": f.plane.origin, "destination": f.plane.destination,
+                 "stand": f.stand, "heading": f.plane.heading, "exit_fix": f.plane.exit_fix,
+                 "distance_nm": f.distance_nm} for f in self.parked_aircraft]
         return state
+
+    def _parse_parked_traffic(self, raw) -> list[dict]:
+        """Validate saved parked traffic (absent in older saves: none, never invented)."""
+        if raw is None:
+            return []
+        if self.ground is None:
+            raise ValueError("This save carries parked traffic that this session does not use.")
+        stands = {stand.id for stand in self.surface.operational_stands()}
+        if not isinstance(raw, list) or len(raw) > len(stands):
+            raise ValueError("Invalid saved parked traffic.")
+        seen_stands, seen_callsigns, parsed = set(), set(), []
+        for item in raw:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid saved parked aircraft.")
+            text = ("callsign", "registration", "operator", "variant", "origin", "destination", "stand", "exit_fix")
+            if any(not isinstance(item.get(key), str) for key in text) or not item["callsign"]:
+                raise ValueError("Invalid saved parked aircraft.")
+            if any(type(item.get(key)) not in (int, float) for key in ("heading", "distance_nm")):
+                raise ValueError("Invalid saved parked aircraft.")
+            if item["operator"] not in self.airlines or item["variant"] not in self.aircraft_variants:
+                raise ValueError(f"Saved parked aircraft {item['callsign']} has an unknown airline or type.")
+            if item["stand"] not in stands or item["stand"] in seen_stands or item["callsign"] in seen_callsigns:
+                raise ValueError(f"Saved parked aircraft {item['callsign']} has an invalid or duplicate stand or "
+                                 "callsign.")
+            seen_stands.add(item["stand"])
+            seen_callsigns.add(item["callsign"])
+            parsed.append(dict(item))
+        return parsed
+
+    def _restore_parked_traffic(self, records: list[dict]) -> None:
+        """Replace every parked aircraft of this session with the saved ones (nothing kept from before)."""
+        self.parked_aircraft = []
+        if self.ground is None:
+            return
+        self.ground.parked_stands = {}
+        for item in records:
+            airline, variant = self.airlines[item["operator"]], self.aircraft_variants[item["variant"]]
+            node = self.surface.nodes[self.surface.stands[item["stand"]].node]
+            plane = Aircraft(callsign=item["callsign"], airline=airline["name"], aircraft_type=variant["icao_type"],
+                             origin=item["origin"], destination=item["destination"], x=node.x, y=node.y,
+                             heading=float(item["heading"]) % 360, speed=0, altitude=0, assigned_altitude=0,
+                             assigned_heading=float(item["heading"]) % 360, phase="PARKED", arrival=False,
+                             route=f"{item['origin']} · {item['destination']}", airline_icao=item["operator"],
+                             radiotelephony=airline["radiotelephony"], registration=item["registration"],
+                             aircraft_variant_id=item["variant"], surface_runway=(self.departure_runways or self.active_runways)[0],
+                             flow="DEP", wake=variant["wake"], entered_at=self.elapsed_seconds)
+            plane.movement_domain, plane.assigned_speed, plane.request = "SURFACE", 0, ""
+            plane.exit_fix, plane.unit_to = item["exit_fix"], self.hub["departure_name"]
+            self.parked_aircraft.append(ParkedFlight(plane, item["stand"], float(item["distance_nm"])))
+            self.ground.parked_stands[item["stand"]] = plane.callsign
 
     def layout_record(self) -> dict:
         """Which airport layout the session plays on (schema 14). Geometry itself is never saved."""
@@ -3176,6 +3407,7 @@ class PositionSession(Simulation):
             raw = {**raw, "_ils": parsed_tracks}
         elif "ils_guidance" in raw:
             raise ValueError("A schematic-layout save cannot carry ILS guidance state.")
+        raw = {**raw, "_parked": self._parse_parked_traffic(raw.get("parked_traffic"))}
         if self.real_layout:
             try:
                 parsed = self.ground.parse(raw.get("surface"))
@@ -3192,6 +3424,12 @@ class PositionSession(Simulation):
             return
         states, occupancy = raw["_ground"][:2]
         by_callsign = {plane.callsign: plane for plane in aircraft}
+        active_stands = {state.stand for state in states.values() if state.stand}
+        for item in raw.get("_parked", []):
+            if item["callsign"] in by_callsign:
+                raise ValueError(f"Parked aircraft {item['callsign']} is also an active aircraft.")
+            if item["stand"] in active_stands:
+                raise ValueError(f"Parked aircraft {item['callsign']} is on a stand used by active traffic.")
         for callsign in states:
             if callsign not in by_callsign:
                 raise ValueError(f"Surface state refers to an unknown aircraft {callsign}.")
@@ -3301,4 +3539,5 @@ class PositionSession(Simulation):
             self.ground.restore(*raw["_ground"])
             self._taxi_cache = {}
             self._sync_occupancy()
+        self._restore_parked_traffic(raw.get("_parked", []))
         self.events = []

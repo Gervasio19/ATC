@@ -94,8 +94,14 @@ def controller(sim) -> None:
             pass
 
 
-def measure(icao: str, seconds: int = 1800, density: str = "high", seed: int = 7) -> dict:
+def measure(icao: str, seconds: int = 1800, density: str = "high", seed: int = 7, parked: bool = True) -> dict:
     sim = PositionSession(SessionConfig(position="tower", airport=icao, seed=seed, density=density, mode="arcade"))
+    if not parked:
+        # The scenario as measured before initial parked traffic existed (2026-11-25): the parked aircraft are
+        # removed before the first second. Scheduled traffic draws do not depend on them, so this reproduces
+        # the earlier runs.
+        sim.parked_aircraft.clear()
+        sim.ground.parked_stands.clear()
     rules = _rules(sim)
     footprint = {}
 
@@ -174,11 +180,12 @@ def main() -> None:
     parser.add_argument("--density", default="high")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--json")
+    parser.add_argument("--no-parked", action="store_true", help="remove the initial parked traffic (older baselines)")
     args = parser.parse_args()
     airports = args.airports or [hub["icao"] for hub in hubs() if tower_layout_status(hub["icao"])[0]]
     results = []
     for icao in airports:
-        result = measure(icao.upper(), args.seconds, args.density, args.seed)
+        result = measure(icao.upper(), args.seconds, args.density, args.seed, parked=not args.no_parked)
         results.append(result)
         c = result["closest"]
         print(f"{icao}: landings {result['landings']} departures {result['departures']} go-arounds "

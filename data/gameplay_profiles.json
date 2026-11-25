@@ -131,6 +131,13 @@
     "approach": {"min_nm": 3, "max_factor": 5.0, "max_floor_nm": 150, "max_cap_nm": 300, "coverage_nm": 160},
     "enroute": {"min_nm": 10, "max_factor": 2.5, "max_floor_nm": 400, "max_cap_nm": 1500, "use_fir_extent": true, "coverage_nm": 400}
   },
+  "parked_traffic": {
+    "note": "Initial parked traffic (Tower on the real airport layout). Each new session fills a random share between occupancy_min and occupancy_max of the parking capacity (operational stands of the layout that fit the smallest departure type, or whose size is unknown), counting stands already used by the initial active traffic. large_stand_reserve: for every stand size, at least this share (and at least one) of the stands that can take aircraft that big stays free. stand_wait_s: an arrival that has waited this long after vacating with no free stand it can reach releases a parked aircraft on a stand it can reach, which then departs.",
+    "occupancy_min": 0.5,
+    "occupancy_max": 0.8,
+    "large_stand_reserve": 0.2,
+    "stand_wait_s": 30
+  },
   "runway_configuration": {
     "note": "Departure and arrival runway allocation (atc/runway_config.py). Gameplay values, not regulatory figures. Wind: max_tailwind_kt and max_crosswind_kt are guidelines (avoided automatically, warned when chosen manually). low_visibility_km: below it arrival runways need an instrument approach (real or simulated ILS). min_independent_spacing_m: runways at least this far apart are independent. Closer runways that are parallel (within max_parallel_divergence_deg) and at least min_close_parallel_spacing_m apart are close parallels: used together only segregated (one for departures, the other for arrivals), and take-off from one waits while an arrival to the other is inside close_parallel_departure_hold_nm on final. Intersecting, converging or closer runways are dependent and never used together, because no procedures for them are modelled. max_flow_divergence_deg: runways pointing more than this apart (opposite flows) are never used together. runways_by_density: most runways in use at once for each traffic density. demand_review_s / demand_hysteresis: how often automatic mode re-checks the arrival share of demand and how far it must move before the split changes.",
     "max_tailwind_kt": 5.0,

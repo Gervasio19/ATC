@@ -498,14 +498,27 @@ class DeadlockTests(unittest.TestCase):
 class RealAirportTests(unittest.TestCase):
     def test_yssy_thirty_minute_run_no_longer_gridlocks(self):
         """The increment-3 measurement (high density, Arcade, seed 7, a controller that grants everything
-        and never sequences) gridlocked at YSSY after about 3.5 minutes (1 landing, 0 departures)."""
+        and never sequences) gridlocked at YSSY after about 3.5 minutes (1 landing, 0 departures). Measured as
+        when this test was written: without the initial parked traffic added on 2026-11-25."""
+        from measure_tower import measure
+        result = measure("YSSY", 1800, parked=False)
+        self.assertEqual(result["unresolved_deadlocks_at_end"], 0)
+        self.assertEqual(result["conflicting_ownership"], 0)
+        self.assertEqual(result["infringing_pair_seconds"]["taxi"], 0)
+        self.assertEqual(result["infringing_pair_seconds"]["runway"], 0)
+        self.assertGreaterEqual(result["landings"] + result["departures"], 6)
+
+    def test_yssy_thirty_minute_run_with_parked_traffic(self):
+        """The same scenario with the initial parked traffic (half to four fifths of the stands occupied): no
+        gridlock left, no conflicting ownership, no infringement, and traffic keeps moving."""
         from measure_tower import measure
         result = measure("YSSY", 1800)
         self.assertEqual(result["unresolved_deadlocks_at_end"], 0)
         self.assertEqual(result["conflicting_ownership"], 0)
         self.assertEqual(result["infringing_pair_seconds"]["taxi"], 0)
         self.assertEqual(result["infringing_pair_seconds"]["runway"], 0)
-        self.assertGreaterEqual(result["landings"] + result["departures"], 6)
+        self.assertGreaterEqual(result["landings"], 3)
+        self.assertGreaterEqual(result["departures"], 1)
 
 
 if __name__ == "__main__":

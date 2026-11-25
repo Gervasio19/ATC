@@ -37,6 +37,8 @@ def quiet(sim: PositionSession) -> PositionSession:
     sim.weather_shift_at = -1
     sim.ground.states.clear()
     sim.ground.runway_occupancy.clear()
+    sim.parked_aircraft.clear()                 # an empty airport: no initial parked traffic either
+    sim.ground.parked_stands.clear()
     sim._sync_occupancy()
     return sim
 

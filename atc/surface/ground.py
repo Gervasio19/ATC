@@ -332,6 +332,9 @@ class GroundControl:
         self.unresolved = 0                            # pair-steps no movement could keep apart (diagnostics)
         self.predicted_conflicts: list[tuple] = []     # last step: (yielding, other, rule) for display/tests
         self.states: dict[str, GroundState] = {}
+        # Stands held by initial parked traffic (session.parked_aircraft): stand -> callsign. Those aircraft are
+        # not in the ATC lifecycle, have no ground state and never move until activated.
+        self.parked_stands: dict[str, str] = {}
         self.runway_occupancy: dict[str, str] = {}     # runway id -> callsign physically on it
         self._paths: dict[str, tuple] = {}             # callsign -> (route object, rollout_end, PathInfo)
         degree = {}
@@ -566,6 +569,8 @@ class GroundControl:
             if state.stand:
                 parked = state.route is None or (state.route.purpose == "to_stand" and state.hold_reason == "stand")
                 status[state.stand] = (callsign, "occupied" if parked else "reserved")
+        for stand, callsign in self.parked_stands.items():
+            status.setdefault(stand, (callsign, "occupied"))
         return status
 
     def stand_options(self, wingspan_m: float, exclude: str = "") -> tuple[list[str], list[str]]:

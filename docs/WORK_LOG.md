@@ -1,5 +1,24 @@
 # Work Log
 
+## 2026-11-25 — Initial parked airport traffic
+
+- **Population.** 50–80 % of each Tower airport's parking capacity is filled with parked aircraft on every
+  new session (all 14 real-layout airports). They are real aircraft instances outside the ATC lifecycle:
+  not on radar as targets, not instructable, stationary, and drawn at their stands.
+- **Activation.** Scheduled departures activate a parked aircraft (same instance and identity). Arrivals
+  left without a reachable stand release a parked aircraft on a suitable stand.
+- **Found while testing.** Filling the stands left too few for large arrivals (SBGR has one 60 m stand), so
+  a 20 % large-stand reserve was added. Spending the shared flight counter on parked aircraft changed the
+  scheduled traffic draws, so parked traffic now uses its own random stream and registration series.
+- **Pre-existing, measured.** Arrivals can be stranded at some FAOR/SBGR exits without parked traffic too
+  (seeds 8 and 10). YSSY gridlocks on 4 of 5 seeds without parked traffic.
+- **Tests.** New `tests/test_parked_traffic.py` (21 tests) and a YSSY parked-traffic run.
+  - `test_ground.quiet()` also clears parked traffic.
+  - The original YSSY gridlock test measures its original scenario (`measure_tower --no-parked`).
+  - Full suite: 466 passed, 1,965 subtests.
+- **Benchmark.** `--no-parked` is identical to `b689f99`. With parked traffic: 230 → 225 movements, 0 taxi
+  and 0 runway infringements. Details in `docs/reports/2026-11-25-parked-traffic.md`.
+
 ## 2026-11-25 — Global runway allocation audit, fixes and release
 
 - **Audit of the 14 playable airports.** Covered identification, relationships, DEP/ARR pairings,
