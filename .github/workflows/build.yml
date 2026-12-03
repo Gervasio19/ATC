@@ -1,0 +1,265 @@
+# Reusable build: version check -> unit tests -> four independent native platform builds.
+# Called by ci.yml (development builds from main) and release.yml (official releases from v* tags),
+# so both use exactly the same build and verification steps. See docs/CI_CD.md.
+name: Build (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      build_kind:
+        description: "development or release"
+        type: string
+        required: true
+      retention_days:
+        description: "How long the Actions artifacts are kept"
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.13"   # the version the project is developed and tested with
+
+jobs:
+  metadata:
+    name: Version check and build metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build_type: ${{ steps.meta.outputs.build_type }}
+      tag: ${{ steps.meta.outputs.tag }}
+      date: ${{ steps.meta.outputs.date }}
+      suffix: ${{ steps.meta.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - id: meta
+        name: Check version and compute build identity
+        shell: bash
+        env:
+          BUILD_KIND: ${{ inputs.build_kind }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          date_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          short="${GITHUB_SHA::7}"
+          if [[ "$BUILD_KIND" == "release" ]]; then
+            [[ "$REF_TYPE" == "tag" ]] || { echo "::error::Release builds must run from a version tag."; exit 1; }
+            version="$(python tools/check_version.py --tag "$REF_NAME")"
+            tag="$REF_NAME"
+            if [[ "$tag" == *-* ]]; then build_type="Pre-release"; else build_type="Stable Release"; fi
+            suffix="$tag"
+          elif [[ "$BUILD_KIND" == "development" ]]; then
+            version="$(python tools/check_version.py)"
+            tag=""
+            build_type="Development"
+            suffix="dev-${version}-$(date -u +%Y%m%d-%H%M)-${short}"
+          else
+            echo "::error::Unknown build_kind '$BUILD_KIND'."; exit 1
+          fi
+          {
+            echo "version=$version"; echo "build_type=$build_type"; echo "tag=$tag"
+            echo "date=$date_iso"; echo "suffix=$suffix"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### ATC Simulator $version — $build_type"
+            echo "| | |"; echo "|---|---|"
+            echo "| Commit | \`$GITHUB_SHA\` |"; echo "| Tag | ${tag:--} |"; echo "| Build date (UTC) | $date_iso |"
+            echo "| Artifact suffix | \`$suffix\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  tests:
+    name: Unit tests (Windows)
+    needs: metadata
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run the full test suite
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -v
+
+  windows:
+    name: Windows x64 installer
+    needs: [metadata, tests]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      ATC_BUILD_TYPE: ${{ needs.metadata.outputs.build_type }}
+      ATC_BUILD_COMMIT: ${{ github.sha }}
+      ATC_BUILD_TAG: ${{ needs.metadata.outputs.tag }}
+      ATC_BUILD_DATE: ${{ needs.metadata.outputs.date }}
+      ATC_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Locate Inno Setup
+        id: inno
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          $path = if ($iscc) { $iscc.Source } else { "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path -LiteralPath $path)) {
+            Write-Host "Inno Setup not preinstalled; installing with Chocolatey."
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+          }
+          if (-not (Test-Path -LiteralPath $path)) { throw "ISCC.exe not found at $path" }
+          Write-Host "Using $path"
+          "iscc=$path" >> $env:GITHUB_OUTPUT
+      - name: Build, self-test and create installer (build_release.ps1)
+        # Tests already ran in the 'tests' job, which this job depends on; they are not repeated here.
+        run: .\build_release.ps1 -OutputDirectory "$env:RUNNER_TEMP\out" -InnoCompiler "${{ steps.inno.outputs.iscc }}" -SkipTests
+      - name: Installer smoke test (silent install, upgrade, self-test, launch, uninstall)
+        run: .\tools\test_installer.ps1 -SetupExe "$env:RUNNER_TEMP\out\ATC-Simulator-Setup.exe"
+      - name: Verify installer and write build info
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP "out\ATC-Simulator-Setup.exe"
+          $item = Get-Item -LiteralPath $setup
+          if ($item.Length -lt 1MB) { throw "Installer is suspiciously small: $($item.Length) bytes." }
+          $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLower()
+          # LF line ending so `sha256sum -c` works when the release job verifies it on Linux.
+          [IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP "out\ATC-Simulator-Setup.exe.sha256"), "$hash  ATC-Simulator-Setup.exe`n")
+          python tools/write_build_info.py --platform "Windows x64" --json "$env:RUNNER_TEMP\build-info.json" --text "$env:RUNNER_TEMP\out\BUILD-INFO-Windows-x64.txt"
+          if ($LASTEXITCODE -ne 0) { throw "write_build_info failed" }
+          "| Platform | File | Size | SHA-256 |`n|---|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          "| Windows x64 | ATC-Simulator-Setup.exe | $([math]::Round($item.Length / 1MB, 1)) MB | ``$hash`` |" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ATC-Simulator-Windows-x64-${{ needs.metadata.outputs.suffix }}
+          path: |
+            ${{ runner.temp }}/out/ATC-Simulator-Setup.exe
+            ${{ runner.temp }}/out/ATC-Simulator-Setup.exe.sha256
+            ${{ runner.temp }}/out/BUILD-INFO-Windows-x64.txt
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+          compression-level: 0
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS ${{ matrix.label }} DMG
+    needs: [metadata, tests]
+    strategy:
+      fail-fast: false   # an Intel failure must not cancel (or hide) the ARM64 build, and vice versa
+      matrix:
+        include:
+          - label: ARM64
+            arch: arm64
+            runner: macos-15         # Apple Silicon
+          - label: Intel
+            arch: x86_64
+            runner: macos-15-intel   # native Intel; GitHub's last Intel macOS image family
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      PYTHON: python
+      ATC_BUILD_TYPE: ${{ needs.metadata.outputs.build_type }}
+      ATC_BUILD_COMMIT: ${{ github.sha }}
+      ATC_BUILD_TAG: ${{ needs.metadata.outputs.tag }}
+      ATC_BUILD_DATE: ${{ needs.metadata.outputs.date }}
+      ATC_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            packaging/macos/requirements-macos.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r packaging/macos/requirements-macos.txt
+      - name: Build, verify architecture, self-test and create DMG
+        run: bash packaging/macos/build_macos.sh "${{ matrix.arch }}" "$RUNNER_TEMP/out"
+      - name: Write build info
+        run: |
+          python tools/write_build_info.py --platform "macOS ${{ matrix.label }} (${{ matrix.arch }})" \
+            --json "$RUNNER_TEMP/build-info.json" --text "$RUNNER_TEMP/out/BUILD-INFO-macOS-${{ matrix.label }}.txt"
+          dmg="$RUNNER_TEMP/out/ATC-Simulator-macOS-${{ matrix.label }}.dmg"
+          printf '| Platform | File | Size | SHA-256 |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          echo "| macOS ${{ matrix.label }} | $(basename "$dmg") | $(( $(stat -f %z "$dmg") / 1048576 )) MB | \`$(cut -d' ' -f1 "$dmg.sha256")\` |" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ATC-Simulator-macOS-${{ matrix.label }}-${{ needs.metadata.outputs.suffix }}
+          path: |
+            ${{ runner.temp }}/out/ATC-Simulator-macOS-${{ matrix.label }}.dmg
+            ${{ runner.temp }}/out/ATC-Simulator-macOS-${{ matrix.label }}.dmg.sha256
+            ${{ runner.temp }}/out/BUILD-INFO-macOS-${{ matrix.label }}.txt
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+          compression-level: 0
+
+  linux:
+    name: Linux x86_64 AppImage and DEB
+    needs: [metadata, tests]
+    # Oldest supported Ubuntu runner: packages need at least the build machine's glibc (2.35).
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      PYTHON: python
+      ATC_BUILD_TYPE: ${{ needs.metadata.outputs.build_type }}
+      ATC_BUILD_COMMIT: ${{ github.sha }}
+      ATC_BUILD_TAG: ${{ needs.metadata.outputs.tag }}
+      ATC_BUILD_DATE: ${{ needs.metadata.outputs.date }}
+      ATC_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install system build dependencies
+        run: sudo bash packaging/linux/install_build_deps.sh
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Build, verify, self-test, create AppImage and DEB
+        run: bash packaging/linux/build_linux.sh "$RUNNER_TEMP/out"
+      - name: Install and run the packages in clean Ubuntu 22.04, Ubuntu 24.04 and Debian 12 containers
+        run: bash packaging/linux/test_packages_in_containers.sh "$RUNNER_TEMP/out"
+      - name: Write build info
+        run: |
+          python tools/write_build_info.py --platform "Linux x86_64" \
+            --json "$RUNNER_TEMP/build-info.json" --text "$RUNNER_TEMP/out/BUILD-INFO-Linux-x86_64.txt"
+          printf '| Platform | File | Size | SHA-256 |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          for f in ATC-Simulator-Linux-x86_64.AppImage ATC-Simulator-Linux-x86_64.deb; do
+            echo "| Linux x86_64 | $f | $(( $(stat -c %s "$RUNNER_TEMP/out/$f") / 1048576 )) MB | \`$(cut -d' ' -f1 "$RUNNER_TEMP/out/$f.sha256")\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ATC-Simulator-Linux-x86_64-${{ needs.metadata.outputs.suffix }}
+          path: |
+            ${{ runner.temp }}/out/ATC-Simulator-Linux-x86_64.AppImage
+            ${{ runner.temp }}/out/ATC-Simulator-Linux-x86_64.AppImage.sha256
+            ${{ runner.temp }}/out/ATC-Simulator-Linux-x86_64.deb
+            ${{ runner.temp }}/out/ATC-Simulator-Linux-x86_64.deb.sha256
+            ${{ runner.temp }}/out/ATC-Simulator-Linux-x86_64.deps.txt
+            ${{ runner.temp }}/out/BUILD-INFO-Linux-x86_64.txt
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+          compression-level: 0

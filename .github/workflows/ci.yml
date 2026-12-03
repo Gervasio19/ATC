@@ -1,0 +1,19 @@
+# Development builds: every push to main (and manual runs) builds and tests all platforms and keeps the
+# installers as GitHub Actions artifacts for 30 days. Development builds are NEVER published as releases.
+name: Development build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    uses: ./.github/workflows/build.yml
+    with:
+      build_kind: development
+      retention_days: 30

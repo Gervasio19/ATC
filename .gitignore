@@ -6,3 +6,10 @@ dist/
 *.spec
 .pytest_cache/
 ATC-Simulator-Setup.exe
+# Build outputs: installers and packages are published by CI, never committed.
+*.exe
+*.dmg
+*.AppImage
+*.deb
+*.sha256
+SHA256SUMS.txt

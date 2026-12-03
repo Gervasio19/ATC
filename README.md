@@ -1,6 +1,28 @@
 # ATC Simulator
 
-A Windows air traffic control game. Work **Tower**, **Approach/Departure** or **En-route** at 15 world hubs, with traffic drawn from 55 airlines, 72 aircraft variants and airline route networks. Version 0.2.0.
+[![Development build](https://github.com/Gervasio19/ATC/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gervasio19/ATC/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/Gervasio19/ATC?label=latest%20release)](https://github.com/Gervasio19/ATC/releases/latest)
+[![Release workflow](https://github.com/Gervasio19/ATC/actions/workflows/release.yml/badge.svg)](https://github.com/Gervasio19/ATC/actions/workflows/release.yml)
+
+## Download
+
+**Latest official release: [github.com/Gervasio19/ATC/releases/latest](https://github.com/Gervasio19/ATC/releases/latest)**. No Python or other tools are needed.
+
+| Your computer | Download | How to install |
+| --- | --- | --- |
+| Windows 10/11, 64-bit | [ATC-Simulator-Setup.exe](https://github.com/Gervasio19/ATC/releases/latest/download/ATC-Simulator-Setup.exe) | Run it and follow the steps. If SmartScreen says "Windows protected your PC", choose **More info → Run anyway** (the installer is not code-signed). |
+| Mac with Apple Silicon (M1, M2, M3, M4…) | [ATC-Simulator-macOS-ARM64.dmg](https://github.com/Gervasio19/ATC/releases/latest/download/ATC-Simulator-macOS-ARM64.dmg) | Open the DMG and drag **ATC Simulator** to **Applications**. The first time, macOS blocks it (not notarized): open **System Settings → Privacy & Security** and click **Open Anyway**. |
+| Mac with an Intel processor | [ATC-Simulator-macOS-Intel.dmg](https://github.com/Gervasio19/ATC/releases/latest/download/ATC-Simulator-macOS-Intel.dmg) | Same as above. Check your Mac under Apple menu → **About This Mac**: "Chip: Apple…" means Apple Silicon, "Processor: Intel…" means Intel. |
+| Linux x86_64, portable | [ATC-Simulator-Linux-x86_64.AppImage](https://github.com/Gervasio19/ATC/releases/latest/download/ATC-Simulator-Linux-x86_64.AppImage) | `chmod +x ATC-Simulator-Linux-x86_64.AppImage` then run it. Needs glibc 2.35+ and FUSE. |
+| Ubuntu 22.04+ / Debian 12+, x86_64 | [ATC-Simulator-Linux-x86_64.deb](https://github.com/Gervasio19/ATC/releases/latest/download/ATC-Simulator-Linux-x86_64.deb) | `sudo apt install ./ATC-Simulator-Linux-x86_64.deb`, then start **ATC Simulator** from the menu or run `atc-simulator`. |
+
+Each release also has `SHA256SUMS.txt` to check the downloads. All releases: [Releases page](https://github.com/Gervasio19/ATC/releases).
+
+**Official releases vs development builds.** Official releases are made from version tags (`v1.2.3`), are tested on every platform and stay on the Releases page permanently. Every push to `main` also produces a *development build* with the newest, less-tested changes: open the [latest successful development build](https://github.com/Gervasio19/ATC/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess), pick the top run and download the artifact for your platform at the bottom of the page (a GitHub login is required; artifacts are kept for 30 days and are downloaded as a .zip). Development builds never replace an official release. Details: [docs/CI_CD.md](docs/CI_CD.md).
+
+## About
+
+An air traffic control game for Windows, also packaged for macOS and Linux. Work **Tower**, **Approach/Departure** or **En-route** at 15 world hubs, with traffic drawn from 55 airlines, 72 aircraft variants and airline route networks. Version 0.2.0.
 
 ## What you get
 
@@ -67,6 +89,10 @@ The tests cover simulation regression, the FIR registry and boundaries, the rada
 The release script writes the installer to **`ATC-Simulator-Setup.exe` in the project's main folder**. `dist\` only holds the intermediate application folder, never the installer. To write it elsewhere use `-OutputDirectory D:\Releases`; if that location is unavailable the script stops with a clear message. The installer is a build output and is ignored by Git. Other options: `-InnoCompiler C:\path\ISCC.exe`, `-SkipTests`.
 
 The script verifies the file was produced by that build and prints its size and hash. `tools\test_installer.ps1 -SetupExe .\ATC-Simulator-Setup.exe` performs a silent install, upgrade, self-test of the installed copy, launch and uninstall in a temporary folder.
+
+To keep your usual destination, build with `.\build_release.ps1 -OutputDirectory E:\ATC`.
+
+macOS (`packaging/macos/build_macos.sh`) and Linux (`packaging/linux/build_linux.sh`) packages are built the same way on those systems; GitHub Actions builds all of them automatically. How the pipeline works, how to publish a release and how to reproduce every build locally: [docs/CI_CD.md](docs/CI_CD.md).
 
 `ATC-Simulator.exe --self-test report.json` starts the application without interaction, runs the three positions, plays one tone and one spoken phrase, and records what the audio stack reported. It cannot tell whether sound was actually audible.
 

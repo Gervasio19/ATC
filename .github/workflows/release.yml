@@ -1,0 +1,127 @@
+# Official releases: pushing a tag v<MAJOR>.<MINOR>.<PATCH> (matching the version in the code) builds and tests
+# all platforms from that exact tagged commit, then publishes a GitHub Release with the five installers.
+# Tags with a suffix (v1.2.0-rc.1) are published as pre-releases and never become "latest".
+# An existing release is never modified or overwritten, and a tag older than the newest published stable release
+# is refused: tools/release_preflight.sh checks both before the builds start and again just before publishing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    # Cheap checks first, so a tag that can never be published does not start ~40 minutes of builds.
+    name: Release preflight (existing release, version order)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag can be released
+        run: bash tools/release_preflight.sh
+
+  build:
+    name: Build
+    needs: preflight
+    uses: ./.github/workflows/build.yml
+    with:
+      build_kind: release
+      retention_days: 7   # the release assets are the permanent copies
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write   # create the release and upload its assets; nothing else
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history and tags, for the change list in the release notes
+      - name: Re-check release safety (a release may have been published during the build)
+        run: bash tools/release_preflight.sh
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ATC-Simulator-*-${{ github.ref_name }}
+          path: release-assets
+          merge-multiple: true
+      - name: Verify the five release assets
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          ls -la
+          assets=(ATC-Simulator-Setup.exe ATC-Simulator-macOS-ARM64.dmg ATC-Simulator-macOS-Intel.dmg
+                  ATC-Simulator-Linux-x86_64.AppImage ATC-Simulator-Linux-x86_64.deb)
+          for a in "${assets[@]}"; do
+            [[ -s "$a" ]] || { echo "::error::Missing or empty release asset: $a"; exit 1; }
+            sha256sum -c "$a.sha256"
+          done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Write release notes
+        run: |
+          set -euo pipefail
+          base="https://github.com/${GH_REPO}/releases/download/${TAG}"
+          previous="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)"
+          {
+            echo "## ATC Simulator ${TAG#v}"
+            echo
+            echo "| | |"; echo "|---|---|"
+            echo "| Version | ${TAG#v} |"
+            echo "| Build date (UTC) | $(date -u +%Y-%m-%d) |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Build | [workflow run](${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}) |"
+            echo
+            echo "### Downloads"
+            echo "| System | File |"; echo "|---|---|"
+            echo "| Windows 10/11, x64 | [ATC-Simulator-Setup.exe](${base}/ATC-Simulator-Setup.exe) |"
+            echo "| macOS, Apple Silicon (M1 and later) | [ATC-Simulator-macOS-ARM64.dmg](${base}/ATC-Simulator-macOS-ARM64.dmg) |"
+            echo "| macOS, Intel | [ATC-Simulator-macOS-Intel.dmg](${base}/ATC-Simulator-macOS-Intel.dmg) |"
+            echo "| Linux x86_64, portable | [ATC-Simulator-Linux-x86_64.AppImage](${base}/ATC-Simulator-Linux-x86_64.AppImage) |"
+            echo "| Ubuntu 22.04+ / Debian 12+, x86_64 | [ATC-Simulator-Linux-x86_64.deb](${base}/ATC-Simulator-Linux-x86_64.deb) |"
+            echo
+            echo "Checksums: \`SHA256SUMS.txt\`. The installers are **not code-signed**: Windows SmartScreen and macOS"
+            echo "Gatekeeper will warn on first launch. See [installation help](${GITHUB_SERVER_URL}/${GH_REPO}/blob/${TAG}/docs/CI_CD.md#installing-the-downloads)."
+            echo
+            if [[ -n "$previous" ]]; then
+              echo "### Changes since ${previous}"
+              # -n limits inside git; piping to `head` would kill git with SIGPIPE (exit 141) under pipefail.
+              git log -n 60 --no-merges --format='- %s (%h)' "${previous}..${TAG}"
+            else
+              echo "### Changes"
+              echo "First official release. Recent commits:"
+              git log --no-merges --format='- %s (%h)' -n 20 "${TAG}"
+            fi
+            echo
+          } > "$GITHUB_WORKSPACE/release-notes.md"
+          cat "$GITHUB_WORKSPACE/release-notes.md"
+      - name: Create the release and upload assets
+        run: |
+          set -euo pipefail
+          # Absolute path: this step changes into release-assets/ before calling gh.
+          flags=(--verify-tag --title "ATC Simulator ${TAG#v}" --notes-file "$GITHUB_WORKSPACE/release-notes.md")
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
+          cd release-assets
+          gh release create "$TAG" "${flags[@]}" \
+            ATC-Simulator-Setup.exe ATC-Simulator-macOS-ARM64.dmg ATC-Simulator-macOS-Intel.dmg \
+            ATC-Simulator-Linux-x86_64.AppImage ATC-Simulator-Linux-x86_64.deb SHA256SUMS.txt
+          gh release view "$TAG" --json url,isPrerelease,assets \
+            --jq '"Published \(.url) prerelease=\(.isPrerelease) assets=\([.assets[].name] | join(", "))"'

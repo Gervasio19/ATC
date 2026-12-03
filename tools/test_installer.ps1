@@ -23,6 +23,9 @@ try {
         if (-not (Test-Path -LiteralPath $AviationDb -PathType Leaf)) {
             throw "Bundled aviation database missing after $Step."
         }
+        if (-not (Test-Path -LiteralPath (Join-Path $InstallDir "_internal\PySide6\plugins\platforms\qwindows.dll") -PathType Leaf)) {
+            throw "Qt Windows platform plugin (qwindows.dll) missing after $Step."
+        }
         if ((Get-Content -LiteralPath $Sentinel -Raw) -ne "User save must survive installer upgrade and uninstall.") {
             throw "External user data changed during $Step."
         }
@@ -30,7 +33,11 @@ try {
     # Installed-copy self-test: menu, three positions and the audio stack from the installed files.
     $SelfTestReport = Join-Path $TestRoot "self-test.json"
     $env:ATC_SIMULATOR_HOME = Join-Path $TestRoot "Profile"
-    $SelfTest = Start-Process -FilePath (Join-Path $InstallDir "ATC-Simulator.exe") -ArgumentList @("--self-test", "`"$SelfTestReport`"") -PassThru -Wait
+    $SelfTest = Start-Process -FilePath (Join-Path $InstallDir "ATC-Simulator.exe") -ArgumentList @("--self-test", "`"$SelfTestReport`"") -PassThru
+    if (-not $SelfTest.WaitForExit(300000)) {
+        Stop-Process -Id $SelfTest.Id -Force -ErrorAction SilentlyContinue
+        throw "Installed application self-test did not finish within 5 minutes."
+    }
     if (-not (Test-Path -LiteralPath $SelfTestReport)) { throw "Installed application produced no self-test report (exit $($SelfTest.ExitCode))." }
     $Report = Get-Content -LiteralPath $SelfTestReport -Raw | ConvertFrom-Json
     if (-not $Report.ok) { throw "Installed application self-test failed: $($Report.error)" }

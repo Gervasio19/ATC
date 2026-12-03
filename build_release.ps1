@@ -45,12 +45,21 @@ try {
     $ApplicationExe = Join-Path $ProjectRoot "dist\ATC-Simulator\ATC-Simulator.exe"
     if (-not (Test-Path -LiteralPath $ApplicationExe -PathType Leaf)) { throw "Packaged application was not generated: $ApplicationExe" }
 
+    # Traceability: build-info.json (version, commit, tag, date, build type) is installed next to the executable.
+    & $Python.Source (Join-Path $ProjectRoot "tools\write_build_info.py") --platform "Windows x64" `
+        --json (Join-Path $ProjectRoot "dist\ATC-Simulator\build-info.json")
+    if ($LASTEXITCODE -ne 0) { throw "Writing build-info.json failed with exit code $LASTEXITCODE." }
+
     # Packaged self-test: starts the frozen application, the three positions and the audio stack.
     $SelfTestHome = Join-Path $env:TEMP ("ATC-SelfTest-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $SelfTestHome | Out-Null
     $SelfTestReport = Join-Path $SelfTestHome "self-test.json"
     $env:ATC_SIMULATOR_HOME = $SelfTestHome
-    $SelfTest = Start-Process -FilePath $ApplicationExe -ArgumentList @("--self-test", "`"$SelfTestReport`"") -PassThru -Wait
+    $SelfTest = Start-Process -FilePath $ApplicationExe -ArgumentList @("--self-test", "`"$SelfTestReport`"") -PassThru
+    if (-not $SelfTest.WaitForExit(300000)) {
+        Stop-Process -Id $SelfTest.Id -Force -ErrorAction SilentlyContinue
+        throw "Packaged self-test did not finish within 5 minutes."
+    }
     Remove-Item Env:\ATC_SIMULATOR_HOME -ErrorAction SilentlyContinue
     if (-not (Test-Path -LiteralPath $SelfTestReport)) { throw "Packaged self-test produced no report (exit $($SelfTest.ExitCode))." }
     $Report = Get-Content -LiteralPath $SelfTestReport -Raw | ConvertFrom-Json
