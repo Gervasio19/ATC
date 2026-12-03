@@ -35,7 +35,7 @@ for tool in dpkg-deb dpkg ldd file xvfb-run curl sha256sum; do
   command -v "$tool" >/dev/null || fail "Missing tool '$tool'. Run: sudo packaging/linux/install_build_deps.sh"
 done
 "$PYTHON" -c "import PySide6, PyInstaller, PySide6.QtMultimedia, PySide6.QtTextToSpeech; print('PySide6', PySide6.__version__, 'PyInstaller', PyInstaller.__version__)" \
-  || fail "Missing Python build dependencies. Run: $PYTHON -m pip install -r requirements.txt"
+  || fail "PySide6/PyInstaller import failed (traceback above). A missing Python package: $PYTHON -m pip install -r requirements.txt; a missing .so library: sudo packaging/linux/install_build_deps.sh"
 VERSION="$("$PYTHON" tools/check_version.py)"
 echo "Building ATC Simulator $VERSION on $(. /etc/os-release && echo "$PRETTY_NAME"), $("$PYTHON" --version)"
 
